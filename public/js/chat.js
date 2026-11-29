@@ -453,7 +453,21 @@
       existing?.remove();
       return;
     }
-    if (existing) return;
+    const activeUser = typeof currentUser !== 'undefined' ? currentUser : window.currentUser;
+    const isAdmin = Boolean(activeUser?.isSuperAdmin || activeUser?.role?.name === 'Admin');
+    if (existing) {
+      if (isAdmin && !existing.querySelector('.ai-train-chip')) {
+        const refreshBtn = existing.querySelector('[onclick="lamMoiChatGoku()"]');
+        const trainBtn = document.createElement('button');
+        trainBtn.type = 'button';
+        trainBtn.className = 'ai-quick-chip ai-train-chip';
+        trainBtn.setAttribute('onclick', 'AiAgentChat.openTrainingModal()');
+        trainBtn.innerHTML = '<i class="fa-solid fa-graduation-cap"></i> Huấn luyện';
+        if (refreshBtn) existing.insertBefore(trainBtn, refreshBtn);
+        else existing.appendChild(trainBtn);
+      }
+      return;
+    }
     const body = document.getElementById('chatBody');
     if (!body || !body.parentElement) return;
     const strip = document.createElement('div');
@@ -466,6 +480,7 @@
       <button type="button" class="ai-quick-chip" onclick="dungMauGoku('create_hoso')"><i class="fa-solid fa-folder-plus"></i> Nộp HS</button>
       <button type="button" class="ai-quick-chip" onclick="dungMauGoku('create_giao_nhan')"><i class="fa-solid fa-truck-fast"></i> Giao nhận</button>
       <button type="button" class="ai-quick-chip" onclick="dungMauGoku('create_invoice')"><i class="fa-solid fa-file-invoice"></i> Xuất HĐ</button>
+      ${isAdmin ? '<button type="button" class="ai-quick-chip ai-train-chip" onclick="AiAgentChat.openTrainingModal()"><i class="fa-solid fa-graduation-cap"></i> Huấn luyện</button>' : ''}
       <button type="button" class="ai-quick-chip" style="margin-left:auto;" onclick="lamMoiChatGoku()"><i class="fa-solid fa-rotate-right"></i> Làm mới</button>
     `;
     body.parentElement.insertBefore(strip, body);

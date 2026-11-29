@@ -30,9 +30,20 @@ const SupplierPayment = require('./models/SupplierPayment');
 const SupplierDebtAdjustment = require('./models/SupplierDebtAdjustment');
 const SupplierDebtSnapshot = require('./models/SupplierDebtSnapshot');
 const EmployeePayment = require('./models/EmployeePayment');
+const AiHuanLuyenGoku = require('./models/AiHuanLuyenGoku');
+const aiHuanLuyenRoutes = require('./routes/ai-huan-luyen');
 const { requireAuth, requireAdmin, requirePermission, requireApiPermission, yeuCauCongCu } = require('./middleware/auth');
 const { phamViDuLieu, quyenCot, quyenSuaCot, quyenMa } = require('./services/permissionRegistry');
-const { boSungNguCanhThongMinh, xayDungPromptTroLy, tachHanhDongTuPhanHoi } = require('./services/aiTroLyNghiepVu');
+const {
+  boSungNguCanhThongMinh,
+  xayDungPromptTroLy,
+  tachHanhDongTuPhanHoi,
+  layThongTinNgayHienTaiVn,
+  chuanHoaActionTuNguCanh,
+  taiDuLieuHuanLuyenDangBat,
+  xoaCacheHuanLuyenGoku,
+  phanTichLenhDayGoku
+} = require('./services/aiTroLyNghiepVu');
 const { normalizeCaseFileMst, getCaseFileMstQueryValues, isValidCaseFileDate, buildCaseFilePreview, buildCaseFileUpdateOperations } = require('./services/orderCaseFileImport');
 const { extractSmartSignInvoice, smartSignStatusLabel } = require('./services/smartSignInvoiceStatus');
 const { buildOrderHistoryChanges, filterMeaningfulOrderHistoryChanges } = require('./services/orderHistoryDiff');
@@ -160,6 +171,7 @@ app.use('/api/cong-no', requireAuth, customerDebtRoutes);
 app.use('/api/nhap-so-lieu', requireAuth, require('./routes/expense-rates'));
 app.use('/api/cong-no-kl-cu', requireAuth, require('./routes/cong-no-kl-cu'));
 app.use('/api/nhat-ky-cong-cu', requireAuth, require('./routes/nhat-ky-cong-cu'));
+app.use('/api/ai/huan-luyen', requireAuth, requireAdmin, aiHuanLuyenRoutes);
 
 app.post('/api/ai/chat', requireAuth, async (req, res) => {
   try {
@@ -173,24 +185,68 @@ app.post('/api/ai/chat', requireAuth, async (req, res) => {
     let parsedContext = {};
     try { parsedContext = rawContext ? JSON.parse(rawContext) : {}; } catch (_) { parsedContext = { raw: rawContext }; }
 
+    const history = Array.isArray(req.body.history) ? req.body.history.slice(-10) : [];
+    const ngayHienTai = layThongTinNgayHienTaiVn();
     const role = req.auth?.userRecord?.roleId;
     const isAdmin = Boolean(req.auth?.isSuperAdmin || role?.name === 'Admin');
+
+    const lenhDay = phanTichLenhDayGoku(message);
+    if (lenhDay) {
+      if (!isAdmin) {
+        return res.json({
+          success: true,
+          answer: 'Chỉ tài khoản Admin mới có quyền huấn luyện Goku bằng lệnh /day.',
+          action: null
+        });
+      }
+      if (!lenhDay.hopLe) {
+        return res.json({ success: true, answer: lenhDay.loi, action: null });
+      }
+      const username = req.auth?.username || 'admin';
+      await AiHuanLuyenGoku.create({
+        loai: lenhDay.loai,
+        tieuDe: lenhDay.tieuDe,
+        tuVietTat: lenhDay.tuVietTat,
+        noiDung: lenhDay.noiDung,
+        ketQuaMongMuon: lenhDay.ketQuaMongMuon,
+        dangBat: true,
+        nguoiTao: username,
+        nguoiCapNhat: username
+      });
+      xoaCacheHuanLuyenGoku();
+      const nhanLoai = lenhDay.loai === 'viet_tat' ? 'từ điển viết tắt' : lenhDay.loai === 'vi_du' ? 'ví dụ mẫu' : 'quy tắc nghiệp vụ';
+      const moTa = lenhDay.loai === 'viet_tat'
+        ? `"${lenhDay.tuVietTat}" = "${lenhDay.noiDung}"`
+        : lenhDay.loai === 'vi_du'
+          ? `"${lenhDay.noiDung}" => "${lenhDay.ketQuaMongMuon}"`
+          : `"${lenhDay.noiDung}"`;
+      return res.json({
+        success: true,
+        answer: `✅ Goku đã học ${nhanLoai} mới: ${moTa}.\nQuy tắc này đã được lưu và áp dụng ngay từ tin nhắn tiếp theo (anh có thể xem/sửa trong nút "Huấn luyện").`,
+        action: null
+      });
+    }
+
     const canViewCustomers = isAdmin || quyenMa(role, 'view_customers') || quyenMa(role, 'customers:view');
     const canViewFinancials = isAdmin || quyenMa(role, 'manage_financials') || quyenMa(role, 'view_internal_finance');
+    const huanLuyen = await taiDuLieuHuanLuyenDangBat(AiHuanLuyenGoku);
     const smartContext = await boSungNguCanhThongMinh({
       message,
+      history,
+      huanLuyen,
       Customer,
       SanPham: mongoose.models.SANPHAM || SanPham,
       canViewCustomers,
       canViewFinancials
     });
-    const mergedContext = JSON.stringify({ ...parsedContext, ...smartContext }).slice(0, 16000);
+    const mergedContext = JSON.stringify({ ...parsedContext, ...smartContext, currentDate: ngayHienTai }).slice(0, 16000);
 
-    const history = Array.isArray(req.body.history) ? req.body.history.slice(-10) : [];
     const prompt = xayDungPromptTroLy({
       message,
       context: mergedContext,
       history,
+      ngayHienTai,
+      huanLuyen,
       userInfo: {
         username: req.auth?.username || '',
         role: role?.name || '',
@@ -202,7 +258,13 @@ app.post('/api/ai/chat', requireAuth, async (req, res) => {
       models,
       input: prompt
     });
-    const { answer, action } = tachHanhDongTuPhanHoi(rawAnswer);
+    const { answer, action: parsedAction } = tachHanhDongTuPhanHoi(rawAnswer);
+    const action = chuanHoaActionTuNguCanh(parsedAction, {
+      smartContext,
+      message,
+      ngayHienTai,
+      canViewFinancials
+    });
     return res.json({ success: true, answer, action, model });
   } catch (error) {
     res.status(error.statusCode || 500).json({ success: false, message: error.message || 'Không thể kết nối AI.' });
@@ -2743,7 +2805,7 @@ const xuLyTaoDon = async (req, res) => {
     const data = { ...req.body };
     if (Object.keys(data).some(truong => truong === 'phieuUnc' || truong.startsWith('phieuUnc.'))) return res.status(400).json({ success: false, message: 'Vui lòng sử dụng chức năng quản lý UNC.' });
     const truongChoPhepKhiTaoDon = [
-      'customerId', 'Địa Chỉ Công Ty', 'Địa Chỉ Giao Nhận', 'Email', 'Hình Thức Thanh Toán',
+      'customerId', 'sanPhamId', 'Địa Chỉ Công Ty', 'Địa Chỉ Giao Nhận', 'Email', 'Hình Thức Thanh Toán',
       'Hợp Đồng / GDK', 'Xác Nhận/ BBBG', 'GPKD', 'CCCD', 'File tong',
       'Thành Tiền', 'KH Thanh Toán', 'Thực Đóng NCC', 'Thực Đóng Công Ty', 'THỰC CÔNG NỢ CTY',
       'chiTietSanPham', 'chiTietSanPham.maSanPham', 'chiTietSanPham.tenSanPham',
@@ -2763,6 +2825,11 @@ const xuLyTaoDon = async (req, res) => {
     data.nguonTaoDon = 'web';
     const customerId = String(data.customerId || '').trim();
     delete data.customerId;
+    const sanPhamId = String(data.sanPhamId || '').trim();
+    delete data.sanPhamId;
+    if (!String(data['Nhân Viên Nhập Liệu'] || '').trim() && accessUser.employeeId?.name?.trim()) {
+      data['Nhân Viên Nhập Liệu'] = accessUser.employeeId.name.trim();
+    }
     if (req.path === '/api/orders/create-voi-khach-hang') {
       if (!accessUser.employeeId?.name?.trim() || accessUser.employeeId.isActive === false) {
         return res.status(400).json({ success: false, message: 'Tài khoản chưa liên kết với nhân viên đang hoạt động. Vui lòng liên hệ quản trị viên.' });
@@ -2784,28 +2851,65 @@ const xuLyTaoDon = async (req, res) => {
       data['Thực Đóng Công Ty'] = tong.tatCa.thucDongCongTy;
       data['THỰC CÔNG NỢ CTY'] = tong.tatCa.congNoNcc;
       data['Thực Đóng NCC'] = tong.tatCa.thucDongCongTy;
-    } else if (!quyenSuaCot(accessUser?.roleId, 'orders', 'Thực Đóng Công Ty') && String(data['Gói '] || '').trim() && typeof SanPham !== 'undefined' && typeof SanPham?.findOne === 'function') {
-      const tenGoi = String(data['Gói ']).trim();
-      const dieuKienGoi = {
-        $or: [
-          { 'TÊN SẢN PHẨM': tenGoi }, { 'Tên Sản Phẩm': tenGoi },
-          { 'Gói ': tenGoi }, { Gói: tenGoi }
-        ]
-      };
-      if (String(data.NCC || '').trim()) dieuKienGoi.NCC = String(data.NCC).trim();
-      const goiSanPham = await SanPham.findOne(dieuKienGoi).select({
-        'GIÁ SAU THUẾ': 1, 'SAU THUẾ': 1, 'Giá Sau Thuế': 1, 'Gia Sau Thuế': 1, 'Gia Sau Thue': 1,
+    } else if (typeof SanPham !== 'undefined' && typeof SanPham?.findOne === 'function' && (mongoose.isValidObjectId(sanPhamId) || String(data['Gói '] || '').trim())) {
+      const chonTruongSp = {
+        'TÊN SẢN PHẨM': 1, 'Tên Sản Phẩm': 1, 'Gói ': 1, Gói: 1,
+        'LOẠI SẢN PHẨM': 1, 'Loại Sản Phẩm': 1, NCC: 1, 'HÌnh Thức': 1, 'Hình Thức': 1,
+        'GIÁ SAU THUẾ': 1, 'SAU THUẾ': 1, 'Giá Sau Thuế': 1, 'Gia Sau Thuế': 1, 'Gia Sau Thue': 1, GIÁ: 1, Giá: 1,
         'THỰC ĐÓNG CÔNG TY': 1, 'Thực Đóng Công Ty': 1, 'Thực Đóng Cty': 1,
         'THỰC CÔNG NỢ CTY': 1, 'THỰC CÔNG NỢ CTY (VNĐ)': 1
-      }).lean();
+      };
+      let goiSanPham = null;
+      if (mongoose.isValidObjectId(sanPhamId) && typeof SanPham.findById === 'function') {
+        goiSanPham = await SanPham.findById(sanPhamId).select(chonTruongSp).lean();
+      }
+      if (!goiSanPham && String(data['Gói '] || '').trim()) {
+        const tenGoi = String(data['Gói ']).trim();
+        const dieuKienGoi = {
+          $and: [
+            {
+              $or: [
+                { 'TÊN SẢN PHẨM': tenGoi }, { 'Tên Sản Phẩm': tenGoi },
+                { 'Gói ': tenGoi }, { Gói: tenGoi }
+              ]
+            },
+            taoBoLocSanPhamConApDung()
+          ]
+        };
+        if (String(data.NCC || '').trim()) dieuKienGoi.$and.push({ NCC: String(data.NCC).trim() });
+        goiSanPham = await SanPham.findOne(dieuKienGoi).select(chonTruongSp).lean();
+      }
       if (goiSanPham) {
         const parseTien = val => typeof val === 'number' && Number.isFinite(val) ? val : (Number(String(val ?? '').replace(/[^0-9-]/g, '')) || 0);
-        data['Thành Tiền'] = parseTien(goiSanPham['GIÁ SAU THUẾ'] ?? goiSanPham['SAU THUẾ'] ?? goiSanPham['Giá Sau Thuế'] ?? goiSanPham['Gia Sau Thuế'] ?? goiSanPham['Gia Sau Thue'] ?? data['Thành Tiền']);
-        const chiPhi = parseTien(goiSanPham['THỰC ĐÓNG CÔNG TY'] ?? goiSanPham['Thực Đóng Công Ty'] ?? goiSanPham['Thực Đóng Cty'] ?? data['Thực Đóng Công Ty']);
-        const congNo = parseTien(goiSanPham['THỰC CÔNG NỢ CTY'] ?? goiSanPham['THỰC CÔNG NỢ CTY (VNĐ)'] ?? data['THỰC CÔNG NỢ CTY']);
-        data['Thực Đóng NCC'] = chiPhi;
-        data['Thực Đóng Công Ty'] = chiPhi;
-        data['THỰC CÔNG NỢ CTY'] = congNo;
+        const tenGoiChuan = String(goiSanPham['TÊN SẢN PHẨM'] || goiSanPham['Tên Sản Phẩm'] || goiSanPham['Gói '] || goiSanPham.Gói || '').trim();
+        const loaiSpChuan = String(goiSanPham['LOẠI SẢN PHẨM'] || goiSanPham['Loại Sản Phẩm'] || '').trim();
+        const nccChuan = String(goiSanPham.NCC || '').trim();
+        const hinhThucChuan = String(goiSanPham['Hình Thức'] || goiSanPham['HÌnh Thức'] || '').trim();
+        if (tenGoiChuan && !String(data['Gói '] || '').trim()) data['Gói '] = tenGoiChuan;
+        if (loaiSpChuan && !String(data['Loại Sản Phẩm'] || '').trim()) data['Loại Sản Phẩm'] = loaiSpChuan;
+        if (nccChuan && !String(data.NCC || '').trim()) data.NCC = nccChuan;
+        if (hinhThucChuan && !String(data['Hình Thức'] || '').trim()) data['Hình Thức'] = hinhThucChuan;
+
+        const giaBanChuan = parseTien(goiSanPham['GIÁ SAU THUẾ'] ?? goiSanPham['SAU THUẾ'] ?? goiSanPham['Giá Sau Thuế'] ?? goiSanPham['Gia Sau Thuế'] ?? goiSanPham['Gia Sau Thue'] ?? goiSanPham['GIÁ'] ?? goiSanPham['Giá']);
+        const chiPhiChuan = parseTien(goiSanPham['THỰC ĐÓNG CÔNG TY'] ?? goiSanPham['Thực Đóng Công Ty'] ?? goiSanPham['Thực Đóng Cty']);
+        const congNoChuan = parseTien(goiSanPham['THỰC CÔNG NỢ CTY'] ?? goiSanPham['THỰC CÔNG NỢ CTY (VNĐ)']);
+
+        const duocSuaTaiChinh = quyenSuaCot(accessUser?.roleId, 'orders', 'Thực Đóng Công Ty');
+        if (!duocSuaTaiChinh) {
+          if (giaBanChuan > 0) data['Thành Tiền'] = giaBanChuan;
+          data['Thực Đóng NCC'] = chiPhiChuan;
+          data['Thực Đóng Công Ty'] = chiPhiChuan;
+          data['THỰC CÔNG NỢ CTY'] = congNoChuan;
+        } else {
+          if ((!data['Thành Tiền'] || Number(data['Thành Tiền']) <= 0) && giaBanChuan > 0) data['Thành Tiền'] = giaBanChuan;
+          if ((!data['Thực Đóng Công Ty'] || Number(data['Thực Đóng Công Ty']) <= 0) && chiPhiChuan > 0) {
+            data['Thực Đóng Công Ty'] = chiPhiChuan;
+            data['Thực Đóng NCC'] = chiPhiChuan;
+          }
+          if ((!data['THỰC CÔNG NỢ CTY'] || Number(data['THỰC CÔNG NỢ CTY']) <= 0) && congNoChuan > 0) {
+            data['THỰC CÔNG NỢ CTY'] = congNoChuan;
+          }
+        }
       }
     }
     if (orderScope(accessUser) === 'own') data['Nhân Viên Đăng Ký'] = accessUser.employeeId?.name || accessUser.username;

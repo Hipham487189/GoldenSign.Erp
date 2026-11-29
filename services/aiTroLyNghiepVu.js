@@ -1,3 +1,5 @@
+const { taoBoLocSanPhamConApDung } = require('./sanPhamHetHan');
+
 const AI_ACTION_MARKER = '__AI_ACTION_JSON__';
 const LEGACY_TASK_MARKER = '__TASK_JSON__';
 const LEGACY_INVOICE_MARKER = '__INVOICE_JSON__';
@@ -22,6 +24,39 @@ const STOP_WORDS = new Set([
   'xuat', 'hoa', 'nop', 'ho', 'giao', 'nhan', 'ncc', 'thanh', 'tien'
 ]);
 
+const TEN_THU_VN = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+const BANG_KY_TU_KHONG_DAU = {
+  a: '[aàáảãạăằắẳẵặâầấẩẫậ]',
+  e: '[eèéẻẽẹêềếểễệ]',
+  i: '[iìíỉĩị]',
+  o: '[oòóỏõọôồốổỗộơờớởỡợ]',
+  u: '[uùúủũụưừứửữự]',
+  y: '[yỳýỷỹỵ]',
+  d: '[dđ]'
+};
+
+function layThongTinNgayHienTaiVn(thoiDiem = new Date()) {
+  const vnDate = new Date(thoiDiem.getTime() + 7 * 60 * 60 * 1000);
+  const nam = vnDate.getUTCFullYear();
+  const thang = String(vnDate.getUTCMonth() + 1).padStart(2, '0');
+  const ngay = String(vnDate.getUTCDate()).padStart(2, '0');
+  const thu = TEN_THU_VN[vnDate.getUTCDay()] || '';
+  return {
+    ngayVn: `${ngay}/${thang}/${nam}`,
+    ngayIso: `${nam}-${thang}-${ngay}`,
+    thu
+  };
+}
+
+function coNgayCuTheTrongTinNhan(text) {
+  const s = String(text || '').trim();
+  if (!s) return false;
+  return /\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/.test(s)
+    || /\b\d{4}[/-]\d{1,2}[/-]\d{1,2}\b/.test(s)
+    || /(?:hôm qua|hom qua|ngày mai|ngay mai|hôm kia|hom kia|tuần trước|tuan truoc|tháng trước|thang truoc|\bngày\s+\d{1,2}\b|\bngay\s+\d{1,2}\b)/i.test(s);
+}
+
 function chuanHoaKhongDau(value) {
   return String(value ?? '')
     .normalize('NFD')
@@ -34,17 +69,49 @@ function chuanHoaKhongDau(value) {
     .trim();
 }
 
-function moRongVietTat(normText) {
-  return String(normText || '')
+function taoRegexKhongPhanBietDau(token) {
+  const norm = chuanHoaKhongDau(token);
+  if (!norm) return null;
+  const pattern = norm
+    .split('')
+    .map(ch => {
+      if (ch === ' ') return '\\s+';
+      if (BANG_KY_TU_KHONG_DAU[ch]) return BANG_KY_TU_KHONG_DAU[ch];
+      return ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    })
+    .join('');
+  return new RegExp(pattern, 'i');
+}
+
+function moRongVietTat(normText, danhSachVietTat = []) {
+  let result = String(normText || '')
     .replace(/\bcks\b/g, 'chu ky so')
     .replace(/\bhddt\b/g, 'hoa don dien tu')
     .replace(/\bbhxh\b/g, 'bao hiem xa hoi')
     .replace(/\bpmkt\b/g, 'phan mem ke toan')
     .replace(/\bktdv\b/g, 'ktdv')
     .replace(/\bkn\b/g, 'khoi nghiep')
+    .replace(/\bcm\b/g, 'cap moi')
+    .replace(/\bgh\b/g, 'gia han')
+    .replace(/\bcd\b/g, 'chuyen doi')
+    .replace(/\bvt\b/g, 'viettel')
     .replace(/\b([1-5])n\b/g, '$1 nam')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/\b(\d{1,2})t\b/g, '$1 thang');
+
+  if (Array.isArray(danhSachVietTat) && danhSachVietTat.length) {
+    const sorted = [...danhSachVietTat]
+      .filter(item => item && item.tuVietTat && item.noiDung)
+      .sort((a, b) => String(b.tuVietTat).length - String(a.tuVietTat).length);
+    for (const item of sorted) {
+      const tuNorm = chuanHoaKhongDau(item.tuVietTat);
+      const nghiaNorm = chuanHoaKhongDau(item.noiDung);
+      if (!tuNorm || !nghiaNorm) continue;
+      const rx = new RegExp(`\\b${tuNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g');
+      result = result.replace(rx, nghiaNorm);
+    }
+  }
+
+  return result.replace(/\s+/g, ' ').trim();
 }
 
 function bigrams(str) {
@@ -97,15 +164,141 @@ function tinhDiemKhopGanDung(queryNorm, candidateNorm) {
   const candidateCoverage = matchedOnCandidate / cTokens.length;
   const matchedCountBonus = Math.min(0.4, matchedOnCandidate * 0.08);
   const phraseBonus = candidateNorm.includes(queryNorm) ? 0.35 : 0;
-  return candidateCoverage * 0.75 + matchedCountBonus + phraseBonus;
+
+  let yearAdjust = 0;
+  const qYear = queryNorm.match(/\b([1-5])\s+nam\b/)?.[1];
+  const cYear = candidateNorm.match(/\b([1-5])\s+nam\b/)?.[1];
+  if (qYear && cYear) {
+    yearAdjust = qYear === cYear ? 0.25 : -0.25;
+  }
+
+  let qtyAdjust = 0;
+  const qNums = queryNorm.match(/\b\d{2,5}\b/g) || [];
+  if (qNums.length) {
+    const cNums = new Set(candidateNorm.match(/\b\d{2,5}\b/g) || []);
+    if (qNums.some(n => cNums.has(n))) qtyAdjust = 0.2;
+  }
+
+  return candidateCoverage * 0.75 + matchedCountBonus + phraseBonus + yearAdjust + qtyAdjust;
 }
 
-function trichXuatTuKhoa(message) {
-  const norm = moRongVietTat(chuanHoaKhongDau(message));
+function trichXuatTuKhoa(message, danhSachVietTat = []) {
+  const norm = moRongVietTat(chuanHoaKhongDau(message), danhSachVietTat);
   const tokens = norm
     .split(' ')
-    .filter(t => t.length >= 2 && !STOP_WORDS.has(t) && !/^\d{9,14}$/.test(t));
+    .filter(t => (t.length >= 2 || /^[1-9]\d{0,4}$/.test(t)) && !STOP_WORDS.has(t) && !/^\d{9,14}$/.test(t));
   return { norm, tokens: [...new Set(tokens)] };
+}
+
+let huanLuyenCache = null;
+
+function xoaCacheHuanLuyenGoku() {
+  huanLuyenCache = null;
+}
+
+async function taiDuLieuHuanLuyenDangBat(AiHuanLuyenGoku, { force = false } = {}) {
+  const empty = { quyTac: [], vietTat: [], viDu: [] };
+  if (!AiHuanLuyenGoku || typeof AiHuanLuyenGoku.find !== 'function') return empty;
+  if (!force && huanLuyenCache && huanLuyenCache.expiresAt > Date.now()) {
+    return huanLuyenCache.data;
+  }
+
+  const chon = 'loai tieuDe tuVietTat noiDung ketQuaMongMuon doUuTien';
+  const sapXep = { doUuTien: -1, updatedAt: -1 };
+  const [quyTac, vietTat, viDu] = await Promise.all([
+    AiHuanLuyenGoku.find({ dangBat: true, loai: 'quy_tac' }).select(chon).sort(sapXep).limit(50).lean().catch(() => []),
+    AiHuanLuyenGoku.find({ dangBat: true, loai: 'viet_tat' }).select(chon).sort(sapXep).limit(80).lean().catch(() => []),
+    AiHuanLuyenGoku.find({ dangBat: true, loai: 'vi_du' }).select(chon).sort(sapXep).limit(15).lean().catch(() => [])
+  ]);
+
+  const data = { quyTac, vietTat, viDu };
+  huanLuyenCache = { data, expiresAt: Date.now() + 60000 };
+  return data;
+}
+
+function phanTichLenhDayGoku(message) {
+  const raw = String(message || '').trim();
+  const cmdMatch = raw.match(/^\/(?:day-goku|day)(?:\s+([\s\S]*))?$/i);
+  if (!cmdMatch) return null;
+
+  const body = String(cmdMatch[1] || '').trim();
+  if (!body) {
+    return {
+      hopLe: false,
+      loi: 'Vui lòng nhập nội dung cần dạy sau lệnh /day. Ví dụ:\n• /day Khi tạo đơn CKS khởi nghiệp luôn chọn Hình thức = Cấp mới\n• /day KN3 = Chữ Ký Số Khởi Nghiệp 3 Năm\n• /day vi-du Nhập đơn MST 0315... gói KN3 => Chọn gói CKS Khởi Nghiệp 3 Năm VINA, tình trạng Soạn Hồ Sơ'
+    };
+  }
+
+  if (/^viet-tat\s+/i.test(body)) {
+    const rest = body.replace(/^viet-tat\s+/i, '').trim();
+    const eqIdx = rest.indexOf('=');
+    if (eqIdx <= 0) {
+      return { hopLe: false, loi: 'Cú pháp từ điển viết tắt: /day viet-tat <từ viết tắt> = <nghĩa đầy đủ>' };
+    }
+    const tu = rest.slice(0, eqIdx).trim();
+    const nghia = rest.slice(eqIdx + 1).trim();
+    const tuVietTat = chuanHoaKhongDau(tu);
+    if (!tuVietTat || !nghia) {
+      return { hopLe: false, loi: 'Từ viết tắt và nghĩa đầy đủ không được để trống.' };
+    }
+    return {
+      hopLe: true,
+      loai: 'viet_tat',
+      tieuDe: tu.slice(0, 160),
+      tuVietTat: tuVietTat.slice(0, 60),
+      noiDung: nghia.slice(0, 1500),
+      ketQuaMongMuon: ''
+    };
+  }
+
+  if (/^vi-du\s+/i.test(body) || body.includes('=>')) {
+    const rest = body.replace(/^vi-du\s+/i, '').trim();
+    const arrowIdx = rest.indexOf('=>');
+    if (arrowIdx <= 0) {
+      return { hopLe: false, loi: 'Cú pháp ví dụ mẫu: /day vi-du <câu nhân viên nhắn> => <cách Goku xử lý>' };
+    }
+    const cauMau = rest.slice(0, arrowIdx).trim();
+    const ketQuaMongMuon = rest.slice(arrowIdx + 2).trim();
+    if (!cauMau || !ketQuaMongMuon) {
+      return { hopLe: false, loi: 'Câu mẫu và cách xử lý không được để trống.' };
+    }
+    return {
+      hopLe: true,
+      loai: 'vi_du',
+      tieuDe: cauMau.slice(0, 120),
+      tuVietTat: '',
+      noiDung: cauMau.slice(0, 1500),
+      ketQuaMongMuon: ketQuaMongMuon.slice(0, 1500)
+    };
+  }
+
+  const eqIdx = body.indexOf('=');
+  if (eqIdx > 0) {
+    const left = body.slice(0, eqIdx).trim();
+    const right = body.slice(eqIdx + 1).trim();
+    if (left.length <= 20 && left.split(/\s+/).length <= 2 && right) {
+      const tuVietTat = chuanHoaKhongDau(left);
+      if (tuVietTat) {
+        return {
+          hopLe: true,
+          loai: 'viet_tat',
+          tieuDe: left.slice(0, 160),
+          tuVietTat: tuVietTat.slice(0, 60),
+          noiDung: right.slice(0, 1500),
+          ketQuaMongMuon: ''
+        };
+      }
+    }
+  }
+
+  return {
+    hopLe: true,
+    loai: 'quy_tac',
+    tieuDe: body.slice(0, 120),
+    tuVietTat: '',
+    noiDung: body.slice(0, 1500),
+    ketQuaMongMuon: ''
+  };
 }
 
 function parseSoTien(val) {
@@ -138,34 +331,63 @@ async function traCuuMstVietQr(mst, fetchImpl = fetch) {
 
 async function boSungNguCanhThongMinh({
   message,
+  history = [],
+  huanLuyen = null,
   Customer,
   SanPham,
   canViewCustomers = false,
   canViewFinancials = false,
   fetchImpl = fetch
 } = {}) {
+  const danhSachVietTat = Array.isArray(huanLuyen?.vietTat) ? huanLuyen.vietTat : [];
   const text = String(message || '').trim();
-  const mstMatch = text.match(/\b\d{10}(?:-\d{3})?\b/)?.[0] || '';
-  const { norm, tokens } = trichXuatTuKhoa(text);
+  const recentUserTexts = Array.isArray(history)
+    ? history
+      .filter(item => item && item.role !== 'assistant' && item.role !== 'bot')
+      .slice(-2)
+      .map(item => String(item.text || '').trim())
+      .filter(Boolean)
+    : [];
 
+  let mstMatch = text.match(/\b\d{10}(?:-\d{3})?\b/)?.[0] || '';
+  if (!mstMatch && recentUserTexts.length) {
+    for (let i = recentUserTexts.length - 1; i >= 0; i -= 1) {
+      const m = recentUserTexts[i].match(/\b\d{10}(?:-\d{3})?\b/)?.[0];
+      if (m) { mstMatch = m; break; }
+    }
+  }
+
+  const currentExtracted = trichXuatTuKhoa(text, danhSachVietTat);
+  let mergedTokens = [...currentExtracted.tokens];
+  let combinedNorm = currentExtracted.norm;
+
+  if (recentUserTexts.length && (!mstMatch || text.length < 45 || currentExtracted.tokens.length < 3)) {
+    const historyText = recentUserTexts.join(' ');
+    const histExtracted = trichXuatTuKhoa(historyText, danhSachVietTat);
+    mergedTokens = [...new Set([...currentExtracted.tokens, ...histExtracted.tokens])];
+    combinedNorm = `${currentExtracted.norm} ${histExtracted.norm}`.trim();
+  }
+
+  const tokens = mergedTokens.slice(0, 16);
   const tasks = [];
 
   // 1. Tra cứu MST doanh nghiệp qua VietQR
   tasks.push(mstMatch ? traCuuMstVietQr(mstMatch, fetchImpl) : Promise.resolve(null));
 
-  // 2. Tìm khách hàng trong MongoDB theo MST hoặc từ khóa tên
+  // 2. Tìm khách hàng trong MongoDB theo MST hoặc từ khóa tên (hỗ trợ có dấu tiếng Việt)
   if (canViewCustomers && Customer && typeof Customer.find === 'function') {
     const orConds = [];
     if (mstMatch) {
       const safeMst = mstMatch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       orConds.push({ mst: new RegExp(safeMst, 'i') });
     }
-    const nameTokens = tokens.filter(t => t.length >= 2 && !/^\d+$/.test(t)).slice(0, 6);
+    const nameTokens = tokens.filter(t => t.length >= 2 && !/^\d+$/.test(t)).slice(0, 8);
     nameTokens.forEach(t => {
-      const safeT = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      orConds.push({ name: new RegExp(safeT, 'i') });
-      orConds.push({ company: new RegExp(safeT, 'i') });
-      orConds.push({ notes: new RegExp(safeT, 'i') });
+      const rx = taoRegexKhongPhanBietDau(t);
+      if (!rx) return;
+      orConds.push({ name: rx });
+      orConds.push({ company: rx });
+      orConds.push({ notes: rx });
     });
 
     if (orConds.length) {
@@ -183,38 +405,44 @@ async function boSungNguCanhThongMinh({
     tasks.push(Promise.resolve([]));
   }
 
-  // 3. Tìm gói sản phẩm (hỗ trợ viết tắt & sai chính tả nhẹ)
+  // 3. Tìm gói sản phẩm còn áp dụng (hỗ trợ có dấu tiếng Việt, viết tắt & sai chính tả nhẹ)
   if (SanPham && typeof SanPham.find === 'function') {
-    const pkgTokens = tokens.filter(t => t.length >= 2).slice(0, 8);
-    const pkgFilter = pkgTokens.length
-      ? {
-          $or: pkgTokens.flatMap(t => {
-            const safeT = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const rx = new RegExp(safeT, 'i');
-            return [
-              { 'TÊN SẢN PHẨM': rx },
-              { 'Tên Sản Phẩm': rx },
-              { 'Gói ': rx },
-              { Gói: rx },
-              { NCC: rx },
-              { 'LOẠI SẢN PHẨM': rx },
-              { 'Loại Sản Phẩm': rx }
-            ];
-          })
-        }
-      : {};
+    const pkgTokens = tokens.filter(t => t.length >= 2 || /^[1-9]\d{0,4}$/.test(t)).slice(0, 16);
+    const pkgOr = pkgTokens.flatMap(t => {
+      const rx = taoRegexKhongPhanBietDau(t);
+      if (!rx) return [];
+      return [
+        { 'MÃ SẢN PHẨM': rx },
+        { 'Mã SP': rx },
+        { 'TÊN SẢN PHẨM': rx },
+        { 'Tên Sản Phẩm': rx },
+        { 'Gói ': rx },
+        { Gói: rx },
+        { NCC: rx },
+        { 'LOẠI SẢN PHẨM': rx },
+        { 'Loại Sản Phẩm': rx },
+        { 'HÌnh Thức': rx },
+        { 'Hình Thức': rx }
+      ];
+    });
+
+    const activeFilter = taoBoLocSanPhamConApDung();
+    const pkgFilter = pkgOr.length ? { $and: [{ $or: pkgOr }, activeFilter] } : activeFilter;
 
     tasks.push(
       SanPham.find(pkgFilter)
         .select({
+          _id: 1,
+          'MÃ SẢN PHẨM': 1, 'Mã SP': 1,
           'TÊN SẢN PHẨM': 1, 'Tên Sản Phẩm': 1, 'Gói ': 1, Gói: 1,
           'LOẠI SẢN PHẨM': 1, 'Loại Sản Phẩm': 1, NCC: 1,
           'HÌnh Thức': 1, 'Hình Thức': 1,
-          'GIÁ SAU THUẾ': 1, 'SAU THUẾ': 1, 'Giá Sau Thuế': 1, 'Gia Sau Thuế': 1, 'Gia Sau Thue': 1,
+          'GIÁ TRƯỚC THUẾ': 1, VAT: 1,
+          'GIÁ SAU THUẾ': 1, 'SAU THUẾ': 1, 'Giá Sau Thuế': 1, 'Gia Sau Thuế': 1, 'Gia Sau Thue': 1, GIÁ: 1, Giá: 1,
           'THỰC ĐÓNG CÔNG TY': 1, 'Thực Đóng Công Ty': 1, 'Thực Đóng Cty': 1,
           'THỰC CÔNG NỢ CTY': 1, 'THỰC CÔNG NỢ CTY (VNĐ)': 1
         })
-        .limit(120)
+        .limit(200)
         .lean()
         .catch(() => [])
     );
@@ -224,7 +452,7 @@ async function boSungNguCanhThongMinh({
 
   const [mstLookup, rawCustomers, rawProducts] = await Promise.all(tasks);
 
-  const queryKeywords = tokens.join(' ') || norm;
+  const queryKeywords = tokens.join(' ') || combinedNorm;
 
   // Chấm điểm & xếp hạng khách hàng khớp nhất
   const matchedCustomers = (rawCustomers || [])
@@ -252,26 +480,37 @@ async function boSungNguCanhThongMinh({
   // Chấm điểm & xếp hạng gói sản phẩm khớp nhất
   const matchedPackages = (rawProducts || [])
     .map(p => {
+      const maSanPham = String(p['MÃ SẢN PHẨM'] || p['Mã SP'] || '').trim();
       const tenGoi = String(p['TÊN SẢN PHẨM'] || p['Tên Sản Phẩm'] || p['Gói '] || p.Gói || '').trim();
       const loaiSanPham = String(p['LOẠI SẢN PHẨM'] || p['Loại Sản Phẩm'] || '').trim();
       const ncc = String(p.NCC || '').trim();
       const hinhThuc = String(p['Hình Thức'] || p['HÌnh Thức'] || '').trim();
-      const giaSauThue = parseSoTien(p['GIÁ SAU THUẾ'] ?? p['SAU THUẾ'] ?? p['Giá Sau Thuế'] ?? p['Gia Sau Thuế'] ?? p['Gia Sau Thue']);
+      const vat = p.VAT !== undefined && p.VAT !== null && p.VAT !== '' ? Number(p.VAT) : undefined;
+      const giaSauThue = parseSoTien(
+        p['GIÁ SAU THUẾ'] ?? p['SAU THUẾ'] ?? p['Giá Sau Thuế'] ?? p['Gia Sau Thuế'] ?? p['Gia Sau Thue'] ?? p['GIÁ'] ?? p['Giá']
+      );
       const thucDongCongTy = canViewFinancials
-        ? parseSoTien(p['THỰC ĐÓNG CÔNG TY'] ?? p['Thực Đóng Công Ty'] ?? p['Thực Đóng Cty'] ?? p['THỰC CÔNG NỢ CTY'] ?? p['THỰC CÔNG NỢ CTY (VNĐ)'])
+        ? parseSoTien(p['THỰC ĐÓNG CÔNG TY'] ?? p['Thực Đóng Công Ty'] ?? p['Thực Đóng Cty'])
+        : undefined;
+      const thucCongNoCty = canViewFinancials
+        ? parseSoTien(p['THỰC CÔNG NỢ CTY'] ?? p['THỰC CÔNG NỢ CTY (VNĐ)'])
         : undefined;
 
-      const candidateNorm = moRongVietTat(chuanHoaKhongDau(`${loaiSanPham} ${ncc} ${tenGoi} ${hinhThuc}`));
+      const candidateNorm = moRongVietTat(chuanHoaKhongDau(`${maSanPham} ${loaiSanPham} ${ncc} ${tenGoi} ${hinhThuc}`), danhSachVietTat);
       const score = tinhDiemKhopGanDung(queryKeywords, candidateNorm);
 
       return {
         score,
+        sanPhamId: p._id ? String(p._id) : '',
+        maSanPham,
         tenGoi,
         loaiSanPham,
         ncc,
         hinhThuc,
         giaSauThue,
-        ...(thucDongCongTy !== undefined ? { thucDongCongTy } : {})
+        ...(vat !== undefined && Number.isFinite(vat) ? { vat } : {}),
+        ...(thucDongCongTy !== undefined ? { thucDongCongTy } : {}),
+        ...(thucCongNoCty !== undefined ? { thucCongNoCty } : {})
       };
     })
     .filter(p => p.tenGoi && p.score >= 0.2)
@@ -293,7 +532,44 @@ function chuanHoaLichSu(history) {
     .filter(item => item.text);
 }
 
-function xayDungPromptTroLy({ message, context = '', history = [], userInfo = {} } = {}) {
+function taoKhoiHuanLuyenPrompt(huanLuyen) {
+  if (!huanLuyen || typeof huanLuyen !== 'object') return '';
+  const quyTac = Array.isArray(huanLuyen.quyTac) ? huanLuyen.quyTac : [];
+  const vietTat = Array.isArray(huanLuyen.vietTat) ? huanLuyen.vietTat : [];
+  const viDu = Array.isArray(huanLuyen.viDu) ? huanLuyen.viDu : [];
+  if (!quyTac.length && !vietTat.length && !viDu.length) return '';
+
+  const lines = ['QUY TẮC HUẤN LUYỆN RIÊNG CỦA QUẢN TRỊ VIÊN (ƯU TIÊN CAO NHẤT):'];
+  if (quyTac.length) {
+    lines.push('Quy tắc nghiệp vụ:');
+    quyTac.forEach((item, idx) => {
+      const title = item.tieuDe && item.tieuDe !== item.noiDung ? `${item.tieuDe}: ` : '';
+      lines.push(`${idx + 1}. ${title}${item.noiDung}`);
+    });
+  }
+  if (vietTat.length) {
+    lines.push('Từ điển viết tắt nội bộ bổ sung:');
+    vietTat.forEach(item => {
+      lines.push(`- "${item.tuVietTat}" = "${item.noiDung}"`);
+    });
+  }
+  if (viDu.length) {
+    lines.push('Ví dụ mẫu chuẩn:');
+    viDu.forEach((item, idx) => {
+      lines.push(`${idx + 1}. Khi nhân viên nhắn: "${item.noiDung}" -> Cách xử lý: "${item.ketQuaMongMuon}"`);
+    });
+  }
+  return lines.join('\n').slice(0, 4500);
+}
+
+function xayDungPromptTroLy({
+  message,
+  context = '',
+  history = [],
+  userInfo = {},
+  ngayHienTai = layThongTinNgayHienTaiVn(),
+  huanLuyen = null
+} = {}) {
   const lichSu = chuanHoaLichSu(history);
   const lichSuText = lichSu.length
     ? lichSu.map(item => `${item.role}: ${item.text}`).join('\n')
@@ -301,16 +577,31 @@ function xayDungPromptTroLy({ message, context = '', history = [], userInfo = {}
 
   const nhanVienTen = String(userInfo.employeeName || userInfo.username || '').trim();
   const vaiTro = String(userInfo.role || '').trim();
+  const khoiHuanLuyen = taoKhoiHuanLuyenPrompt(huanLuyen);
 
   return [
-    'Bạn là AI Trợ Lý Nghiệp Vụ nội bộ của hệ thống DATAGS (GoldenSign ERP).',
+    'Bạn là Goku — AI Trợ Lý Nghiệp Vụ nội bộ của hệ thống DATAGS (GoldenSign ERP).',
     'Luôn trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thân thiện, chính xác.',
-    'TUYỆT ĐỐI chỉ sử dụng dữ liệu được cung cấp trong ngữ cảnh; không tự bịa mã đơn, MST, số tiền hoặc ID.',
-    'QUY TẮC TỰ ĐỘNG TRA CỨU KHI NHẬP ĐƠN:',
-    '- Nếu context có "mstLookup" (từ VietQR/hệ thống), tự động lấy "tenCongTy" và "diaChiCongTy" từ đó.',
-    '- Nếu context có "matchedCustomers", tự động chọn khách hàng khớp nhất để điền "customerId", "tenKhachHang", "sdt", "email" (nếu có).',
-    '- Nếu context có "matchedPackages", hãy tự động đối chiếu gói người dùng nói (kể cả viết tắt như CKS, HDDT, BHXH hoặc sai chính tả nhẹ) với gói khớp nhất trong "matchedPackages" để điền chuẩn "goi", "ncc", "loaiSanPham", "hinhThuc", "thanhTien" (giaSauThue), "thucDongCongTy".',
-    '- Khi đã có MST/khách hàng và gói khớp từ dữ liệu tra cứu, HÃY XUẤT NGAY thẻ hành động create_order (không cần hỏi lại nếu chỉ thiếu email hoặc địa chỉ giao nhận phụ). Chỉ hỏi lại khi thật sự không tìm thấy khách hàng/gói hoặc có nhiều kết quả mơ hồ.',
+    'TUYỆT ĐỐI chỉ sử dụng dữ liệu được cung cấp trong ngữ cảnh; không tự bịa mã đơn, MST, số tiền, ngày tháng hoặc ID.',
+    '',
+    `THỜI GIAN HIỆN TẠI (MÚI GIỜ VIỆT NAM UTC+7): ${ngayHienTai.thu}, ngày ${ngayHienTai.ngayVn} (ISO: ${ngayHienTai.ngayIso}).`,
+    `- Khi tạo đơn hàng ("ngayDangKy"), phiếu giao nhận ("ngayGui") hoặc UNC ("ngayThanhToan") mà người dùng KHÔNG nêu ngày cụ thể, BẮT BUỘC dùng đúng ngày hiện tại ở trên (${ngayHienTai.ngayVn} hoặc ${ngayHienTai.ngayIso} cho UNC).`,
+    '- Không bao giờ tự đoán năm cũ/năm sai hoặc dùng ngày khác với thời gian hệ thống đã cung cấp.',
+    '',
+    'KIẾN THỨC NGHIỆP VỤ CHUẨN HỆ THỐNG DATAGS:',
+    '- Loại Sản Phẩm: Chữ Ký Số, Hóa Đơn Điện Tử, BHXH, Phần Mềm Kế Toán, Khác.',
+    '- Hình Thức: Cấp mới, Gia hạn, Chuyển đổi, Cấp lại.',
+    '- Tình Trạng đơn hàng: Soạn Hồ Sơ (mặc định khi tạo đơn mới), Chưa Kích Hoạt, Đã Đăng Ký, Đang Xử Lý, Đã Duyệt, Đã Kích Hoạt, Hoàn Tất, Đã Thanh Toán, Từ Chối, Hủy.',
+    '- Hình Thức Thanh Toán: Chưa Thanh Toán, Chuyển Khoản, Chuyển Khoản Wintech, Tiền Mặt.',
+    '- Từ viết tắt nội bộ: CKS = Chữ Ký Số, HDDT = Hóa Đơn Điện Tử, BHXH = Bảo Hiểm Xã Hội, PMKT = Phần Mềm Kế Toán, KN = Khởi Nghiệp, KTDV = Kế Toán Dịch Vụ, CM = Cấp mới, GH = Gia hạn, CĐ = Chuyển đổi, 1n..5n = 1..5 năm, VT = VIETTEL, UNC = Ủy nhiệm chi, CPN = Chuyển phát nhanh.',
+    ...(khoiHuanLuyen ? ['', khoiHuanLuyen] : []),
+    '',
+    'QUY TẮC TỰ ĐỘNG TRA CỨU & ÁNH XẠ ĐẦY ĐỦ THÔNG TIN KHI NHẬP ĐƠN:',
+    '- Nếu context có "mstLookup" (từ VietQR/hệ thống), tự động lấy "mst", "tenCongTy" và "diaChiCongTy" từ đó.',
+    '- Nếu context có "matchedCustomers", tự động chọn khách hàng khớp nhất để điền "customerId", "tenKhachHang", "sdt", "email", "diaChiGiaoNhan" (nếu có).',
+    '- Nếu context có "matchedPackages", hãy đối chiếu gói người dùng nói (kể cả viết tắt như CKS, HDDT, BHXH, 1n..5n hoặc sai chính tả nhẹ) với gói khớp nhất trong "matchedPackages" và BẮT BUỘC sao chép ĐẦY ĐỦ: "sanPhamId", "maSanPham", "goi" (đúng nguyên văn "tenGoi"), "loaiSanPham", "ncc", "hinhThuc", "thanhTien" (lấy từ "giaSauThue"), và nếu có trong matchedPackages thì điền đủ "thucDongCongTy", "thucCongNoCty".',
+    '- Nếu "matchedPackages" có nhiều gói gần giống nhau (khác NCC, hình thức hoặc số năm) mà người dùng chưa nêu rõ để phân biệt, hãy hỏi lại ngắn gọn bằng danh sách đánh số 2–5 gói (ghi rõ: Tên gói · NCC · Hình thức · Giá sau thuế) để người dùng chọn; không tự đoán bừa.',
+    '- Khi đã xác định được MST/khách hàng và 1 gói khớp rõ ràng từ dữ liệu tra cứu, HÃY XUẤT NGAY thẻ hành động create_order (không cần hỏi lại nếu chỉ thiếu email hoặc địa chỉ giao nhận phụ).',
     '',
     `Người dùng hiện tại: ${nhanVienTen || 'Nhân viên'} (Vai trò: ${vaiTro || 'Chưa rõ'}).`,
     '',
@@ -319,7 +610,7 @@ function xayDungPromptTroLy({ message, context = '', history = [], userInfo = {}
     '',
     'Danh sách các type được hỗ trợ và cấu trúc data:',
     '1) "create_order" (Nhập đơn mới vào Quản lý đơn hàng):',
-    '   data: {"ngayDangKy":"DD/MM/YYYY","customerId":"<id nếu khớp matchedCustomers>","tenKhachHang":"...","sdt":"...","tenCongTy":"...","mst":"...","diaChiCongTy":"...","email":"...","loaiSanPham":"Chữ Ký Số|Hóa Đơn Điện Tử|BHXH|Phần Mềm Kế Toán|Khác","ncc":"...","hinhThuc":"Cấp mới|Gia hạn|Chuyển đổi","goi":"...","thanhTien":number,"thucDongCongTy":number,"hinhThucThanhToan":"Chưa Thanh Toán|Chuyển Khoản|Tiền Mặt","ghiChu":"..."}',
+    '   data: {"ngayDangKy":"DD/MM/YYYY","customerId":"<id nếu khớp matchedCustomers>","sanPhamId":"<sanPhamId nếu khớp matchedPackages>","maSanPham":"...","tenKhachHang":"...","sdt":"...","tenCongTy":"...","mst":"...","diaChiCongTy":"...","diaChiGiaoNhan":"...","email":"...","loaiSanPham":"Chữ Ký Số|Hóa Đơn Điện Tử|BHXH|Phần Mềm Kế Toán|Khác","ncc":"...","hinhThuc":"Cấp mới|Gia hạn|Chuyển đổi|Cấp lại","goi":"...","thanhTien":number,"thucDongCongTy":number,"thucCongNoCty":number,"tinhTrang":"Soạn Hồ Sơ","hinhThucThanhToan":"Chưa Thanh Toán|Chuyển Khoản|Chuyển Khoản Wintech|Tiền Mặt","ghiChu":"..."}',
     '   Bắt buộc tối thiểu: tenKhachHang (hoặc tenCongTy), và ncc hoặc goi.',
     '2) "update_order" (Chỉnh sửa đơn hàng bị sai):',
     '   data: {"orderId":"<ObjectId trong context>","orderCode":"DH...","updates":{"Tên Khách Hàng":"...","SĐT":"...","Tên Công Ty ":"...","MST":"...","NCC":"...","Gói ":"...","Thành Tiền":number,"TÌNH TRẠNG":"...","Hình Thức Thanh Toán":"...","Email":"..."}}',
@@ -351,6 +642,113 @@ function xayDungPromptTroLy({ message, context = '', history = [], userInfo = {}
     'Yêu cầu mới nhất của người dùng:',
     String(message || '').trim()
   ].join('\n');
+}
+
+function chuanHoaActionTuNguCanh(
+  action,
+  {
+    smartContext = {},
+    message = '',
+    ngayHienTai = layThongTinNgayHienTaiVn(),
+    canViewFinancials = false
+  } = {}
+) {
+  if (!action || typeof action !== 'object') return action;
+  const data = action.data && typeof action.data === 'object' ? { ...action.data } : {};
+  const coNgayCuThe = coNgayCuTheTrongTinNhan(message);
+
+  if (action.type === 'create_order') {
+    if (!coNgayCuThe || !String(data.ngayDangKy || '').trim()) {
+      data.ngayDangKy = ngayHienTai.ngayVn;
+    }
+
+    const mstLookup = smartContext.mstLookup || null;
+    if (mstLookup) {
+      if (!data.mst && mstLookup.mst) data.mst = mstLookup.mst;
+      if (!data.tenCongTy && mstLookup.tenCongTy) data.tenCongTy = mstLookup.tenCongTy;
+      if (!data.diaChiCongTy && mstLookup.diaChiCongTy) data.diaChiCongTy = mstLookup.diaChiCongTy;
+    }
+
+    const customers = Array.isArray(smartContext.matchedCustomers) ? smartContext.matchedCustomers : [];
+    let matchedCust = null;
+    if (data.customerId) {
+      matchedCust = customers.find(c => String(c.id) === String(data.customerId)) || null;
+    }
+    if (!matchedCust && customers.length) {
+      const targetName = chuanHoaKhongDau(data.tenKhachHang || '');
+      if (targetName) {
+        matchedCust = customers.find(c => chuanHoaKhongDau(c.name) === targetName) || null;
+      }
+      if (!matchedCust && customers.length === 1) {
+        matchedCust = customers[0];
+      }
+    }
+    if (matchedCust) {
+      if (!data.customerId && matchedCust.id) data.customerId = matchedCust.id;
+      if (!data.tenKhachHang && matchedCust.name) data.tenKhachHang = matchedCust.name;
+      if (!data.sdt && matchedCust.phone) data.sdt = matchedCust.phone;
+      if (!data.email && matchedCust.email) data.email = matchedCust.email;
+      if (!data.diaChiGiaoNhan && matchedCust.deliveryAddress) data.diaChiGiaoNhan = matchedCust.deliveryAddress;
+      if (!data.mst && matchedCust.mst) data.mst = matchedCust.mst;
+      if (!data.tenCongTy && matchedCust.company) data.tenCongTy = matchedCust.company;
+    }
+
+    const packages = Array.isArray(smartContext.matchedPackages) ? smartContext.matchedPackages : [];
+    let matchedPkg = null;
+    if (data.sanPhamId) {
+      matchedPkg = packages.find(p => String(p.sanPhamId) === String(data.sanPhamId)) || null;
+    }
+    if (!matchedPkg && packages.length) {
+      const goiNorm = chuanHoaKhongDau(data.goi || '');
+      const nccNorm = chuanHoaKhongDau(data.ncc || '');
+      if (goiNorm) {
+        matchedPkg = packages.find(p => {
+          const pGoi = chuanHoaKhongDau(p.tenGoi);
+          const pNcc = chuanHoaKhongDau(p.ncc);
+          return pGoi === goiNorm && (!nccNorm || pNcc === nccNorm);
+        }) || packages.find(p => {
+          const pGoi = chuanHoaKhongDau(p.tenGoi);
+          const pNcc = chuanHoaKhongDau(p.ncc);
+          return (pGoi.includes(goiNorm) || goiNorm.includes(pGoi)) && (!nccNorm || pNcc === nccNorm);
+        }) || null;
+      }
+      if (!matchedPkg && packages.length === 1) {
+        matchedPkg = packages[0];
+      }
+    }
+    if (matchedPkg) {
+      if (!data.sanPhamId && matchedPkg.sanPhamId) data.sanPhamId = matchedPkg.sanPhamId;
+      if (!data.maSanPham && matchedPkg.maSanPham) data.maSanPham = matchedPkg.maSanPham;
+      data.goi = matchedPkg.tenGoi || data.goi || '';
+      data.loaiSanPham = matchedPkg.loaiSanPham || data.loaiSanPham || 'Chữ Ký Số';
+      data.ncc = matchedPkg.ncc || data.ncc || '';
+      data.hinhThuc = matchedPkg.hinhThuc || data.hinhThuc || 'Cấp mới';
+      if ((!data.thanhTien || Number(data.thanhTien) <= 0) && Number(matchedPkg.giaSauThue) > 0) {
+        data.thanhTien = Number(matchedPkg.giaSauThue);
+      }
+      if (canViewFinancials) {
+        if ((data.thucDongCongTy === undefined || data.thucDongCongTy === null || Number(data.thucDongCongTy) <= 0) && matchedPkg.thucDongCongTy !== undefined) {
+          data.thucDongCongTy = Number(matchedPkg.thucDongCongTy);
+        }
+        if ((data.thucCongNoCty === undefined || data.thucCongNoCty === null || Number(data.thucCongNoCty) <= 0) && matchedPkg.thucCongNoCty !== undefined) {
+          data.thucCongNoCty = Number(matchedPkg.thucCongNoCty);
+        }
+      }
+    }
+
+    if (!String(data.tinhTrang || '').trim()) data.tinhTrang = 'Soạn Hồ Sơ';
+    if (!String(data.hinhThucThanhToan || '').trim()) data.hinhThucThanhToan = 'Chưa Thanh Toán';
+  } else if (action.type === 'create_giao_nhan') {
+    if (!coNgayCuThe || !String(data.ngayGui || '').trim()) {
+      data.ngayGui = ngayHienTai.ngayVn;
+    }
+  } else if (action.type === 'upload_unc') {
+    if (!String(data.ngayThanhToan || '').trim()) {
+      data.ngayThanhToan = ngayHienTai.ngayIso;
+    }
+  }
+
+  return { ...action, data };
 }
 
 function parseJsonSafe(raw) {
@@ -415,10 +813,17 @@ function tachHanhDongTuPhanHoi(rawAnswer) {
 module.exports = {
   AI_ACTION_MARKER,
   ALLOWED_ACTION_TYPES,
+  layThongTinNgayHienTaiVn,
+  coNgayCuTheTrongTinNhan,
   chuanHoaKhongDau,
+  taoRegexKhongPhanBietDau,
   moRongVietTat,
   tinhDiemKhopGanDung,
+  taiDuLieuHuanLuyenDangBat,
+  xoaCacheHuanLuyenGoku,
+  phanTichLenhDayGoku,
   boSungNguCanhThongMinh,
   xayDungPromptTroLy,
+  chuanHoaActionTuNguCanh,
   tachHanhDongTuPhanHoi
 };
