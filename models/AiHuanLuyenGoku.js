@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const aiHuanLuyenGokuSchema = new mongoose.Schema({
   loai: {
     type: String,
-    enum: ['quy_tac', 'viet_tat', 'vi_du'],
+    enum: ['quy_tac', 'viet_tat', 'vi_du', 'tai_lieu'],
     required: true,
     default: 'quy_tac'
   },
@@ -11,6 +11,12 @@ const aiHuanLuyenGokuSchema = new mongoose.Schema({
     type: String,
     trim: true,
     maxlength: 160,
+    default: ''
+  },
+  tenTep: {
+    type: String,
+    trim: true,
+    maxlength: 260,
     default: ''
   },
   tuVietTat: {
@@ -23,7 +29,7 @@ const aiHuanLuyenGokuSchema = new mongoose.Schema({
     type: String,
     trim: true,
     required: true,
-    maxlength: 1500
+    maxlength: 30000
   },
   ketQuaMongMuon: {
     type: String,

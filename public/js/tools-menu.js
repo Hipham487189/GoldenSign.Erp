@@ -62,6 +62,12 @@
         icon: 'fa-money-bill-transfer', mau: 'vang', nhan: 'Công nợ KL', nut: 'Mở theo dõi',
         moTa: 'Theo dõi số nợ cũ Công Ty Khánh Linh theo dòng thời gian dọc và cập nhật từng đợt chuyển khoản kèm ảnh chụp.',
         duocPhep: Boolean(options.canTrackKlOldDebt), layHanhDong: () => options.onTrackKlOldDebt
+      },
+      {
+        ma: 'huan-luyen-goku', ten: 'Huấn Luyện Goku', nhom: 'du-lieu', tenNhom: 'Dữ liệu',
+        icon: 'fa-graduation-cap', mau: 'vang', nhan: 'AI Goku', nut: 'Mở huấn luyện',
+        moTa: 'Quản lý quy tắc nghiệp vụ, từ điển viết tắt, ví dụ mẫu và tải tài liệu cho AI Goku học.',
+        duocPhep: Boolean(options.canTrainGoku), layHanhDong: () => options.onTrainGoku
       }
     ];
     const khoaYeuThich = options.maNguoiDung ? `datags_tools_favorites:${options.maNguoiDung}` : '';

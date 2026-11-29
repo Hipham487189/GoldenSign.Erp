@@ -8,6 +8,8 @@ const {
   taiDuLieuHuanLuyenDangBat,
   xoaCacheHuanLuyenGoku,
   phanTichLenhDayGoku,
+  tachDoanTaiLieu,
+  timDoanTaiLieuLienQuan,
   boSungNguCanhThongMinh,
   xayDungPromptTroLy,
   chuanHoaActionTuNguCanh,
@@ -291,7 +293,8 @@ async function run() {
       const items = [
         { loai: 'quy_tac', tieuDe: 'Mặc định Cấp mới', noiDung: 'Gói KN3 luôn chọn Hình thức = Cấp mới', dangBat: true },
         { loai: 'viet_tat', tieuDe: 'KN3', tuVietTat: 'kn3', noiDung: 'Chữ Ký Số Khởi Nghiệp 3 Năm', dangBat: true },
-        { loai: 'vi_du', tieuDe: 'Mẫu KN3', noiDung: 'Lên đơn KN3 cho chị Ngọc', ketQuaMongMuon: 'Chọn gói VINA CKS Khởi Nghiệp 3 Năm', dangBat: true }
+        { loai: 'vi_du', tieuDe: 'Mẫu KN3', noiDung: 'Lên đơn KN3 cho chị Ngọc', ketQuaMongMuon: 'Chọn gói VINA CKS Khởi Nghiệp 3 Năm', dangBat: true },
+        { loai: 'tai_lieu', tieuDe: 'Quy trình hoàn tất hồ sơ CKS', tenTep: 'quy-trinh-cks.pdf', noiDung: 'Khi nộp hồ sơ chữ ký số VINA cần đủ GPKD, CCCD người đại diện và Giấy đăng ký có đóng dấu mộc.', dangBat: true }
       ].filter(x => x.loai === filter.loai && x.dangBat);
       return {
         select() { return this; },
@@ -303,12 +306,31 @@ async function run() {
   };
   xoaCacheHuanLuyenGoku();
   const huanLuyen1 = await taiDuLieuHuanLuyenDangBat(AiHuanLuyenMock);
-  assert.strictEqual(dbQueryCount, 3);
+  assert.strictEqual(dbQueryCount, 4);
   const huanLuyen2 = await taiDuLieuHuanLuyenDangBat(AiHuanLuyenMock);
-  assert.strictEqual(dbQueryCount, 3, 'Lần gọi thứ 2 phải dùng cache');
+  assert.strictEqual(dbQueryCount, 4, 'Lần gọi thứ 2 phải dùng cache');
   xoaCacheHuanLuyenGoku();
   await taiDuLieuHuanLuyenDangBat(AiHuanLuyenMock);
-  assert.strictEqual(dbQueryCount, 6, 'Sau xoaCacheHuanLuyenGoku phải query lại');
+  assert.strictEqual(dbQueryCount, 8, 'Sau xoaCacheHuanLuyenGoku phải query lại');
+
+  // 10. Test tách đoạn & tìm đoạn tài liệu liên quan nạp vào prompt
+  const chunks = tachDoanTaiLieu('Dòng 1 ngắn\nDòng 2 ngắn', 15);
+  assert.strictEqual(chunks.length, 2);
+  const relatedDocs = timDoanTaiLieuLienQuan({
+    message: 'Nộp hồ sơ chữ ký số VINA cần giấy tờ gì?',
+    taiLieu: huanLuyen1.taiLieu,
+    vietTat: huanLuyen1.vietTat
+  });
+  assert.strictEqual(relatedDocs.length, 1);
+  assert.ok(relatedDocs[0].noiDung.includes('GPKD, CCCD'));
+
+  const promptDoc = xayDungPromptTroLy({
+    message: 'Nộp hồ sơ chữ ký số VINA cần giấy tờ gì?',
+    huanLuyen: huanLuyen1,
+    ngayHienTai: vnInfo
+  });
+  assert.ok(promptDoc.includes('TÀI LIỆU NGHIỆP VỤ LIÊN QUAN ĐÃ HUẤN LUYỆN'));
+  assert.ok(promptDoc.includes('quy-trinh-cks.pdf'));
 
   assert.strictEqual(moRongVietTat('goi kn3', huanLuyen1.vietTat), 'goi chu ky so khoi nghiep 3 nam');
   const smartTrained = await boSungNguCanhThongMinh({

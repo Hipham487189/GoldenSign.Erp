@@ -197,23 +197,91 @@ function xoaCacheHuanLuyenGoku() {
 }
 
 async function taiDuLieuHuanLuyenDangBat(AiHuanLuyenGoku, { force = false } = {}) {
-  const empty = { quyTac: [], vietTat: [], viDu: [] };
+  const empty = { quyTac: [], vietTat: [], viDu: [], taiLieu: [] };
   if (!AiHuanLuyenGoku || typeof AiHuanLuyenGoku.find !== 'function') return empty;
   if (!force && huanLuyenCache && huanLuyenCache.expiresAt > Date.now()) {
     return huanLuyenCache.data;
   }
 
-  const chon = 'loai tieuDe tuVietTat noiDung ketQuaMongMuon doUuTien';
+  const chon = 'loai tieuDe tenTep tuVietTat noiDung ketQuaMongMuon doUuTien';
   const sapXep = { doUuTien: -1, updatedAt: -1 };
-  const [quyTac, vietTat, viDu] = await Promise.all([
+  const [quyTac, vietTat, viDu, taiLieu] = await Promise.all([
     AiHuanLuyenGoku.find({ dangBat: true, loai: 'quy_tac' }).select(chon).sort(sapXep).limit(50).lean().catch(() => []),
     AiHuanLuyenGoku.find({ dangBat: true, loai: 'viet_tat' }).select(chon).sort(sapXep).limit(80).lean().catch(() => []),
-    AiHuanLuyenGoku.find({ dangBat: true, loai: 'vi_du' }).select(chon).sort(sapXep).limit(15).lean().catch(() => [])
+    AiHuanLuyenGoku.find({ dangBat: true, loai: 'vi_du' }).select(chon).sort(sapXep).limit(15).lean().catch(() => []),
+    AiHuanLuyenGoku.find({ dangBat: true, loai: 'tai_lieu' }).select(chon).sort(sapXep).limit(25).lean().catch(() => [])
   ]);
 
-  const data = { quyTac, vietTat, viDu };
+  const data = { quyTac, vietTat, viDu, taiLieu };
   huanLuyenCache = { data, expiresAt: Date.now() + 60000 };
   return data;
+}
+
+function tachDoanTaiLieu(noiDung, kichThuocDoan = 750) {
+  const text = String(noiDung || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return [];
+  const lines = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const chunks = [];
+  let buf = '';
+  for (const line of lines) {
+    if (line.length > kichThuocDoan) {
+      if (buf) {
+        chunks.push(buf);
+        buf = '';
+      }
+      for (let i = 0; i < line.length; i += kichThuocDoan) {
+        chunks.push(line.slice(i, i + kichThuocDoan));
+      }
+      continue;
+    }
+    if ((buf ? `${buf}\n${line}` : line).length > kichThuocDoan) {
+      if (buf) chunks.push(buf);
+      buf = line;
+    } else {
+      buf = buf ? `${buf}\n${line}` : line;
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+
+function timDoanTaiLieuLienQuan({ message = '', history = [], taiLieu = [], vietTat = [] } = {}) {
+  if (!Array.isArray(taiLieu) || !taiLieu.length) return [];
+  const recentUsers = Array.isArray(history)
+    ? history.filter(h => h && h.role !== 'assistant' && h.role !== 'bot').slice(-2).map(h => String(h.text || '').trim()).filter(Boolean)
+    : [];
+  const combinedQuery = [String(message || '').trim(), ...recentUsers].filter(Boolean).join(' ');
+  const { tokens, norm } = trichXuatTuKhoa(combinedQuery, vietTat);
+  const queryKeywords = tokens.join(' ') || norm;
+  if (!queryKeywords) return [];
+
+  const scored = [];
+  for (const doc of taiLieu) {
+    const tieuDe = String(doc.tieuDe || doc.tenTep || 'Tài liệu').trim();
+    const tieuDeNorm = moRongVietTat(chuanHoaKhongDau(tieuDe), vietTat);
+    const chunks = tachDoanTaiLieu(doc.noiDung, 750);
+    for (const chunk of chunks) {
+      const chunkNorm = moRongVietTat(chuanHoaKhongDau(`${tieuDe} ${chunk}`), vietTat);
+      let score = tinhDiemKhopGanDung(queryKeywords, chunkNorm);
+      if (tieuDeNorm && tinhDiemKhopGanDung(queryKeywords, tieuDeNorm) >= 0.35) {
+        score += 0.15;
+      }
+      if (score >= 0.18) {
+        scored.push({ tieuDe, tenTep: doc.tenTep || '', noiDung: chunk, score });
+      }
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const selected = [];
+  let totalChars = 0;
+  for (const item of scored) {
+    if (selected.length >= 4) break;
+    if (totalChars + item.noiDung.length > 3000 && selected.length > 0) break;
+    selected.push(item);
+    totalChars += item.noiDung.length;
+  }
+  return selected;
 }
 
 function phanTichLenhDayGoku(message) {
@@ -578,6 +646,18 @@ function xayDungPromptTroLy({
   const nhanVienTen = String(userInfo.employeeName || userInfo.username || '').trim();
   const vaiTro = String(userInfo.role || '').trim();
   const khoiHuanLuyen = taoKhoiHuanLuyenPrompt(huanLuyen);
+  const doanTaiLieu = timDoanTaiLieuLienQuan({
+    message,
+    history,
+    taiLieu: huanLuyen?.taiLieu || [],
+    vietTat: huanLuyen?.vietTat || []
+  });
+  const khoiTaiLieu = doanTaiLieu.length
+    ? [
+        'TÀI LIỆU NGHIỆP VỤ LIÊN QUAN ĐÃ HUẤN LUYỆN:',
+        ...doanTaiLieu.map((d, i) => `[Tài liệu ${i + 1}: ${d.tieuDe}${d.tenTep ? ` (${d.tenTep})` : ''}]\n${d.noiDung}`)
+      ].join('\n\n').slice(0, 3200)
+    : '';
 
   return [
     'Bạn là Goku — AI Trợ Lý Nghiệp Vụ nội bộ của hệ thống DATAGS (GoldenSign ERP).',
@@ -595,6 +675,7 @@ function xayDungPromptTroLy({
     '- Hình Thức Thanh Toán: Chưa Thanh Toán, Chuyển Khoản, Chuyển Khoản Wintech, Tiền Mặt.',
     '- Từ viết tắt nội bộ: CKS = Chữ Ký Số, HDDT = Hóa Đơn Điện Tử, BHXH = Bảo Hiểm Xã Hội, PMKT = Phần Mềm Kế Toán, KN = Khởi Nghiệp, KTDV = Kế Toán Dịch Vụ, CM = Cấp mới, GH = Gia hạn, CĐ = Chuyển đổi, 1n..5n = 1..5 năm, VT = VIETTEL, UNC = Ủy nhiệm chi, CPN = Chuyển phát nhanh.',
     ...(khoiHuanLuyen ? ['', khoiHuanLuyen] : []),
+    ...(khoiTaiLieu ? ['', khoiTaiLieu] : []),
     '',
     'QUY TẮC TỰ ĐỘNG TRA CỨU & ÁNH XẠ ĐẦY ĐỦ THÔNG TIN KHI NHẬP ĐƠN:',
     '- Nếu context có "mstLookup" (từ VietQR/hệ thống), tự động lấy "mst", "tenCongTy" và "diaChiCongTy" từ đó.',
@@ -822,6 +903,8 @@ module.exports = {
   taiDuLieuHuanLuyenDangBat,
   xoaCacheHuanLuyenGoku,
   phanTichLenhDayGoku,
+  tachDoanTaiLieu,
+  timDoanTaiLieuLienQuan,
   boSungNguCanhThongMinh,
   xayDungPromptTroLy,
   chuanHoaActionTuNguCanh,

@@ -1765,7 +1765,7 @@ app.post('/api/orders/unc/doc-ai', requireAuth, async (req, res) => {
   try {
     const models = [process.env.GEMINI_MODEL, ...MAC_DINH_MODELS].filter(Boolean);
     const data = await docThongTinUncBangAi({
-      dataUrl: req.body?.duLieuTep,
+      dataUrl: req.body?.duLieuTep || req.body?.dataUrl,
       apiKey: process.env.GEMINI_API_KEY,
       models
     });

@@ -3912,7 +3912,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/giao-nhan.css">
 <link rel="stylesheet" href="public/css/cap-nhat-tt-khach-hang.css">
 <link rel="stylesheet" href="public/css/tools-menu.css">
-<link rel="stylesheet" href="public/css/ai-agent-chat.css?v=goku-train-1">
+<link rel="stylesheet" href="public/css/ai-agent-chat.css?v=goku-train-6">
 </head>
 <body>
 
@@ -4101,7 +4101,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.50</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.51</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4150,7 +4150,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn" onclick="toggleAiChat()" title="AI Trợ Lý"><i class="fa-solid fa-wand-magic-sparkles"></i><span class="chat-btn-label">AI Trợ Lý</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.50</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.51</span></div>
     </div>
   </div>
 
@@ -6972,6 +6972,12 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             document.getElementById('pageTitle').innerText = 'Ghi Nhận Cập Nhật';
             document.getElementById('monthLabel').innerText = 'Ghi Nhận Cập Nhật Google Sheet';
             window.GhiNhanCapNhat.render(mainContainerBox, { onBack: () => switchTab('tools') });
+          },
+          canTrainGoku: choPhepCongCu('huan-luyen-goku') && (currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin),
+          onTrainGoku: () => {
+            document.getElementById('pageTitle').innerText = 'Huấn Luyện Goku';
+            document.getElementById('monthLabel').innerText = 'Công Cụ · AI Goku';
+            window.AiAgentChat.renderTrainingPage(mainContainerBox, { onBack: () => switchTab('tools') });
           },
           canTrackKlOldDebt: choPhepCongCu('theo-doi-cong-no-kl-cu') && (
             currentUser?.isSuperAdmin
@@ -16373,9 +16379,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
   </script>
   <script src="public/js/support-log.js"></script>
-  <script src="public/js/chat.js?v=trang-chat-12"></script>
+  <script src="public/js/chat.js?v=trang-chat-15"></script>
   <script src="public/js/ncc-registration-list.js"></script>
-  <script src="public/js/tools-menu.js"></script>
+  <script src="public/js/tools-menu.js?v=goku-train-4"></script>
   <script src="public/js/ghi-nhan-cap-nhat.js"></script>
   <script src="public/js/cap-nhat-tt-khach-hang.js"></script>
   <script src="public/js/goi-y-cap-nhat-khach-hang.js"></script>
@@ -16412,7 +16418,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/support-hub.js"></script>
   <script src="public/js/employee-profile.js?v=profile-self-edit-2"></script>
   <script src="public/js/add-order-full-page.js"></script>
-  <script src="public/js/ai-agent-chat.js?v=goku-train-1"></script>
+  <script src="public/js/ai-agent-chat.js?v=goku-train-5"></script>
   <button class="quick-create-order-float" id="btnQuickCreateOrder" onclick="handleQuickCreateClick(event)" onpointerdown="startQuickCreateDrag(event)" title="Kéo để di chuyển hoặc bấm để tạo đơn"><i class="fa-solid fa-bolt"></i><span>Tạo Đơn Hàng Nhanh</span></button>
   <div class="ai-chat-popup" id="aiChatPopup">
     <div class="chat-header">
@@ -16421,7 +16427,6 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         <span class="chat-presence">Nhập đơn · Sửa đơn · Up UNC · Hồ sơ · Giao nhận · Xuất HĐ</span>
       </div>
       <div class="ai-chat-header-actions">
-        <button type="button" class="ai-chat-icon-btn ai-train-only-admin" id="aiPopupTrainIconBtn" onclick="AiAgentChat.openTrainingModal()" title="Huấn luyện AI Goku" style="display:none;"><i class="fa-solid fa-graduation-cap" style="color:#f97316;"></i></button>
         <button type="button" class="ai-chat-icon-btn" onclick="AiAgentChat.resetChat()" title="Cuộc trò chuyện mới"><i class="fa-solid fa-rotate-right"></i></button>
         <button type="button" class="ai-chat-icon-btn" onclick="toggleAiChat()" title="Đóng"><i class="fa-solid fa-xmark"></i></button>
       </div>
@@ -16433,7 +16438,6 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_hoso')"><i class="fa-solid fa-folder-plus"></i> Nộp HS</button>
       <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_giao_nhan')"><i class="fa-solid fa-truck-fast"></i> Giao nhận</button>
       <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_invoice')"><i class="fa-solid fa-file-invoice"></i> Xuất HĐ</button>
-      <button type="button" class="ai-quick-chip ai-train-chip ai-train-only-admin" id="aiPopupTrainChipBtn" onclick="AiAgentChat.openTrainingModal()" style="display:none;"><i class="fa-solid fa-graduation-cap"></i> Huấn luyện</button>
     </div>
     <div class="ai-chat-body" id="aiChatBody"><div class="ai-chat-message bot">Xin chào! Tôi là AI Trợ Lý Nghiệp Vụ DATAGS. Bạn có thể yêu cầu tôi: <b>Nhập đơn hàng</b>, <b>Sửa đơn sai</b>, <b>Up UNC</b> (đính kèm hoặc Ctrl+V ảnh), <b>Nộp hồ sơ</b>, <b>Giao nhận</b> hoặc <b>Xuất hóa đơn</b>.</div></div>
     <div class="ai-chat-attach-bar" id="aiChatAttachBar" hidden>

@@ -7,7 +7,8 @@ const CONG_CU = {
   'nhap-so-lieu': { ten: 'Nhập Số liệu', admin: true },
   'cap-nhat-khach-hang': { ten: 'Cập Nhật TT Khách hàng', quyen: ['view_orders', 'view_customers', 'manage_customers'] },
   'ghi-nhan-cap-nhat': { ten: 'Ghi Nhận Cập Nhật', admin: true },
-  'theo-doi-cong-no-kl-cu': { ten: 'Theo Dõi Công Nợ KL Cũ', quyen: ['view_internal_finance'] }
+  'theo-doi-cong-no-kl-cu': { ten: 'Theo Dõi Công Nợ KL Cũ', quyen: ['view_internal_finance'] },
+  'huan-luyen-goku': { ten: 'Huấn Luyện Goku', admin: true }
 };
 
 const RESOURCES = {
@@ -176,6 +177,7 @@ const API_RESOURCES = [
   ['/api/support-logs', 'support'],
   ['/api/invoice', 'orders'],
   ['/api/mst-lookup', 'orders'],
+  ['/api/ai/huan-luyen', 'configuration'],
   ['/api/ai/chat', 'dashboard'],
   ['/api/sync', 'orders']
 ].sort((a, b) => b[0].length - a[0].length);

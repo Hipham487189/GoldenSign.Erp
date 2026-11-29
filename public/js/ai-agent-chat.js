@@ -515,7 +515,7 @@
         const uncRes = await fetch(`${baseUrl()}/api/orders/unc/doc-ai`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dataUrl: fileSnapshot.dataUrl })
+          body: JSON.stringify({ duLieuTep: fileSnapshot.dataUrl })
         });
         const uncJson = await uncRes.json().catch(() => ({}));
         if (uncRes.ok && uncJson.success) {
@@ -598,7 +598,7 @@
       const uncRes = await fetch(`${baseUrl()}/api/orders/unc/doc-ai`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dataUrl: fileSnapshot.dataUrl })
+        body: JSON.stringify({ duLieuTep: fileSnapshot.dataUrl })
       });
       const uncJson = await uncRes.json().catch(() => ({}));
       if (uncRes.ok && uncJson.success) {
@@ -637,27 +637,31 @@
     totalPages: 1,
     reqSeq: 0,
     searchTimer: null,
-    items: []
+    items: [],
+    tenTep: ''
   };
 
-  function ensureTrainingModal() {
-    let backdrop = document.getElementById('aiTrainModalBackdrop');
-    if (backdrop) return backdrop;
+  function renderTrainingPage(container, { onBack } = {}) {
+    if (!container) return;
+    trainState.editingId = '';
+    trainState.loai = '';
+    trainState.q = '';
+    trainState.page = 1;
+    trainState.tenTep = '';
 
-    backdrop = document.createElement('div');
-    backdrop.id = 'aiTrainModalBackdrop';
-    backdrop.className = 'ai-train-modal-backdrop';
-    backdrop.hidden = true;
-    backdrop.innerHTML = `
-      <div class="ai-train-modal" role="dialog" aria-modal="true" aria-labelledby="aiTrainModalTitle">
-        <div class="ai-train-modal-header">
-          <div>
-            <h3 id="aiTrainModalTitle"><i class="fa-solid fa-graduation-cap" style="color:#f97316;"></i> Huấn luyện AI Goku</h3>
-            <div class="ai-train-modal-sub">Mẹo: Admin có thể dạy nhanh ngay trong chat bằng lệnh <code>/day ...</code> hoặc <code>/day KN3 = Chữ Ký Số Khởi Nghiệp 3 Năm</code></div>
+    container.innerHTML = `
+      <div class="ai-train-page">
+        <div class="ai-train-page-card">
+          <div class="ai-train-page-header">
+            <div class="ai-train-page-title">
+              ${typeof onBack === 'function' ? '<button type="button" class="ai-train-btn-secondary" id="aiTrainBackBtn"><i class="fa-solid fa-arrow-left"></i> Quay lại Công Cụ</button>' : ''}
+              <div>
+                <h2><i class="fa-solid fa-graduation-cap" style="color:#f97316;"></i> Huấn Luyện AI Goku</h2>
+                <div class="ai-train-modal-sub">Mẹo: Admin có thể dạy nhanh ngay trong chat bằng lệnh <code>/day ...</code> hoặc <code>/day KN3 = Chữ Ký Số Khởi Nghiệp 3 Năm</code></div>
+              </div>
+            </div>
           </div>
-          <button type="button" class="ai-chat-icon-btn" id="aiTrainCloseBtn" title="Đóng"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <div class="ai-train-modal-body">
+
           <form class="ai-train-form" id="aiTrainForm">
             <div class="ai-train-form-row">
               <div class="ai-train-field">
@@ -666,10 +670,11 @@
                   <option value="quy_tac">Quy tắc nghiệp vụ</option>
                   <option value="viet_tat">Từ điển viết tắt</option>
                   <option value="vi_du">Ví dụ mẫu</option>
+                  <option value="tai_lieu">Tài liệu cho Goku học</option>
                 </select>
               </div>
               <div class="ai-train-field" id="aiTrainTieuDeWrap">
-                <label for="aiTrainTieuDe">Tiêu đề ngắn (tuỳ chọn)</label>
+                <label for="aiTrainTieuDe" id="aiTrainTieuDeLabel">Tiêu đề ngắn (tuỳ chọn)</label>
                 <input id="aiTrainTieuDe" type="text" maxlength="160" placeholder="VD: Quy tắc gói khởi nghiệp">
               </div>
               <div class="ai-train-field" id="aiTrainVietTatWrap" hidden>
@@ -681,16 +686,24 @@
                 <input id="aiTrainUuTien" type="number" min="-100" max="100" value="0">
               </div>
             </div>
+
+            <div class="ai-train-doc-box" id="aiTrainDocBox" hidden>
+              <input type="file" id="aiTrainDocFile" accept=".pdf,.xlsx,.txt,.md,.csv,.json,.xml,.html,image/png,image/jpeg,image/webp,image/gif" style="display:none;">
+              <button type="button" class="ai-train-btn-secondary" id="aiTrainPickDocBtn"><i class="fa-solid fa-file-arrow-up"></i> Chọn tệp tài liệu</button>
+              <button type="button" class="ai-train-btn-primary" id="aiTrainReadDocBtn" style="display:none;"><i class="fa-solid fa-wand-magic-sparkles"></i> Đọc tài liệu vào nội dung</button>
+              <span class="ai-train-doc-status" id="aiTrainDocStatus">Hỗ trợ PDF, Excel (.xlsx), TXT, MD, CSV, JSON hoặc Ảnh (tối đa 8MB).</span>
+            </div>
+
             <div class="ai-train-field">
               <label for="aiTrainNoiDung" id="aiTrainNoiDungLabel">Nội dung quy tắc *</label>
-              <textarea id="aiTrainNoiDung" rows="2" maxlength="1500" placeholder="VD: Khi tạo đơn gói CKS Khởi Nghiệp luôn chọn Hình thức = Cấp mới"></textarea>
+              <textarea id="aiTrainNoiDung" rows="3" maxlength="30000" placeholder="VD: Khi tạo đơn gói CKS Khởi Nghiệp luôn chọn Hình thức = Cấp mới"></textarea>
             </div>
             <div class="ai-train-field" id="aiTrainKetQuaWrap" hidden>
               <label for="aiTrainKetQua">Cách Goku xử lý mong muốn *</label>
               <textarea id="aiTrainKetQua" rows="2" maxlength="1500" placeholder="VD: Chọn gói Chữ Ký Số Khởi Nghiệp 3 Năm của VINA, tình trạng Soạn Hồ Sơ"></textarea>
             </div>
             <div class="ai-train-form-actions">
-              <span id="aiTrainFormStatus" style="margin-right:auto;font-size:.76rem;color:#f43f5e;"></span>
+              <span id="aiTrainFormStatus" style="margin-right:auto;font-size:.78rem;color:#f43f5e;"></span>
               <button type="button" class="ai-train-btn-secondary" id="aiTrainCancelEditBtn" hidden>Hủy sửa</button>
               <button type="submit" class="ai-train-btn-primary" id="aiTrainSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Lưu kiến thức</button>
             </div>
@@ -702,8 +715,9 @@
               <button type="button" class="ai-train-tab" data-loai="quy_tac">Quy tắc</button>
               <button type="button" class="ai-train-tab" data-loai="viet_tat">Viết tắt</button>
               <button type="button" class="ai-train-tab" data-loai="vi_du">Ví dụ</button>
+              <button type="button" class="ai-train-tab" data-loai="tai_lieu">Tài liệu</button>
             </div>
-            <input type="search" class="ai-train-search" id="aiTrainSearch" placeholder="Tìm quy tắc, từ viết tắt...">
+            <input type="search" class="ai-train-search" id="aiTrainSearch" placeholder="Tìm quy tắc, viết tắt, tài liệu...">
           </div>
 
           <div class="ai-train-list" id="aiTrainList"></div>
@@ -718,31 +732,100 @@
         </div>
       </div>
     `;
-    document.body.appendChild(backdrop);
+
+    let selectedDocFile = null;
 
     const syncFormByType = () => {
       const loai = document.getElementById('aiTrainLoai').value;
       document.getElementById('aiTrainTieuDeWrap').hidden = loai === 'viet_tat';
       document.getElementById('aiTrainVietTatWrap').hidden = loai !== 'viet_tat';
       document.getElementById('aiTrainKetQuaWrap').hidden = loai !== 'vi_du';
+      document.getElementById('aiTrainDocBox').hidden = loai !== 'tai_lieu';
+
+      const tieuDeLabel = document.getElementById('aiTrainTieuDeLabel');
       const label = document.getElementById('aiTrainNoiDungLabel');
       const input = document.getElementById('aiTrainNoiDung');
       if (loai === 'viet_tat') {
         label.textContent = 'Nghĩa đầy đủ *';
+        input.rows = 2;
+        input.maxLength = 1500;
         input.placeholder = 'VD: Chữ Ký Số Khởi Nghiệp 3 Năm';
       } else if (loai === 'vi_du') {
+        tieuDeLabel.textContent = 'Tiêu đề ngắn (tuỳ chọn)';
         label.textContent = 'Câu nhân viên nhắn mẫu *';
+        input.rows = 2;
+        input.maxLength = 1500;
         input.placeholder = 'VD: Nhập đơn MST 0315... gói KN3 cho chị Ngọc';
+      } else if (loai === 'tai_lieu') {
+        tieuDeLabel.textContent = 'Tên tài liệu *';
+        label.textContent = 'Nội dung tài liệu cho Goku học (tối đa 30.000 ký tự) *';
+        input.rows = 7;
+        input.maxLength = 30000;
+        input.placeholder = 'Chọn tệp PDF/Excel/TXT/Ảnh rồi bấm "Đọc tài liệu vào nội dung", hoặc dán trực tiếp nội dung tài liệu vào đây...';
       } else {
+        tieuDeLabel.textContent = 'Tiêu đề ngắn (tuỳ chọn)';
         label.textContent = 'Nội dung quy tắc *';
+        input.rows = 3;
+        input.maxLength = 1500;
         input.placeholder = 'VD: Khi tạo đơn gói CKS Khởi Nghiệp luôn chọn Hình thức = Cấp mới';
       }
     };
 
-    document.getElementById('aiTrainCloseBtn').addEventListener('click', () => { backdrop.hidden = true; });
-    backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.hidden = true; });
+    if (typeof onBack === 'function') {
+      document.getElementById('aiTrainBackBtn')?.addEventListener('click', onBack);
+    }
     document.getElementById('aiTrainLoai').addEventListener('change', syncFormByType);
     document.getElementById('aiTrainCancelEditBtn').addEventListener('click', resetTrainForm);
+
+    const fileInput = document.getElementById('aiTrainDocFile');
+    const pickBtn = document.getElementById('aiTrainPickDocBtn');
+    const readBtn = document.getElementById('aiTrainReadDocBtn');
+    const docStatus = document.getElementById('aiTrainDocStatus');
+
+    pickBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => {
+      const f = e.target.files?.[0];
+      e.target.value = '';
+      if (!f) return;
+      if (f.size > 8 * 1024 * 1024) {
+        docStatus.textContent = 'Tệp vượt quá giới hạn 8MB.';
+        selectedDocFile = null;
+        readBtn.style.display = 'none';
+        return;
+      }
+      selectedDocFile = f;
+      trainState.tenTep = f.name || '';
+      docStatus.textContent = `Đã chọn: ${f.name} (${Math.round(f.size / 1024)} KB) — bấm "Đọc tài liệu vào nội dung".`;
+      readBtn.style.display = '';
+    });
+
+    readBtn.addEventListener('click', async () => {
+      if (!selectedDocFile) return;
+      const statusEl = document.getElementById('aiTrainFormStatus');
+      statusEl.textContent = '';
+      readBtn.disabled = true;
+      pickBtn.disabled = true;
+      docStatus.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang trích xuất nội dung tài liệu...';
+      try {
+        const dataUrl = await readFileAsDataUrl(selectedDocFile);
+        const res = await apiPostJson('/api/ai/huan-luyen/doc-tai-lieu', 'POST', {
+          fileName: selectedDocFile.name,
+          mimeType: selectedDocFile.type,
+          dataUrl
+        });
+        const tieuDeEl = document.getElementById('aiTrainTieuDe');
+        if (!tieuDeEl.value.trim() && res.data?.tieuDe) tieuDeEl.value = res.data.tieuDe;
+        document.getElementById('aiTrainNoiDung').value = res.data?.noiDung || '';
+        trainState.tenTep = res.data?.tenTep || selectedDocFile.name;
+        docStatus.textContent = `Đã đọc xong ${res.data?.soKyTu || 0} ký tự${res.data?.biCatBot ? ' (đã cắt gọn tối đa 30.000 ký tự)' : ''}. Hãy kiểm tra lại rồi bấm Lưu kiến thức.`;
+      } catch (err) {
+        docStatus.textContent = 'Đọc tài liệu thất bại.';
+        statusEl.textContent = err.message || 'Không thể đọc tài liệu.';
+      } finally {
+        readBtn.disabled = false;
+        pickBtn.disabled = false;
+      }
+    });
 
     document.getElementById('aiTrainForm').addEventListener('submit', async e => {
       e.preventDefault();
@@ -753,6 +836,7 @@
       const payload = {
         loai,
         tieuDe: document.getElementById('aiTrainTieuDe').value.trim(),
+        tenTep: loai === 'tai_lieu' ? trainState.tenTep : '',
         tuVietTat: document.getElementById('aiTrainTuVietTat').value.trim(),
         noiDung: document.getElementById('aiTrainNoiDung').value.trim(),
         ketQuaMongMuon: document.getElementById('aiTrainKetQua').value.trim(),
@@ -766,6 +850,9 @@
         } else {
           await apiPostJson('/api/ai/huan-luyen', 'POST', payload);
         }
+        selectedDocFile = null;
+        readBtn.style.display = 'none';
+        docStatus.textContent = 'Hỗ trợ PDF, Excel (.xlsx), TXT, MD, CSV, JSON hoặc Ảnh (tối đa 8MB).';
         resetTrainForm();
         await loadTrainingItems();
       } catch (err) {
@@ -809,11 +896,12 @@
     });
 
     syncFormByType();
-    return backdrop;
+    loadTrainingItems();
   }
 
   function resetTrainForm() {
     trainState.editingId = '';
+    trainState.tenTep = '';
     document.getElementById('aiTrainLoai').value = 'quy_tac';
     document.getElementById('aiTrainTieuDe').value = '';
     document.getElementById('aiTrainTuVietTat').value = '';
@@ -856,17 +944,23 @@
       document.getElementById('aiTrainNextBtn').disabled = trainState.page >= trainState.totalPages;
 
       if (!items.length) {
-        listEl.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.82rem;">Chưa có quy tắc nào. Hãy thêm quy tắc mới hoặc dùng lệnh <code>/day</code> trong chat.</div>';
+        listEl.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:.82rem;">Chưa có kiến thức nào. Hãy thêm quy tắc, tài liệu mới hoặc dùng lệnh <code>/day</code> trong chat.</div>';
         return;
       }
 
-      const badgeLabel = { quy_tac: 'Quy tắc', viet_tat: 'Viết tắt', vi_du: 'Ví dụ' };
+      const badgeLabel = { quy_tac: 'Quy tắc', viet_tat: 'Viết tắt', vi_du: 'Ví dụ', tai_lieu: 'Tài liệu' };
       listEl.innerHTML = items.map(item => {
-        const bodyHtml = item.loai === 'viet_tat'
-          ? `<strong>${esc(item.tuVietTat)}</strong> &rarr; ${esc(item.noiDung)}`
-          : item.loai === 'vi_du'
-            ? `<div><b>Mẫu:</b> ${esc(item.noiDung)}</div><div style="margin-top:2px;color:#10b981;"><b>Xử lý:</b> ${esc(item.ketQuaMongMuon)}</div>`
-            : `${item.tieuDe && item.tieuDe !== item.noiDung ? `<b>${esc(item.tieuDe)}:</b> ` : ''}${esc(item.noiDung)}`;
+        let bodyHtml = '';
+        if (item.loai === 'viet_tat') {
+          bodyHtml = `<strong>${esc(item.tuVietTat)}</strong> &rarr; ${esc(item.noiDung)}`;
+        } else if (item.loai === 'vi_du') {
+          bodyHtml = `<div><b>Mẫu:</b> ${esc(item.noiDung)}</div><div style="margin-top:2px;color:#10b981;"><b>Xử lý:</b> ${esc(item.ketQuaMongMuon)}</div>`;
+        } else if (item.loai === 'tai_lieu') {
+          const preview = String(item.noiDung || '').slice(0, 260) + (String(item.noiDung || '').length > 260 ? '...' : '');
+          bodyHtml = `<div><b>${esc(item.tieuDe || item.tenTep || 'Tài liệu')}</b> ${item.tenTep ? `<span style="color:var(--text-muted);font-size:.74rem;">(${esc(item.tenTep)} · ${String(item.noiDung || '').length} ký tự)</span>` : ''}</div><div style="margin-top:3px;color:var(--text-muted);white-space:pre-line;">${esc(preview)}</div>`;
+        } else {
+          bodyHtml = `${item.tieuDe && item.tieuDe !== item.noiDung ? `<b>${esc(item.tieuDe)}:</b> ` : ''}${esc(item.noiDung)}`;
+        }
         return `
           <div class="ai-train-item ${item.dangBat ? '' : 'is-off'}">
             <div style="min-width:0;flex:1;font-size:.82rem;line-height:1.45;">
@@ -896,26 +990,11 @@
     }
   }
 
-  function syncAdminTrainingButtons() {
-    const activeUser = typeof currentUser !== 'undefined' ? currentUser : window.currentUser;
-    const isAdmin = Boolean(activeUser?.isSuperAdmin || activeUser?.role?.name === 'Admin');
-    document.querySelectorAll('.ai-train-only-admin').forEach(el => {
-      el.style.display = isAdmin ? '' : 'none';
-    });
-    return isAdmin;
-  }
-
-  function openTrainingModal() {
-    syncAdminTrainingButtons();
-    const backdrop = ensureTrainingModal();
-    backdrop.hidden = false;
-    loadTrainingItems();
-  }
-
   function _editTrainItem(id) {
     const item = trainState.items.find(x => String(x._id) === String(id));
     if (!item) return;
     trainState.editingId = String(item._id);
+    trainState.tenTep = item.tenTep || '';
     document.getElementById('aiTrainLoai').value = item.loai || 'quy_tac';
     document.getElementById('aiTrainLoai').dispatchEvent(new Event('change'));
     document.getElementById('aiTrainTieuDe').value = item.tieuDe || '';
@@ -938,7 +1017,7 @@
   }
 
   async function _deleteTrainItem(id) {
-    if (!confirm('Xóa quy tắc huấn luyện này?')) return;
+    if (!confirm('Xóa kiến thức huấn luyện này?')) return;
     try {
       await apiPostJson(`/api/ai/huan-luyen/${encodeURIComponent(id)}`, 'DELETE', {});
       if (trainState.editingId === String(id)) resetTrainForm();
@@ -957,8 +1036,7 @@
     clearAttachment,
     askAgent,
     renderActionCard,
-    syncAdminTrainingButtons,
-    openTrainingModal,
+    renderTrainingPage,
     _editTrainItem,
     _toggleTrainItem,
     _deleteTrainItem,
@@ -966,26 +1044,9 @@
     triggerFile: () => document.getElementById('aiChatFileInput')?.click()
   };
 
-  function khoiTaoNutHuanLuyen() {
-    bindPasteAndFile();
-    syncAdminTrainingButtons();
-    if (typeof window.toggleAiChat === 'function' && !window.toggleAiChat._trainWrapped) {
-      const origToggle = window.toggleAiChat;
-      const wrapped = function (...args) {
-        const res = origToggle.apply(this, args);
-        syncAdminTrainingButtons();
-        return res;
-      };
-      wrapped._trainWrapped = true;
-      window.toggleAiChat = wrapped;
-    }
-    setTimeout(syncAdminTrainingButtons, 800);
-    setTimeout(syncAdminTrainingButtons, 2200);
-  }
-
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', khoiTaoNutHuanLuyen);
+    document.addEventListener('DOMContentLoaded', bindPasteAndFile);
   } else {
-    khoiTaoNutHuanLuyen();
+    bindPasteAndFile();
   }
 })();

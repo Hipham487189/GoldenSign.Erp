@@ -17,6 +17,7 @@
   let lanGuiDangNhapCuoi = 0;
   let henGioTimDonChat = null;
   const boNhoTepChat = new Map();
+  let chatFilePreviewUrl = '';
   let kenhChatDangChon = 'datags-group';
   const AI_GOKU_CHANNEL = 'ai-goku';
   const gokuInitialMessage = () => ({
@@ -327,8 +328,14 @@
       const ngay = new Date(message.createdAt || 0).toLocaleDateString('vi-VN');
       const divider = ngay !== ngayTruoc ? `<div class="chat-day">${escape(ngay)}</div>` : '';
       ngayTruoc = ngay;
+      const tepTrongBoNho = boNhoTepChat.get(String(message._id));
+      const anhXemTruocSrc = message.localPreviewUrl
+        || (tepTrongBoNho?.attachmentData && /^data:image\//i.test(tepTrongBoNho.attachmentData) ? tepTrongBoNho.attachmentData : '');
+      const anhXemTruocHtml = anhXemTruocSrc
+        ? `<img class="chat-msg-img-preview" src="${escape(anhXemTruocSrc)}" alt="${escape(message.attachmentName || 'Ảnh đính kèm')}" onclick="xemAnhPhongToChat(this.src, '${escape(message.attachmentName || 'Xem trước ảnh')}')">`
+        : '';
       const attachment = coTepChat(message)
-        ? `<button type="button" class="chat-file-card chat-file-${loaiTepChat(message.attachmentName, message.attachmentType)}" onclick="taiTepChat('${escape(message._id)}','${encodeURIComponent(message.attachmentName || 'tep-dinh-kem')}')" style="width:100%;text-align:left;cursor:pointer;"><span class="chat-file-card-icon"><i class="fa-solid ${iconTep(message.attachmentName, message.attachmentType)}"></i></span><span class="chat-file-card-copy"><strong>${escape(message.attachmentName || 'Tệp đính kèm')}</strong><small>${escape(message.attachmentType || 'Tài liệu')} · ${formatFileSize(message.attachmentSize)}</small></span><i class="fa-solid fa-download"></i></button>`
+        ? `${anhXemTruocHtml}<button type="button" class="chat-file-card chat-file-${loaiTepChat(message.attachmentName, message.attachmentType)}" onclick="taiTepChat('${escape(message._id)}','${encodeURIComponent(message.attachmentName || 'tep-dinh-kem')}')" style="width:100%;text-align:left;cursor:pointer;"><span class="chat-file-card-icon"><i class="fa-solid ${iconTep(message.attachmentName, message.attachmentType)}"></i></span><span class="chat-file-card-copy"><strong>${escape(message.attachmentName || 'Tệp đính kèm')}</strong><small>${escape(message.attachmentType || 'Tài liệu')} · ${formatFileSize(message.attachmentSize)}</small></span><i class="fa-solid fa-download"></i></button>`
         : '';
       const isGokuMsg = message.senderUsername === 'Goku' || message.maKenh === AI_GOKU_CHANNEL;
       const recall = mine && !isGokuMsg ? `<button class="chat-delete-btn" onclick="recallChatMessage('${escape(message._id)}')" title="Thu hồi tin nhắn"><i class="fa-solid fa-trash-can"></i></button>` : '';
@@ -453,21 +460,7 @@
       existing?.remove();
       return;
     }
-    const activeUser = typeof currentUser !== 'undefined' ? currentUser : window.currentUser;
-    const isAdmin = Boolean(activeUser?.isSuperAdmin || activeUser?.role?.name === 'Admin');
-    if (existing) {
-      if (isAdmin && !existing.querySelector('.ai-train-chip')) {
-        const refreshBtn = existing.querySelector('[onclick="lamMoiChatGoku()"]');
-        const trainBtn = document.createElement('button');
-        trainBtn.type = 'button';
-        trainBtn.className = 'ai-quick-chip ai-train-chip';
-        trainBtn.setAttribute('onclick', 'AiAgentChat.openTrainingModal()');
-        trainBtn.innerHTML = '<i class="fa-solid fa-graduation-cap"></i> Huấn luyện';
-        if (refreshBtn) existing.insertBefore(trainBtn, refreshBtn);
-        else existing.appendChild(trainBtn);
-      }
-      return;
-    }
+    if (existing) return;
     const body = document.getElementById('chatBody');
     if (!body || !body.parentElement) return;
     const strip = document.createElement('div');
@@ -480,7 +473,6 @@
       <button type="button" class="ai-quick-chip" onclick="dungMauGoku('create_hoso')"><i class="fa-solid fa-folder-plus"></i> Nộp HS</button>
       <button type="button" class="ai-quick-chip" onclick="dungMauGoku('create_giao_nhan')"><i class="fa-solid fa-truck-fast"></i> Giao nhận</button>
       <button type="button" class="ai-quick-chip" onclick="dungMauGoku('create_invoice')"><i class="fa-solid fa-file-invoice"></i> Xuất HĐ</button>
-      ${isAdmin ? '<button type="button" class="ai-quick-chip ai-train-chip" onclick="AiAgentChat.openTrainingModal()"><i class="fa-solid fa-graduation-cap"></i> Huấn luyện</button>' : ''}
       <button type="button" class="ai-quick-chip" style="margin-left:auto;" onclick="lamMoiChatGoku()"><i class="fa-solid fa-rotate-right"></i> Làm mới</button>
     `;
     body.parentElement.insertBefore(strip, body);
@@ -622,7 +614,7 @@
     }
     container.replaceChildren(mauTrang.content.cloneNode(true));
     document.getElementById('chatInput').value = noiDungChatDangSoan;
-    document.getElementById('chatFileName').textContent = droppedChatFile ? `Đã chọn: ${droppedChatFile.name}` : '';
+    renderChatFilePreview(droppedChatFile);
     renderTheNguonChat();
     applyChatStyle();
     refreshOnlinePresence();
@@ -766,10 +758,82 @@
       window.sendChatMessage();
     }
   };
+  function renderChatFilePreview(file) {
+    if (chatFilePreviewUrl) {
+      URL.revokeObjectURL(chatFilePreviewUrl);
+      chatFilePreviewUrl = '';
+    }
+    const target = document.getElementById('chatFileName');
+    if (!target) return;
+    if (!file) {
+      target.innerHTML = '';
+      return;
+    }
+    const isImage = /^image\//i.test(file.type || '');
+    const sizeText = formatFileSize(file.size || 0);
+    if (isImage) {
+      chatFilePreviewUrl = URL.createObjectURL(file);
+      target.innerHTML = `
+        <div class="chat-file-preview">
+          <img class="chat-file-preview-thumb" src="${escape(chatFilePreviewUrl)}" alt="${escape(file.name)}" onclick="xemAnhPhongToChat(this.src, '${escape(file.name)}')" title="Bấm để xem ảnh lớn">
+          <div class="chat-file-preview-meta">
+            <strong>${escape(file.name)}</strong>
+            <small>${escape(sizeText)} · Bấm ảnh để phóng to</small>
+          </div>
+          <button type="button" class="chat-file-preview-remove" onclick="huyTepChatDangChon()" title="Gỡ tệp">&times;</button>
+        </div>
+      `;
+    } else {
+      target.innerHTML = `
+        <div class="chat-file-preview">
+          <span class="chat-file-preview-icon"><i class="fa-solid ${iconTep(file.name, file.type)}"></i></span>
+          <div class="chat-file-preview-meta">
+            <strong>${escape(file.name)}</strong>
+            <small>${escape(sizeText)}</small>
+          </div>
+          <button type="button" class="chat-file-preview-remove" onclick="huyTepChatDangChon()" title="Gỡ tệp">&times;</button>
+        </div>
+      `;
+    }
+  }
+
+  window.huyTepChatDangChon = function () {
+    droppedChatFile = null;
+    const fileInput = document.getElementById('chatFileInput');
+    if (fileInput) fileInput.value = '';
+    renderChatFilePreview(null);
+  };
+
+  window.xemAnhPhongToChat = function (src, title = 'Xem trước ảnh') {
+    if (!src) return;
+    let overlay = document.getElementById('chatImgLightbox');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'chatImgLightbox';
+      overlay.className = 'chat-img-lightbox';
+      overlay.innerHTML = `
+        <div class="chat-img-lightbox-box">
+          <div class="chat-img-lightbox-bar">
+            <span id="chatImgLightboxTitle"></span>
+            <button type="button" onclick="document.getElementById('chatImgLightbox').hidden=true" title="Đóng">&times;</button>
+          </div>
+          <img id="chatImgLightboxImg" src="" alt="">
+        </div>
+      `;
+      overlay.addEventListener('click', e => {
+        if (e.target === overlay) overlay.hidden = true;
+      });
+      document.body.appendChild(overlay);
+    }
+    document.getElementById('chatImgLightboxTitle').textContent = title || 'Xem trước ảnh';
+    document.getElementById('chatImgLightboxImg').src = src;
+    overlay.hidden = false;
+  };
+
   window.showChatFileName = function (event) {
     const file = event.target.files[0];
     droppedChatFile = file || null;
-    document.getElementById('chatFileName').textContent = file ? `Đã chọn: ${file.name}` : '';
+    renderChatFilePreview(droppedChatFile);
   };
 
   window.toggleChatEmojiPicker = function () {
@@ -1023,7 +1087,7 @@
     const menu = document.getElementById('chatMentionMenu');
     if (!input || !menu) return;
     const beforeCursor = input.value.slice(0, input.selectionStart);
-    const match = beforeCursor.match(/(^|\\s)@([a-zA-Z0-9_.-]*)$/);
+    const match = beforeCursor.match(/(^|\s)@([a-zA-Z0-9_.-]*)$/);
     if (!match) {
       menu.classList.remove('active');
       return;
@@ -1038,7 +1102,7 @@
     const menu = document.getElementById('chatOrderSuggestionMenu');
     if (!input || !menu) return;
     const beforeCursor = input.value.slice(0, input.selectionStart);
-    const match = beforeCursor.match(/(^|\\s)#([^\\s#]*)$/);
+    const match = beforeCursor.match(/(^|\s)#([^\s#]*)$/);
     clearTimeout(henGioTimDonChat);
     if (!match) {
       menu.classList.remove('active');
@@ -1068,15 +1132,17 @@
     const input = document.getElementById('chatInput');
     if (!donHang || !input) return;
     const beforeCursor = input.value.slice(0, input.selectionStart);
-    const match = beforeCursor.match(/(^|\\s)#([^\\s#]*)$/);
+    const match = beforeCursor.match(/(^|\s)#([^\s#]*)$/);
     if (match) input.value = input.value.slice(0, match.index + match[1].length) + input.value.slice(input.selectionStart);
     const maDon = donHang['Mã Đơn Hàng'] || '';
-    await chuyenDuLieuVaoChat('', {
+    nguonNghiepVuDangGan = {
       loai: 'donhang', nhan: `Đơn #${maDon}`, ma: maDon, mst: donHang.MST || '',
       trangThai: donHang['TÌNH TRẠNG'] || '', tenCongTy: donHang['Tên Công Ty '] || donHang['Tên Khách Hàng'] || '',
       tenGoi: donHang['Gói '] || donHang['Tên Sản Phẩm'] || donHang.NCC || '', maDoiTuong: String(donHang._id || '')
-    });
+    };
     input.value = input.value.trimStart();
+    noiDungChatDangSoan = input.value;
+    renderTheNguonChat();
     document.getElementById('chatOrderSuggestionMenu')?.classList.remove('active');
     input.focus();
   };
@@ -1216,7 +1282,7 @@
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) return alert('Tệp đính kèm không được vượt quá 5MB.');
     droppedChatFile = file;
-    document.getElementById('chatFileName').textContent = `Đã chọn: ${file.name}`;
+    renderChatFilePreview(file);
   };
 
   window.sendChatMessage = async function () {
@@ -1234,7 +1300,13 @@
       chatSending = true;
       const sendButton = document.querySelector('.chat-send-btn');
       if (sendButton) { sendButton.disabled = true; sendButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
-      const userText = text || `Đọc phiếu UNC đính kèm (${file?.name || 'UNC'})`;
+      const nguonGui = nguonNghiepVuDangGan;
+      const userText = text
+        || (file ? `Đọc phiếu UNC đính kèm (${file?.name || 'UNC'})` : `Kiểm tra / xử lý ${nguonGui?.nhan || 'đối tượng đính kèm'}`);
+      const promptForGoku = nguonGui
+        ? `${userText}\n[Đối tượng đính kèm: ${nguonGui.nhan || ''}${nguonGui.ma ? `, mã ${nguonGui.ma}` : ''}${nguonGui.maDoiTuong ? `, orderId=${nguonGui.maDoiTuong}` : ''}${nguonGui.tenCongTy ? `, công ty=${nguonGui.tenCongTy}` : ''}${nguonGui.mst ? `, MST=${nguonGui.mst}` : ''}]`
+        : userText;
+      const localPreviewUrl = file && /^image\//i.test(file.type || '') ? URL.createObjectURL(file) : '';
       const userMsg = {
         _id: `goku_u_${Date.now()}`,
         senderUsername: currentUser?.username || 'Bạn',
@@ -1243,6 +1315,8 @@
         attachmentName: file?.name || '',
         attachmentSize: file?.size || 0,
         attachmentType: file?.type || '',
+        localPreviewUrl,
+        nguonNghiepVu: nguonGui || {},
         coTepDinhKem: Boolean(file),
         createdAt: new Date().toISOString()
       };
@@ -1259,8 +1333,9 @@
       noiDungChatDangSoan = '';
       if (fileInput) fileInput.value = '';
       droppedChatFile = null;
-      const fileLabel = document.getElementById('chatFileName');
-      if (fileLabel) fileLabel.textContent = '';
+      nguonNghiepVuDangGan = null;
+      renderTheNguonChat();
+      renderChatFilePreview(null);
       chatMessages = gokuMessages;
       renderMessages(gokuMessages);
       const bodyEl = document.getElementById('chatBody');
@@ -1271,7 +1346,7 @@
           .filter(m => m._id !== typingId && m._id !== 'goku_welcome')
           .slice(-10)
           .map(m => ({ role: m.senderUsername === 'Goku' ? 'assistant' : 'user', text: m.text || '' }));
-        const res = await window.AiAgentChat.askAgent({ message: userText, file, history: recentHistory });
+        const res = await window.AiAgentChat.askAgent({ message: promptForGoku, file, history: recentHistory });
         gokuMessages = gokuMessages.filter(m => m._id !== typingId);
         gokuMessages.push({
           _id: `goku_a_${Date.now()}`,
@@ -1356,7 +1431,7 @@
         nguonNghiepVuDangGan = null;
         renderTheNguonChat();
         huyTraLoiChat();
-        document.getElementById('chatFileName').textContent = '';
+        renderChatFilePreview(null);
       }
 
       if (kenhChatDangChon === kenhGui && result.data) {
