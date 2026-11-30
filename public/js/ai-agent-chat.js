@@ -39,6 +39,80 @@
     return window.API_BASE_URL || '';
   }
 
+  function getCurrentUser() {
+    if (typeof currentUser !== 'undefined' && currentUser) return currentUser;
+    return window.currentUser || null;
+  }
+
+  function isAdminUser() {
+    const u = getCurrentUser();
+    return Boolean(u && (u.role?.name === 'Admin' || u.isSuperAdmin));
+  }
+
+  function getDefaultRegistrarName() {
+    const u = getCurrentUser();
+    return String(u?.employee?.name || u?.employeeId?.name || u?.name || u?.username || '').trim();
+  }
+
+  const registrarStates = new Map();
+
+  async function loadRegistrars(cardId, q = '', force = false) {
+    const select = document.getElementById(`${cardId}-registrar`);
+    const statusEl = document.getElementById(`${cardId}-registrar-status`);
+    if (!select) return;
+
+    const state = registrarStates.get(cardId) || { loaded: false, reqSeq: 0, timer: null };
+    if (state.loaded && !force) return;
+
+    const seq = ++state.reqSeq;
+    registrarStates.set(cardId, state);
+    if (statusEl) statusEl.textContent = 'Đang tải danh sách nhân viên...';
+
+    try {
+      const params = new URLSearchParams({ page: '1' });
+      if (q) params.set('q', q);
+      const resp = await fetch(`${baseUrl()}/api/orders/nhan-vien-dang-ky?${params.toString()}`);
+      const res = await resp.json().catch(() => ({}));
+      if (seq !== (registrarStates.get(cardId)?.reqSeq)) return;
+      if (!resp.ok || !res.success) throw new Error(res.message || 'Không thể tải danh sách nhân viên.');
+
+      const items = Array.isArray(res.data?.items) ? res.data.items : [];
+      const currentVal = select.value;
+      const options = ['<option value="">-- Chọn Người Đăng Ký --</option>'];
+      const seen = new Set();
+
+      items.forEach(item => {
+        const name = String(item?.name || '').trim();
+        if (!name || seen.has(name)) return;
+        seen.add(name);
+        options.push(`<option value="${esc(name)}"${name === currentVal ? ' selected' : ''}>${esc(name)}</option>`);
+      });
+
+      if (currentVal && !seen.has(currentVal)) {
+        options.splice(1, 0, `<option value="${esc(currentVal)}" selected>${esc(currentVal)}</option>`);
+      }
+
+      select.innerHTML = options.join('');
+      state.loaded = true;
+      registrarStates.set(cardId, state);
+      if (statusEl) {
+        statusEl.textContent = items.length ? '' : 'Không tìm thấy nhân viên phù hợp.';
+      }
+    } catch (err) {
+      if (seq !== (registrarStates.get(cardId)?.reqSeq)) return;
+      if (statusEl) statusEl.textContent = err.message || 'Không thể tải danh sách nhân viên.';
+    }
+  }
+
+  function onRegistrarSearch(cardId, value) {
+    const state = registrarStates.get(cardId) || { loaded: false, reqSeq: 0, timer: null };
+    if (state.timer) clearTimeout(state.timer);
+    state.timer = setTimeout(() => {
+      loadRegistrars(cardId, String(value || '').trim(), true);
+    }, 350);
+    registrarStates.set(cardId, state);
+  }
+
   function todayVn() {
     const d = new Date();
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -202,10 +276,36 @@
     const id = `act-${++actionSeq}`;
     pendingActions.set(id, { action, uncFileSnapshot });
     const meta = ACTION_META[action.type] || { label: 'Thực hiện tác vụ', icon: 'fa-solid fa-bolt' };
-    const entries = flattenFields(action.data || {});
+    const isCreateOrder = action.type === 'create_order';
+    const admin = isAdminUser();
+    const previewData = { ...(action.data || {}) };
+
+    if (isCreateOrder) {
+      previewData.nhanVienNhapLieu = 'Ai Goku';
+      if (admin) {
+        delete previewData.nhanVienDangKy;
+      } else {
+        previewData.nhanVienDangKy = getDefaultRegistrarName();
+      }
+    }
+
+    const entries = flattenFields(previewData);
 
     const fieldsHtml = entries.length
       ? `<dl class="ai-action-fields">${entries.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`
+      : '';
+
+    const preselectedRegistrar = String(action.data?.nhanVienDangKy || '').trim();
+    const registrarHtml = isCreateOrder && admin
+      ? `<div class="ai-action-registrar">
+          <label class="ai-action-registrar-label" for="${id}-registrar">Người đăng ký</label>
+          <input type="search" id="${id}-registrar-search" class="ai-action-input" placeholder="Tìm nhân viên..." oninput="AiAgentChat.onRegistrarSearch('${id}', this.value)">
+          <select id="${id}-registrar" class="ai-action-select" onfocus="AiAgentChat.loadRegistrars('${id}')">
+            <option value="">-- Chọn Người Đăng Ký --</option>
+            ${preselectedRegistrar ? `<option value="${esc(preselectedRegistrar)}" selected>${esc(preselectedRegistrar)}</option>` : ''}
+          </select>
+          <div id="${id}-registrar-status" class="ai-action-registrar-status" aria-live="polite"></div>
+        </div>`
       : '';
 
     return `
@@ -213,6 +313,7 @@
         <div class="ai-action-title"><i class="${meta.icon}"></i> ${esc(meta.label)}</div>
         ${action.summary ? `<div class="ai-action-summary">${esc(action.summary)}</div>` : ''}
         ${fieldsHtml}
+        ${registrarHtml}
         <div class="ai-action-buttons">
           <button type="button" class="ai-action-btn-confirm" onclick="AiAgentChat.confirmAction('${id}')">
             <i class="fa-solid fa-check"></i> Xác nhận thực hiện
@@ -226,6 +327,8 @@
 
   const FIELD_LABELS = {
     ngayDangKy: 'Ngày đăng ký',
+    nhanVienDangKy: 'Người đăng ký',
+    nhanVienNhapLieu: 'Nhân viên nhập',
     ngayGui: 'Ngày gửi',
     ngayThanhToan: 'Ngày thanh toán',
     tenKhachHang: 'Tên khách hàng',
@@ -292,14 +395,21 @@
     return match._id;
   }
 
-  async function executeAction(action, uncFileSnapshot) {
+  async function executeAction(action, uncFileSnapshot, cardId = '') {
     const d = action.data || {};
     switch (action.type) {
       case 'create_order': {
+        const registrarEl = cardId ? document.getElementById(`${cardId}-registrar`) : null;
+        const nguoiDangKy = isAdminUser()
+          ? String(registrarEl?.value || d.nhanVienDangKy || '').trim()
+          : getDefaultRegistrarName();
         const payload = {
           ...(d.customerId ? { customerId: d.customerId } : {}),
           ...(d.sanPhamId ? { sanPhamId: d.sanPhamId } : {}),
+          nguonTaoDon: 'ai_goku',
           'Ngày Đăng Ký': d.ngayDangKy || todayVn(),
+          'Nhân Viên Đăng Ký': nguoiDangKy,
+          'Nhân Viên Nhập Liệu': 'Ai Goku',
           'Tên Khách Hàng': d.tenKhachHang || d.tenCongTy || '',
           'SĐT': d.sdt || '',
           'Tên Công Ty ': d.tenCongTy || '',
@@ -441,13 +551,17 @@
 
     const btn = card.querySelector('.ai-action-btn-confirm');
     const cancelBtn = card.querySelector('.ai-action-btn-cancel');
+    const registrarSelect = document.getElementById(`${id}-registrar`);
+    const registrarSearch = document.getElementById(`${id}-registrar-search`);
     if (btn) btn.disabled = true;
     if (cancelBtn) cancelBtn.disabled = true;
+    if (registrarSelect) registrarSelect.disabled = true;
+    if (registrarSearch) registrarSearch.disabled = true;
     resultEl.className = 'ai-action-result';
     resultEl.textContent = 'Đang thực thi...';
 
     try {
-      const msg = await executeAction(entry.action, entry.uncFileSnapshot);
+      const msg = await executeAction(entry.action, entry.uncFileSnapshot, id);
       resultEl.textContent = msg;
       if (btn) btn.remove();
       if (cancelBtn) cancelBtn.remove();
@@ -457,6 +571,8 @@
       resultEl.textContent = error.message || 'Thực hiện thất bại.';
       if (btn) btn.disabled = false;
       if (cancelBtn) cancelBtn.disabled = false;
+      if (registrarSelect) registrarSelect.disabled = false;
+      if (registrarSearch) registrarSearch.disabled = false;
     }
   }
 
@@ -1036,6 +1152,8 @@
     clearAttachment,
     askAgent,
     renderActionCard,
+    loadRegistrars,
+    onRegistrarSearch,
     renderTrainingPage,
     _editTrainItem,
     _toggleTrainItem,

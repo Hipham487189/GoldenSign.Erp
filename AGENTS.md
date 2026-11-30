@@ -117,4 +117,4 @@ Chỉ báo cáo:
 9. Vấn đề còn tồn tại.
 10. Hướng xử lý tiếp theo.
 
-Quy ước bổ sung: không tự ý đổi tên thành phần cũ đang được sử dụng, không sửa lan sang module không liên quan, không xóa code cũ trước khi xác định đầy đủ nơi sử dụng và không đưa thông tin bí mật vào mã nguồn.
+Quy ước bổ sung: không tự ý đổi tên thành phần cũ đang được sử dụng, không sửa lan sang module không liên quan, không xóa code cũ trước khi xác định đầy đủ nơi sử dụng và không đưa thông tin bí mật vào mã nguồn. Mỗi lần commit/push lên GitHub phải tăng phiên bản trong `package.json` và các vị trí `data-app-version` trong `DATAGS_modern_youth_lux_smooth (1).html`.

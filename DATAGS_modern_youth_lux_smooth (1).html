@@ -1498,6 +1498,89 @@ tbody tr:hover td {
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
+.order-note-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  vertical-align: middle;
+  background: rgba(14, 165, 233, 0.14);
+  color: var(--primary);
+  border: 1px solid rgba(14, 165, 233, 0.35);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.order-note-trigger:hover,
+.order-note-trigger:focus-visible {
+  transform: scale(1.08);
+  background: var(--primary);
+  color: #fff;
+  outline: none;
+}
+.order-note-popover {
+  position: fixed;
+  z-index: 9999;
+  width: max-content;
+  max-width: 320px;
+  min-width: 190px;
+  background: var(--bg-card-solid);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  padding: 0.65rem 0.85rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px) scale(0.98);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.order-note-popover.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.order-note-popover::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: var(--arrow-left, 18px);
+  width: 10px;
+  height: 10px;
+  background: var(--bg-card-solid);
+  border-left: 1px solid var(--border-color);
+  border-top: 1px solid var(--border-color);
+  transform: rotate(45deg);
+}
+.order-note-popover.is-above::before {
+  top: auto;
+  bottom: -6px;
+  border-left: none;
+  border-top: none;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+.order-note-popover-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--primary);
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border-color);
+}
+.order-note-popover-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  max-height: 220px;
+  overflow-y: auto;
+}
 .cell-sub {
   font-size: 0.72rem;
   color: var(--text-muted);
@@ -4101,7 +4184,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.51</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.52</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4150,7 +4233,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn" onclick="toggleAiChat()" title="AI Trợ Lý"><i class="fa-solid fa-wand-magic-sparkles"></i><span class="chat-btn-label">AI Trợ Lý</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.51</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.52</span></div>
     </div>
   </div>
 
@@ -4665,6 +4748,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
               <div class="form-group"><label class="form-label">Nhân Viên Nhập</label><select id="new_nhanVienNhap" class="form-select"><option value="">-- Chọn nhân viên nhập --</option></select></div>
               <div class="form-group"><label class="form-label">Trạng Thái</label><select id="new_tinhTrang" class="form-select"></select></div>
               <div class="form-group"><label class="form-label">Hình Thức Thanh Toán</label><select id="new_hinhThucThanhToanModal" class="form-select payment-method-select payment-method-unpaid"><option value="Chưa Thanh Toán" selected>Chưa Thanh Toán</option></select></div>
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
+              <label class="form-label" for="new_ghiChuModal">Ghi Chú</label>
+              <textarea id="new_ghiChuModal" class="form-input" rows="2" maxlength="2000" placeholder="Nhập ghi chú đơn hàng (nếu có)..." style="resize: vertical; min-height: 64px;"></textarea>
             </div>
           </div>
         </div>
@@ -10298,7 +10385,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         alert('Đã lưu vai trò. Các tài khoản liên quan nên đăng nhập lại.');
       } catch (loi) { alert(loi.message || 'Không thể lưu hoặc tải lại vai trò.'); }
     }
-    function editRole(id) { const role = allRoles.find(item => item._id === id); if (!role) return; editingRoleId = id; document.getElementById('roleFormTitle').textContent = 'Chỉnh Sửa Vai Trò'; document.getElementById('roleName').value = role.name || ''; document.getElementById('roleDescription').value = role.description || ''; document.getElementById('canhBaoVaiTroCu').hidden = role.accessControl?.version === 1; const policy = accessControlTuVaiTro(role); document.querySelectorAll('#roleAccessControl [data-role-resource]').forEach(input => { input.checked = Boolean(policy.resources?.[input.dataset.roleResource]?.actions?.includes(input.dataset.roleAction)); }); document.querySelectorAll('#roleAccessControl [data-role-column]').forEach(input => { const quyen = policy.resources?.[input.dataset.roleColumn]?.columns?.[input.dataset.columnKey] || []; const duocSua = quyen === 'edit' || quyen.includes?.('edit') || quyen.edit; const duocXem = quyen === true || quyen === 'view' || quyen.includes?.('view') || quyen.view || duocSua; input.checked = Boolean(input.dataset.columnAction === 'edit' ? duocSua : duocXem); }); document.querySelectorAll('[data-role-scope]').forEach(input => { input.value = policy.resources?.[input.dataset.roleScope]?.scope || 'none'; }); }
+    function editRole(id) { const role = allRoles.find(item => item._id === id); if (!role) return; editingRoleId = id; document.getElementById('roleFormTitle').textContent = 'Chỉnh Sửa Vai Trò'; document.getElementById('roleName').value = role.name || ''; document.getElementById('roleDescription').value = role.description || ''; document.getElementById('canhBaoVaiTroCu').hidden = role.accessControl?.version === 1; const policy = accessControlTuVaiTro(role); document.querySelectorAll('#roleAccessControl [data-role-resource]').forEach(input => { input.checked = Boolean(policy.resources?.[input.dataset.roleResource]?.actions?.includes(input.dataset.roleAction)); }); document.querySelectorAll('#roleAccessControl [data-role-column]').forEach(input => { const taiNguyen = input.dataset.roleColumn; const khoaCot = input.dataset.columnKey; const quyenTaiNguyen = policy.resources?.[taiNguyen]; const cacCotQuyen = quyenTaiNguyen?.columns || {}; let duocSua = false; let duocXem = false; if (Object.prototype.hasOwnProperty.call(cacCotQuyen, khoaCot)) { const quyen = cacCotQuyen[khoaCot] || []; duocSua = quyen === 'edit' || quyen.includes?.('edit') || quyen.edit; duocXem = quyen === true || quyen === 'view' || quyen.includes?.('view') || quyen.view || duocSua; } else { const thongTinCot = (permissionRegistryData?.resources?.[taiNguyen]?.columns || []).find(c => c.key === khoaCot); if (thongTinCot?.macDinhSua) { const actions = quyenTaiNguyen?.actions || []; duocSua = actions.includes('full') || actions.includes('edit'); duocXem = duocSua || actions.includes('view'); } } input.checked = Boolean(input.dataset.columnAction === 'edit' ? duocSua : duocXem); }); document.querySelectorAll('[data-role-scope]').forEach(input => { input.value = policy.resources?.[input.dataset.roleScope]?.scope || 'none'; }); }
     async function deleteRole(id) { if (!confirm('Lưu trữ vai trò này?')) return; try { const response = await fetch(`${API_AUTH_URL}/roles/${id}`, { method: 'DELETE' }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu trữ vai trò.'); editingRoleId = null; if (await loadAccessData() && currentTab === 'access') renderAccessManagement(); } catch (loi) { alert(loi.message || 'Không thể lưu trữ hoặc tải lại vai trò.'); } }
     function resetUserForm() { editingUserId = null; document.getElementById('userFormTitle').textContent = 'Tạo Tài Khoản'; document.getElementById('userUsername').value = ''; document.getElementById('userUsername').readOnly = false; document.getElementById('userPassword').value = ''; document.querySelectorAll('#userRole option[data-hien-tai]').forEach(o => o.remove()); document.getElementById('userRole').selectedIndex = 0; document.getElementById('userEmployee').selectedIndex = 0; document.getElementById('userActive').checked = true; document.querySelectorAll('.hidden-column-permission-user').forEach(input => { input.checked = false; }); }
     async function saveUser() { const username = document.getElementById('userUsername').value.trim(); const password = document.getElementById('userPassword').value; if (!username || (!editingUserId && !password)) return alert('Vui lòng nhập tài khoản và mật khẩu.'); const payload = { username, password, roleId: document.getElementById('userRole').value, employeeId: document.getElementById('userEmployee').value || null, isActive: document.getElementById('userActive').checked }; if (!payload.roleId) return alert('Vui lòng chọn vai trò cho tài khoản.'); const id = editingUserId; const vaiTro = allRoles.find(v => v._id === payload.roleId); if (vaiTro?.name === 'Admin' && (!id || allUsers.find(u => u._id === id)?.roleId?._id !== payload.roleId) && !confirm('Vai trò Admin có quyền quản trị hệ thống. Anh có chắc muốn cấp vai trò này?')) return; try { const response = await fetch(id ? `${API_AUTH_URL}/users/${id}` : `${API_AUTH_URL}/users`, { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu tài khoản.'); editingUserId = null; if (await loadAccessData() && currentTab === 'access') renderAccessManagement(); alert('Đã lưu tài khoản. Nhân viên nên đăng nhập lại để cập nhật vai trò.'); } catch (loi) { alert(loi.message || 'Không thể lưu hoặc tải lại tài khoản.'); } }
@@ -12323,6 +12410,11 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           ? `<td class="orders-col-product"><span class="cell-main">Đơn Nhiều Sản Phẩm</span>${Array.isArray(order.chiTietSanPham) && order.chiTietSanPham.length > 0 ? `<span class="cell-sub">${order.chiTietSanPham.length} sản phẩm</span>` : ''}</td>`
           : `<td class="orders-col-product"><span class="cell-main">${order['NCC'] || 'N/A'}</span><span class="cell-sub">${order['Gói '] || 'N/A'}</span></td>`;
 
+        const ghiChuDon = String(order['Ghi Chú'] || '').trim();
+        const ghiChuBadge = ghiChuDon
+          ? `<span class="order-note-trigger" tabindex="0" role="button" aria-label="Xem ghi chú đơn hàng" data-note="${escapeHtml(ghiChuDon)}" data-code="${escapeHtml(order['Mã Đơn Hàng'] || '')}" onmouseenter="hienKhungGhiChuDon(this)" onmouseleave="anKhungGhiChuDon()" onfocus="hienKhungGhiChuDon(this)" onblur="anKhungGhiChuDon()" onclick="event.stopPropagation(); hienKhungGhiChuDon(this)"><i class="fa-solid fa-comment-dots"></i></span>`
+          : '';
+
         const orderCells = [
           canViewColumn('orders','order') ? `<td class="orders-col-order"><span class="cell-main">#${order['Mã Đơn Hàng'] || 'N/A'}</span><span class="cell-sub">${order['Ngày Đăng Ký'] || 'N/A'}</span></td>` : '',
           canViewColumn('orders','employee') ? `<td class="orders-col-employee"><span class="cell-main" style="color: var(--primary);">${nhanVienVal}</span></td>` : '',
@@ -12332,9 +12424,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           canViewColumn('orders','amount') ? `<td class="orders-col-amount"><span class="cell-main">${parseMoneyValue(order['Thành Tiền']).toLocaleString('vi-VN')} đ</span></td>` : '',
           canViewColumn('orders','finalCost') ? `<td class="orders-col-final-cost"><span class="cell-main" style="color:#f59e0b;">${parseMoneyValue(order['THỰC CÔNG NỢ CTY'] ?? order['Thực Đóng Công Ty'] ?? 0).toLocaleString('vi-VN')} đ</span></td>` : '',
           canViewColumn('orders','status') ? `<td class="orders-col-status" style="position: relative;"><span class="status-badge status-clickable ${orderStatusBadgeClass(order['TÌNH TRẠNG'])}" onclick="openQuickStatusMenu(event, this, '${order._id}')" title="Bấm để đổi nhanh trạng thái">${escapeHtml(order['TÌNH TRẠNG'] || 'Mới')}</span>${paymentMethodControl}</td>` : '',
-          canViewColumn('orders','invoice') ? window.renderSmartSignInvoiceCell(order, invoiceBadge, hasSmartSignInvoice, coQuyenSuaTrangThaiHoaDon()) : '',
+          canViewColumn('orders','invoice') ? window.renderSmartSignInvoiceCell(order, invoiceBadge, hasSmartSignInvoice, coQuyenSuaTrangThaiHoaDon(), ghiChuBadge) : '',
           canViewColumn('orders','qr') ? window.renderTransferQrCell(order._id, getTransferQrRecord(order._id)) : '',
-          canViewColumn('orders','actions') ? `<td class="orders-col-actions" style="text-align: center; position: relative;"><div class="action-menu" onclick="event.stopPropagation();"><button class="action-btn" onclick="toggleActionMenu(this)"><i class="fa-solid fa-ellipsis-vertical"></i> Hành Động</button><div class="action-dropdown"><div class="action-item success" onclick="xuatHoaDonVina('${order._id}')"><i class="fa-solid fa-file-invoice"></i> Xuất Hóa Đơn</div><div class="action-item" onclick="showOrderHistory(event, '${order._id}')"><i class="fa-solid fa-clock-rotate-left"></i> Lịch Sử Đơn Hàng</div><div class="action-item" onclick="guiDonVaoChat('${order._id}')"><i class="fa-solid fa-comments"></i> Gửi vào Chat</div><div class="action-item" onclick="copyOrderCode('${order['Mã Đơn Hàng']}')"><i class="fa-solid fa-copy"></i> Copy Mã Đơn</div><div class="action-item" onclick="copyCustomerInfo('${order['Tên Khách Hàng']}', '${sdtVal}')"><i class="fa-solid fa-user"></i> Copy KH Info</div>${!isOrderLockedOrCompleted(order) ? `<div class="action-item danger" onclick="confirmDelete('${order._id}')"><i class="fa-solid fa-trash"></i> Xóa Đơn</div>` : ''}</div></div></td>` : ''
+          canViewColumn('orders','actions') ? `<td class="orders-col-actions" style="text-align: center; position: relative;"><div class="action-menu" onclick="event.stopPropagation();"><button class="action-btn" onclick="toggleActionMenu(this)"><i class="fa-solid fa-ellipsis-vertical"></i> Hành Động</button><div class="action-dropdown"><div class="action-item success" onclick="xuatHoaDonVina('${order._id}')"><i class="fa-solid fa-file-invoice"></i> Xuất Hóa Đơn</div><div class="action-item" onclick="baoThanhToanDonHang(event, '${order._id}')"><i class="fa-solid fa-bell"></i> Báo Thanh Toán</div><div class="action-item" onclick="showOrderHistory(event, '${order._id}')"><i class="fa-solid fa-clock-rotate-left"></i> Lịch Sử Đơn Hàng</div><div class="action-item" onclick="guiDonVaoChat('${order._id}')"><i class="fa-solid fa-comments"></i> Gửi vào Chat</div><div class="action-item" onclick="copyOrderCode('${order['Mã Đơn Hàng']}')"><i class="fa-solid fa-copy"></i> Copy Mã Đơn</div><div class="action-item" onclick="copyCustomerInfo('${order['Tên Khách Hàng']}', '${sdtVal}')"><i class="fa-solid fa-user"></i> Copy KH Info</div>${!isOrderLockedOrCompleted(order) ? `<div class="action-item danger" onclick="confirmDelete('${order._id}')"><i class="fa-solid fa-trash"></i> Xóa Đơn</div>` : ''}</div></div></td>` : ''
         ].join('');
         return `
           <tr onclick="showDetail('${order._id}')">
@@ -13363,6 +13455,88 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.getElementById('btnNext').disabled = orderServerMeta.totalPages ? currentPage === totalPages || total === 0 : !orderServerMeta.hasMore;
     }
 
+    let __orderNoteHideTimer = null;
+    function getOrderNotePopover() {
+      let popover = document.getElementById('orderNotePopover');
+      if (popover) return popover;
+      popover = document.createElement('div');
+      popover.id = 'orderNotePopover';
+      popover.className = 'order-note-popover';
+      popover.setAttribute('role', 'tooltip');
+      popover.innerHTML = '<div class="order-note-popover-head"><i class="fa-solid fa-comment-dots"></i><span class="order-note-popover-title">Ghi chú</span></div><div class="order-note-popover-body"></div>';
+      popover.addEventListener('mouseenter', () => {
+        if (__orderNoteHideTimer) {
+          clearTimeout(__orderNoteHideTimer);
+          __orderNoteHideTimer = null;
+        }
+      });
+      popover.addEventListener('mouseleave', () => anKhungGhiChuDon());
+      popover.addEventListener('click', (e) => e.stopPropagation());
+      document.body.appendChild(popover);
+      window.addEventListener('scroll', () => anKhungGhiChuDon(true), true);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') anKhungGhiChuDon(true);
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.order-note-trigger') && !e.target.closest('#orderNotePopover')) {
+          anKhungGhiChuDon(true);
+        }
+      });
+      return popover;
+    }
+
+    function hienKhungGhiChuDon(trigger) {
+      if (!trigger) return;
+      const noteText = String(trigger.dataset?.note || '').trim();
+      if (!noteText) return;
+      if (__orderNoteHideTimer) {
+        clearTimeout(__orderNoteHideTimer);
+        __orderNoteHideTimer = null;
+      }
+      const popover = getOrderNotePopover();
+      const titleEl = popover.querySelector('.order-note-popover-title');
+      const bodyEl = popover.querySelector('.order-note-popover-body');
+      const code = String(trigger.dataset?.code || '').trim();
+      if (titleEl) titleEl.textContent = code ? `Ghi chú · #${code}` : 'Ghi chú đơn hàng';
+      if (bodyEl) bodyEl.textContent = noteText;
+
+      popover.classList.remove('is-above');
+      popover.style.left = '0px';
+      popover.style.top = '0px';
+      popover.classList.add('is-visible');
+
+      const rect = trigger.getBoundingClientRect();
+      const popRect = popover.getBoundingClientRect();
+      const margin = 10;
+      let left = rect.left - 12;
+      if (left + popRect.width > window.innerWidth - margin) {
+        left = window.innerWidth - popRect.width - margin;
+      }
+      if (left < margin) left = margin;
+
+      const placeAbove = rect.bottom + 10 + popRect.height > window.innerHeight - margin && rect.top - 10 - popRect.height >= margin;
+      const top = placeAbove ? (rect.top - popRect.height - 10) : (rect.bottom + 10);
+      popover.classList.toggle('is-above', placeAbove);
+      popover.style.left = `${Math.round(left)}px`;
+      popover.style.top = `${Math.round(top)}px`;
+
+      const arrowLeft = Math.max(14, Math.min(popRect.width - 24, (rect.left + rect.width / 2) - left - 5));
+      popover.style.setProperty('--arrow-left', `${Math.round(arrowLeft)}px`);
+    }
+
+    function anKhungGhiChuDon(ngayLapTuc = false) {
+      if (__orderNoteHideTimer) {
+        clearTimeout(__orderNoteHideTimer);
+        __orderNoteHideTimer = null;
+      }
+      const hide = () => {
+        const popover = document.getElementById('orderNotePopover');
+        if (popover) popover.classList.remove('is-visible');
+      };
+      if (ngayLapTuc) hide();
+      else __orderNoteHideTimer = setTimeout(hide, 120);
+    }
+
     function renderTable(data) {
       if (data.length === 0) {
         document.getElementById('tableBody').innerHTML = `<tr><td colspan="${columnPermissionOptions.orders.filter(([column]) => canViewColumn('orders', column)).length}" style="text-align: center; padding: 2rem; color: var(--text-muted);">Không có dữ liệu phù hợp</td></tr>`;
@@ -13396,6 +13570,11 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           ? `<td class="orders-col-product"><span class="cell-main">Đơn Nhiều Sản Phẩm</span>${Array.isArray(order.chiTietSanPham) && order.chiTietSanPham.length > 0 ? `<span class="cell-sub">${order.chiTietSanPham.length} sản phẩm</span>` : ''}</td>`
           : `<td class="orders-col-product"><span class="cell-main">${order['NCC'] || 'N/A'}</span><span class="cell-sub">${order['Gói '] || 'N/A'}</span></td>`;
 
+        const ghiChuDon = String(order['Ghi Chú'] || '').trim();
+        const ghiChuBadge = ghiChuDon
+          ? `<span class="order-note-trigger" tabindex="0" role="button" aria-label="Xem ghi chú đơn hàng" data-note="${escapeHtml(ghiChuDon)}" data-code="${escapeHtml(order['Mã Đơn Hàng'] || '')}" onmouseenter="hienKhungGhiChuDon(this)" onmouseleave="anKhungGhiChuDon()" onfocus="hienKhungGhiChuDon(this)" onblur="anKhungGhiChuDon()" onclick="event.stopPropagation(); hienKhungGhiChuDon(this)"><i class="fa-solid fa-comment-dots"></i></span>`
+          : '';
+
         const orderCells = [
           canViewColumn('orders','order') ? `<td class="orders-col-order"><span class="cell-main">#${order['Mã Đơn Hàng'] || 'N/A'}</span><span class="cell-sub">${order['Ngày Đăng Ký'] || 'N/A'}</span></td>` : '',
           canViewColumn('orders','employee') ? `<td class="orders-col-employee"><span class="cell-main" style="color: var(--primary);">${nhanVienVal}</span></td>` : '',
@@ -13405,9 +13584,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           canViewColumn('orders','amount') ? `<td class="orders-col-amount"><span class="cell-main">${parseMoneyValue(order['Thành Tiền']).toLocaleString('vi-VN')} đ</span></td>` : '',
           canViewColumn('orders','finalCost') ? `<td class="orders-col-final-cost"><span class="cell-main" style="color:#f59e0b;">${parseMoneyValue(order['THỰC CÔNG NỢ CTY'] ?? order['Thực Đóng Công Ty'] ?? 0).toLocaleString('vi-VN')} đ</span></td>` : '',
           canViewColumn('orders','status') ? `<td class="orders-col-status" style="position: relative;"><span class="status-badge status-clickable ${orderStatusBadgeClass(order['TÌNH TRẠNG'])}" onclick="openQuickStatusMenu(event, this, '${order._id}')" title="Bấm để đổi nhanh trạng thái">${escapeHtml(order['TÌNH TRẠNG'] || 'Mới')}</span>${paymentMethodControl}</td>` : '',
-          canViewColumn('orders','invoice') ? window.renderSmartSignInvoiceCell(order, invoiceBadge, hasSmartSignInvoice, coQuyenSuaTrangThaiHoaDon()) : '',
+          canViewColumn('orders','invoice') ? window.renderSmartSignInvoiceCell(order, invoiceBadge, hasSmartSignInvoice, coQuyenSuaTrangThaiHoaDon(), ghiChuBadge) : '',
           canViewColumn('orders','qr') ? window.renderTransferQrCell(order._id, getTransferQrRecord(order._id)) : '',
-          canViewColumn('orders','actions') ? `<td class="orders-col-actions" style="text-align: center; position: relative;"><div class="action-menu" onclick="event.stopPropagation();"><button class="action-btn" onclick="toggleActionMenu(this)"><i class="fa-solid fa-ellipsis-vertical"></i> Hành Động</button><div class="action-dropdown"><div class="action-item success" onclick="xuatHoaDonVina('${order._id}')"><i class="fa-solid fa-file-invoice"></i> Xuất Hóa Đơn</div><div class="action-item" onclick="showOrderHistory(event, '${order._id}')"><i class="fa-solid fa-clock-rotate-left"></i> Lịch Sử Đơn Hàng</div><div class="action-item" onclick="guiDonVaoChat('${order._id}')"><i class="fa-solid fa-comments"></i> Gửi vào Chat</div><div class="action-item" onclick="copyOrderCode('${order['Mã Đơn Hàng']}')"><i class="fa-solid fa-copy"></i> Copy Mã Đơn</div><div class="action-item" onclick="copyCustomerInfo('${order['Tên Khách Hàng']}', '${sdtVal}')"><i class="fa-solid fa-user"></i> Copy KH Info</div>${!isOrderLockedOrCompleted(order) ? `<div class="action-item danger" onclick="confirmDelete('${order._id}')"><i class="fa-solid fa-trash"></i> Xóa Đơn</div>` : ''}</div></div></td>` : ''
+          canViewColumn('orders','actions') ? `<td class="orders-col-actions" style="text-align: center; position: relative;"><div class="action-menu" onclick="event.stopPropagation();"><button class="action-btn" onclick="toggleActionMenu(this)"><i class="fa-solid fa-ellipsis-vertical"></i> Hành Động</button><div class="action-dropdown"><div class="action-item success" onclick="xuatHoaDonVina('${order._id}')"><i class="fa-solid fa-file-invoice"></i> Xuất Hóa Đơn</div><div class="action-item" onclick="baoThanhToanDonHang(event, '${order._id}')"><i class="fa-solid fa-bell"></i> Báo Thanh Toán</div><div class="action-item" onclick="showOrderHistory(event, '${order._id}')"><i class="fa-solid fa-clock-rotate-left"></i> Lịch Sử Đơn Hàng</div><div class="action-item" onclick="guiDonVaoChat('${order._id}')"><i class="fa-solid fa-comments"></i> Gửi vào Chat</div><div class="action-item" onclick="copyOrderCode('${order['Mã Đơn Hàng']}')"><i class="fa-solid fa-copy"></i> Copy Mã Đơn</div><div class="action-item" onclick="copyCustomerInfo('${order['Tên Khách Hàng']}', '${sdtVal}')"><i class="fa-solid fa-user"></i> Copy KH Info</div>${!isOrderLockedOrCompleted(order) ? `<div class="action-item danger" onclick="confirmDelete('${order._id}')"><i class="fa-solid fa-trash"></i> Xóa Đơn</div>` : ''}</div></div></td>` : ''
         ].join('');
         return `
           <tr onclick="showDetail('${order._id}')">
@@ -13768,6 +13947,30 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.querySelectorAll('.quick-status-menu').forEach(menu => menu.remove());
     }
 
+    const dangBaoThanhToanIds = new Set();
+    async function baoThanhToanDonHang(event, orderId) {
+      if (event) event.stopPropagation();
+      closeAllMenus();
+      const id = String(orderId || '').trim();
+      if (!id || dangBaoThanhToanIds.has(id)) return;
+      dangBaoThanhToanIds.add(id);
+      try {
+        const response = await fetch(`${API_URL}/${encodeURIComponent(id)}/history/bao-thanh-toan`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Không thể ghi nhận báo thanh toán.');
+        }
+        showAppToast(result.data?.noiDung || 'Đã ghi nhận báo thanh toán.', 'Báo Thanh Toán');
+      } catch (error) {
+        showAppToast(error.message || 'Không thể ghi nhận báo thanh toán.', 'Lỗi Báo Thanh Toán');
+      } finally {
+        dangBaoThanhToanIds.delete(id);
+      }
+    }
+
     function chuanHoaDanhSachHinhThucThanhToan(danhSach = []) {
       const theoKhoa = new Map();
       for (const muc of danhSach) {
@@ -13944,7 +14147,20 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       }
     });
     function coQuyenSuaTrangThaiHoaDon() {
-      return currentUser?.role?.name === 'Admin' || currentUser?.role?.permissions?.includes('manage_orders');
+      if (currentUser?.isSuperAdmin || currentUser?.role?.name === 'Admin') return true;
+      const role = currentUser?.role;
+      if (role?.accessControl?.version === 1) {
+        const orderRule = role.accessControl.resources?.orders;
+        const canEditOrders = Boolean(orderRule?.actions?.includes('full') || orderRule?.actions?.includes('edit'));
+        if (!canEditOrders) return false;
+        const cols = orderRule?.columns || {};
+        if (Object.prototype.hasOwnProperty.call(cols, 'Trạng Thái Hóa Đơn')) {
+          const perm = cols['Trạng Thái Hóa Đơn'];
+          return perm === 'edit' || (Array.isArray(perm) ? perm.includes('edit') : Boolean(perm?.edit));
+        }
+        return true;
+      }
+      return Boolean(role?.permissions?.includes('manage_orders'));
     }
 
     function openQuickInvoiceStatusMenu(event, button, orderId) {
@@ -14908,7 +15124,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           <div class="form-group"><label class="form-label">Người Đăng Ký</label><input type="text" class="form-input" value="${escapeHtml(nvVal)}" data-field="Nhân Viên Đăng Ký" disabled></div>
           <div class="form-group"><label class="form-label">Nhân Viên Nhập</label><select class="form-select" data-field="Nhân Viên Nhập Liệu" disabled title="Dữ liệu lấy từ MongoDB, không thể chỉnh sửa"><option value="">-- Chọn nhân viên nhập liệu --</option>${inputEmployeeOptions}</select></div>
           <div class="form-group"><label class="form-label">Trạng Thái Đơn Hàng</label><select class="form-select order-status-select ${orderStatusBadgeClass(currentStatus)}" style="font-weight:700;color:${orderStatusColor(currentStatus)};" data-field="TÌNH TRẠNG" disabled onchange="this.className='form-select order-status-select ' + orderStatusBadgeClass(this.value); this.style.color = orderStatusColor(this.value); capNhatHienThiNutXoaDetail(this.value);">${statusOptions.map(status => `<option class="${orderStatusBadgeClass(status)}" style="font-weight:700;color:${orderStatusColor(status)};" value="${escapeHtml(status)}" ${status === currentStatus ? 'selected' : ''}>${escapeHtml(status)}</option>`).join('')}</select>${currentOrder.laDonNhieuSanPham || Array.isArray(currentOrder.chiTietSanPham) ? '<small class="cell-sub">Khi lưu trạng thái đơn mới, tất cả sản phẩm sẽ nhận trạng thái này.</small>' : ''}</div>
-          <div class="form-group"><label class="form-label">Hình Thức Thanh Toán</label><select class="form-select payment-method-select ${paymentMethodBadgeClass(currentPaymentMethod)}" style="font-weight:700;color:${paymentMethodColor(currentPaymentMethod)};" data-field="Hình Thức Thanh Toán" disabled onchange="this.className='form-select payment-method-select ' + paymentMethodBadgeClass(this.value); this.style.color = paymentMethodColor(this.value);">${paymentMethodOptions.map(method => `<option class="${paymentMethodBadgeClass(method)}" style="font-weight:700;color:${paymentMethodColor(method)};" value="${escapeHtml(method)}" ${method === currentPaymentMethod ? 'selected' : ''}>${escapeHtml(method)}</option>`).join('')}</select></div></div>
+          <div class="form-group"><label class="form-label">Hình Thức Thanh Toán</label><select class="form-select payment-method-select ${paymentMethodBadgeClass(currentPaymentMethod)}" style="font-weight:700;color:${paymentMethodColor(currentPaymentMethod)};" data-field="Hình Thức Thanh Toán" disabled onchange="this.className='form-select payment-method-select ' + paymentMethodBadgeClass(this.value); this.style.color = paymentMethodColor(this.value);">${paymentMethodOptions.map(method => `<option class="${paymentMethodBadgeClass(method)}" style="font-weight:700;color:${paymentMethodColor(method)};" value="${escapeHtml(method)}" ${method === currentPaymentMethod ? 'selected' : ''}>${escapeHtml(method)}</option>`).join('')}</select></div>
+          <div class="form-group" style="grid-column: 1 / -1;"><label class="form-label">Ghi Chú</label><textarea class="form-input" rows="2" maxlength="2000" data-field="Ghi Chú" placeholder="Nhập ghi chú đơn hàng..." style="resize:vertical;min-height:64px;" disabled>${escapeHtml(currentOrder['Ghi Chú'] || '')}</textarea></div></div>
         </div>
         <div class="section-card order-customer-card">
           <div class="section-card-title"><i class="fa-solid fa-user-tie"></i> Thông Tin Khách Hàng</div>
@@ -15207,6 +15424,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         if (field === 'Email' && !Object.prototype.hasOwnProperty.call(currentOrder, 'Email') && !val.trim()) return;
         if (field === 'SĐT' && val === '--') val = '';
         if (field === 'MST') val = canonicalMST(val);
+        if (field === 'Ghi Chú') val = String(val || '').trim();
         if (truongTaiChinhChiGuiKhiDoi.has(field) && parseMoneyValue(val) === parseMoneyValue(currentOrder[field])) {
           delete duLieu[field];
           return;
@@ -15531,6 +15749,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.getElementById('new_thanhTien').value = '';
       document.getElementById('new_thucThu').value = '';
       document.getElementById('new_thucDongNCC').value = '';
+      if (document.getElementById('new_ghiChuModal')) document.getElementById('new_ghiChuModal').value = '';
       updateOrderStatusOptions('');
       const modalPaymentSelect = document.getElementById('new_hinhThucThanhToanModal');
       if (modalPaymentSelect) {
@@ -15873,6 +16092,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.getElementById('new_thanhTien').value = '';
       document.getElementById('new_thucThu').value = '';
       document.getElementById('new_thucDongNCC').value = '';
+      if (document.getElementById('new_ghiChuModal')) document.getElementById('new_ghiChuModal').value = '';
       document.getElementById('new_thucDongCuoiCung').value = '';
     }
 
@@ -15975,6 +16195,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         "THỰC CÔNG NỢ CTY": Number(document.getElementById('new_thucDongCuoiCung').value) || finalCost,
         "TÌNH TRẠNG": document.getElementById('new_tinhTrang').value,
         "Hình Thức Thanh Toán": document.getElementById('new_hinhThucThanhToanModal')?.value || 'Chưa Thanh Toán',
+        "Ghi Chú": (document.getElementById('new_ghiChuModal')?.value || '').trim(),
         "Hợp Đồng / GDK": attachments[0],
         "Xác Nhận/ BBBG": attachments[1],
         "GPKD": attachments[2],

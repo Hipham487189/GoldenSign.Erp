@@ -48,6 +48,8 @@ const RESOURCES = {
       { key: 'Hình Thức Thanh Toán', label: 'Hình thức thanh toán' },
       { key: 'Ngày KH thanh toán', label: 'Ngày khách thanh toán' },
       { key: 'Xuất Hóa Đơn', label: 'Xuất hóa đơn' },
+      { key: 'Trạng Thái Hóa Đơn', label: 'Chỉnh sửa trạng thái hóa đơn trực tiếp', macDinhSua: true },
+      { key: 'Ghi Chú', label: 'Ghi chú' },
       { key: 'Số Tiền UNC', label: 'Số tiền UNC', nhayCam: true },
       { key: 'Ngày Thanh Toán UNC', label: 'Ngày thanh toán UNC', nhayCam: true },
       { key: 'Nội Dung UNC', label: 'Nội dung UNC', nhayCam: true },
@@ -241,6 +243,7 @@ const COLUMN_ALIASES = {
     GPKD: ['FILE ĐÍNH KÈM'],
     CCCD: ['FILE ĐÍNH KÈM'],
     'File tong': ['FILE ĐÍNH KÈM'],
+    'Ghi Chú': ['Mã Đơn Hàng', 'TÌNH TRẠNG'],
     actions: []
   },
   debts: {
@@ -334,8 +337,15 @@ function quyenCot(vaiTro, bang, cot, userColumns = {}) {
   ]);
   if (cotCam.has(cot) || cotThuc.some(ma => cotCam.has(ma))) return false;
   if (vaiTro.accessControl?.version === 1) {
+    const cacCotQuyen = vaiTro.accessControl.resources?.[bang]?.columns || {};
+    if (Object.prototype.hasOwnProperty.call(cacCotQuyen, cot)) {
+      const quyen = cacCotQuyen[cot];
+      return quyen === true || quyen === 'view' || quyen === 'edit' || (Array.isArray(quyen) && (quyen.includes('view') || quyen.includes('edit'))) || Boolean(quyen?.view || quyen?.edit);
+    }
+    const thongTinCot = RESOURCES[bang]?.columns?.find(item => item.key === cot);
+    if (thongTinCot?.macDinhSua) return quyenTheoChinhSach(vaiTro, bang, 'view');
     return [cot, ...cotThuc].some(khoa => {
-      const quyen = vaiTro.accessControl.resources?.[bang]?.columns?.[khoa];
+      const quyen = cacCotQuyen[khoa];
       return quyen === true || quyen === 'view' || quyen === 'edit' || (Array.isArray(quyen) && (quyen.includes('view') || quyen.includes('edit'))) || Boolean(quyen?.view || quyen?.edit);
     });
   }
@@ -351,9 +361,19 @@ function quyenCot(vaiTro, bang, cot, userColumns = {}) {
 function quyenSuaCot(vaiTro, bang, cot) {
   if (!vaiTro) return false;
   if (vaiTro.name === 'Admin') return true;
-  const cacQuyen = [cot, ...cotTuongUng(bang, cot)].map(khoa => vaiTro.accessControl?.resources?.[bang]?.columns?.[khoa]);
+  const cacCotQuyen = vaiTro.accessControl?.resources?.[bang]?.columns || {};
+  if (vaiTro.accessControl?.version === 1) {
+    if (Object.prototype.hasOwnProperty.call(cacCotQuyen, cot)) {
+      const quyen = cacCotQuyen[cot];
+      return quyen === 'edit' || (Array.isArray(quyen) ? quyen.includes('edit') : quyen && typeof quyen === 'object' && quyen.edit === true);
+    }
+    const thongTinCot = RESOURCES[bang]?.columns?.find(item => item.key === cot);
+    if (thongTinCot?.macDinhSua) return quyenTheoChinhSach(vaiTro, bang, 'edit');
+    const cacQuyen = [cot, ...cotTuongUng(bang, cot)].map(khoa => cacCotQuyen[khoa]);
+    return cacQuyen.some(quyen => quyen === 'edit' || (Array.isArray(quyen) ? quyen.includes('edit') : quyen && typeof quyen === 'object' && quyen.edit === true));
+  }
+  const cacQuyen = [cot, ...cotTuongUng(bang, cot)].map(khoa => cacCotQuyen[khoa]);
   if (cacQuyen.some(quyen => quyen === 'edit' || (Array.isArray(quyen) ? quyen.includes('edit') : quyen && typeof quyen === 'object' && quyen.edit === true))) return true;
-  if (vaiTro.accessControl?.version === 1) return false;
   const thongTinCot = RESOURCES[bang]?.columns?.find(item => item.key === cot);
   if (thongTinCot?.nhayCam || FIELD_FINANCIAL.has(cot) || cotTuongUng(bang, cot).some(field => FIELD_FINANCIAL.has(field))) {
     return quyenCuChoVaiTro(vaiTro, 'manage_internal_finance') || quyenCuChoVaiTro(vaiTro, 'manage_financials');

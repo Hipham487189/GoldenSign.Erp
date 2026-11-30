@@ -933,6 +933,10 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
                 <option value="Chuyển Khoản HI">Chuyển Khoản HI</option>
               </select>
             </div>
+            <div class="form-group" style="grid-column: 1 / -1;">
+              <label class="form-label" for="new_ghiChu">Ghi Chú</label>
+              <textarea id="new_ghiChu" class="form-input" rows="2" maxlength="2000" placeholder="Nhập ghi chú đơn hàng (nếu có)..." style="resize: vertical; min-height: 68px;"></textarea>
+            </div>
           </div>
         </div>
 
@@ -2254,7 +2258,7 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
       document.getElementById('moi_trangThaiDong').value = 'Soạn Hồ Sơ';
       ['moi_phaiThuKhach', 'moi_ngayKhachTra', 'moi_tienKhachTra'].forEach(id => { document.getElementById(id).value = ''; });
       setFormStatus('trangThaiSanPhamTam', '');
-      ['new_nhanVien', 'new_customerId', 'new_tenKH', 'new_sdt', 'new_mst', 'new_congTy', 'new_diaChiCongTy', 'new_diaChiGiaoNhan', 'new_email'].forEach(id => {
+      ['new_nhanVien', 'new_customerId', 'new_tenKH', 'new_sdt', 'new_mst', 'new_congTy', 'new_diaChiCongTy', 'new_diaChiGiaoNhan', 'new_email', 'new_ghiChu'].forEach(id => {
         document.getElementById(id).value = '';
       });
       maYeuCauNguoiDangKy++;
@@ -2366,6 +2370,7 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
           'THỰC CÔNG NỢ CTY': congNoCongTy,
           'TÌNH TRẠNG': document.getElementById('new_tinhTrang').value,
           'Hình Thức Thanh Toán': document.getElementById('new_hinhThucThanhToan')?.value || 'Chưa Thanh Toán',
+          'Ghi Chú': (document.getElementById('new_ghiChu')?.value || '').trim(),
           'Hợp Đồng / GDK': attachments[0],
           'Xác Nhận/ BBBG': attachments[1],
           GPKD: attachments[2],

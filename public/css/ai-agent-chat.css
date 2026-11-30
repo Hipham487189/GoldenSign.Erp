@@ -149,6 +149,40 @@
   word-break: break-word;
 }
 
+.ai-action-registrar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-color);
+}
+
+.ai-action-registrar-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ai-action-input,
+.ai-action-select {
+  width: 100%;
+  padding: 0.38rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card-solid, var(--input-bg));
+  color: var(--text-main);
+  font-size: 0.75rem;
+  outline: none;
+}
+
+.ai-action-registrar-status {
+  font-size: 0.69rem;
+  color: var(--text-muted);
+  min-height: 0.9em;
+}
+
 .ai-action-buttons {
   display: flex;
   align-items: center;

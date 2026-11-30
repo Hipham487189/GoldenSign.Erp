@@ -25,6 +25,7 @@ const orderSchema = new mongoose.Schema({
   "Hình Thức Thanh Toán": String,
   "Ngày KH thanh toán": String,
   "Xuất Hóa Đơn": Boolean,
+  "Ghi Chú": { type: String, default: '' },
   "Thực Đóng Công Ty": Number,
   "Lợi Nhuận Dự Kiến": Number,
   "THỰC CÔNG NỢ CTY": Number,

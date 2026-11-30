@@ -796,7 +796,8 @@ function cotXuatDon(user) {
     { header: 'Thành Tiền', value: order => Number(order['Thành Tiền']) || 0, allowed: quyen('Thành Tiền') },
     { header: 'Đã Thanh Toán', value: order => quyen('KH Thanh Toán') && order['KH Thanh Toán'] != null ? Number(order['KH Thanh Toán']) || 0 : quyen('Thực Thu') ? Number(order['Thực Thu']) || 0 : 0, allowed: quyen('KH Thanh Toán') || quyen('Thực Thu') },
     { header: 'Còn Nợ', value: order => quyen('Còn lại') && order['Còn lại'] != null ? Number(order['Còn lại']) || 0 : quyen('Thành Tiền') && (quyen('KH Thanh Toán') || quyen('Thực Thu')) ? (Number(order['Thành Tiền']) || 0) - (quyen('KH Thanh Toán') && order['KH Thanh Toán'] != null ? Number(order['KH Thanh Toán']) || 0 : Number(order['Thực Thu']) || 0) : '', allowed: quyen('Còn lại') || (quyen('Thành Tiền') && (quyen('KH Thanh Toán') || quyen('Thực Thu'))) },
-    { header: 'Tình Trạng', value: order => order['TÌNH TRẠNG'], allowed: quyen('TÌNH TRẠNG') }
+    { header: 'Tình Trạng', value: order => order['TÌNH TRẠNG'], allowed: quyen('TÌNH TRẠNG') },
+    { header: 'Ghi Chú', value: order => order['Ghi Chú'] || '', allowed: quyen('Ghi Chú') }
   ];
   return cot.filter(item => item.allowed);
 }
@@ -876,6 +877,7 @@ function buildOrderFilter(query = {}, options = {}) {
       { SĐT: searchRegex },
       { 'Nhân Viên Đăng Ký': searchRegex },
       { 'TÌNH TRẠNG': searchRegex },
+      { 'Ghi Chú': searchRegex },
       { $expr: { $regexMatch: { input: { $toString: { $ifNull: ['$MST', ''] } }, regex: mstRegex.source, options: 'i' } } }
     ];
   }
@@ -2805,7 +2807,7 @@ const xuLyTaoDon = async (req, res) => {
     const data = { ...req.body };
     if (Object.keys(data).some(truong => truong === 'phieuUnc' || truong.startsWith('phieuUnc.'))) return res.status(400).json({ success: false, message: 'Vui lòng sử dụng chức năng quản lý UNC.' });
     const truongChoPhepKhiTaoDon = [
-      'customerId', 'sanPhamId', 'Địa Chỉ Công Ty', 'Địa Chỉ Giao Nhận', 'Email', 'Hình Thức Thanh Toán',
+      'customerId', 'sanPhamId', 'nguonTaoDon', 'Nhân Viên Nhập Liệu', 'Địa Chỉ Công Ty', 'Địa Chỉ Giao Nhận', 'Email', 'Hình Thức Thanh Toán', 'Ghi Chú',
       'Hợp Đồng / GDK', 'Xác Nhận/ BBBG', 'GPKD', 'CCCD', 'File tong',
       'Thành Tiền', 'KH Thanh Toán', 'Thực Đóng NCC', 'Thực Đóng Công Ty', 'THỰC CÔNG NỢ CTY',
       'chiTietSanPham', 'chiTietSanPham.maSanPham', 'chiTietSanPham.tenSanPham',
@@ -2822,12 +2824,15 @@ const xuLyTaoDon = async (req, res) => {
     if (coChiTiet && ['Số Tiền UNC', 'Ngày Thanh Toán UNC', 'Nội Dung UNC', 'Tên Ngân Hàng UNC', 'Mã Giao Dịch UNC', 'Ảnh UNC', 'Tên File UNC', 'Ngày Upload UNC', 'Trạng Thái UNC', 'Ghi Chú Từ Chối UNC'].some(truong => Object.prototype.hasOwnProperty.call(data, truong))) {
       return res.status(400).json({ success: false, message: 'Vui lòng gửi phiếu UNC bằng chức năng quản lý UNC.' });
     }
-    data.nguonTaoDon = 'web';
+    const laTuAiGoku = data.nguonTaoDon === 'ai_goku';
+    data.nguonTaoDon = laTuAiGoku ? 'ai_goku' : 'web';
     const customerId = String(data.customerId || '').trim();
     delete data.customerId;
     const sanPhamId = String(data.sanPhamId || '').trim();
     delete data.sanPhamId;
-    if (!String(data['Nhân Viên Nhập Liệu'] || '').trim() && accessUser.employeeId?.name?.trim()) {
+    if (laTuAiGoku) {
+      data['Nhân Viên Nhập Liệu'] = 'Ai Goku';
+    } else if (!String(data['Nhân Viên Nhập Liệu'] || '').trim() && accessUser.employeeId?.name?.trim()) {
       data['Nhân Viên Nhập Liệu'] = accessUser.employeeId.name.trim();
     }
     if (req.path === '/api/orders/create-voi-khach-hang') {
@@ -2912,7 +2917,12 @@ const xuLyTaoDon = async (req, res) => {
         }
       }
     }
-    if (orderScope(accessUser) === 'own') data['Nhân Viên Đăng Ký'] = accessUser.employeeId?.name || accessUser.username;
+    if (orderScope(accessUser) === 'own') {
+      data['Nhân Viên Đăng Ký'] = accessUser.employeeId?.name || accessUser.username;
+    } else if (laTuAiGoku && accessUser.roleId?.name !== 'Admin' && !String(data['Nhân Viên Đăng Ký'] || '').trim()) {
+      data['Nhân Viên Đăng Ký'] = accessUser.employeeId?.name || accessUser.username || '';
+    }
+    if (data['Nhân Viên Đăng Ký']) data['Nhân Viên Đăng Ký'] = String(data['Nhân Viên Đăng Ký']).trim();
     if (data['Ngày Đăng Ký']) {
       data['Ngày Đăng Ký'] = normalizeRegistrationDate(data['Ngày Đăng Ký']);
       data.registeredAtDate = parseRegistrationDate(data['Ngày Đăng Ký']);
@@ -2922,6 +2932,9 @@ const xuLyTaoDon = async (req, res) => {
     data.priceSnapshot = { 'Thành Tiền': data['Thành Tiền'] ?? null, 'Thực Đóng Công Ty': data['Thực Đóng Công Ty'] ?? data['THỰC CÔNG NỢ CTY'] ?? null, NCC: data.NCC || '', 'Gói ': data['Gói '] || '', capturedAt: new Date() };
     data['TÌNH TRẠNG'] = data['TÌNH TRẠNG'] || 'MỚI';
     data['Hình Thức Thanh Toán'] = chuanHoaTenHinhThucThanhToan(data['Hình Thức Thanh Toán']) || 'Chưa Thanh Toán';
+    if (Object.prototype.hasOwnProperty.call(data, 'Ghi Chú')) {
+      data['Ghi Chú'] = String(data['Ghi Chú'] ?? '').trim().slice(0, 2000);
+    }
     delete data._id;
     delete data.__v;
     if (typeof nenVaLuuCacTepDonHang === 'function') await nenVaLuuCacTepDonHang(data, data['Mã Đơn Hàng']);
@@ -3007,6 +3020,9 @@ app.put('/api/orders/update/:id', requireAuth, requirePermission('manage_orders'
     if (updateData['Ngày Đăng Ký']) {
       updateData['Ngày Đăng Ký'] = normalizeRegistrationDate(updateData['Ngày Đăng Ký']);
       updateData.registeredAtDate = parseRegistrationDate(updateData['Ngày Đăng Ký']);
+    }
+    if (Object.prototype.hasOwnProperty.call(updateData, 'Ghi Chú')) {
+      updateData['Ghi Chú'] = String(updateData['Ghi Chú'] ?? '').trim().slice(0, 2000);
     }
     delete updateData['Lịch Sử Đơn Hàng'];
     delete updateData.historyReason;
@@ -3855,6 +3871,40 @@ app.post('/api/orders/:id/history/action', requireAuth, requirePermission('manag
       changes: [{ field, from: '', to: action }]
     });
     res.status(201).json({ success: true, data: history });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/orders/:id/history/bao-thanh-toan', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
+    }
+    const accessUser = await getAccessUser(req);
+    const order = await DonHang.findOne({
+      $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: req.params.id }]
+    }).select('_id').lean();
+    if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
+
+    const soLanTruoc = await OrderHistory.countDocuments({ orderId: order._id, action: 'BAO_THANH_TOAN' });
+    const lanThu = soLanTruoc + 1;
+    const now = new Date();
+    const vn = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+    const pad = n => String(n).padStart(2, '0');
+    const thoiGian = `${pad(vn.getUTCDate())}/${pad(vn.getUTCMonth() + 1)}/${vn.getUTCFullYear()} ${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())}:${pad(vn.getUTCSeconds())}`;
+    const noiDung = `Báo Khách Hàng Thanh Toán Lần ${lanThu} ${thoiGian}`;
+
+    const history = await OrderHistory.create({
+      orderId: order._id,
+      changedBy: req.auth?.username || 'Hệ thống',
+      changedAt: now,
+      action: 'BAO_THANH_TOAN',
+      module: 'orders',
+      ip: req.ip || '',
+      changes: [{ field: 'Thanh toán', from: '', to: noiDung }]
+    });
+    res.status(201).json({ success: true, data: { history, lanThu, thoiGian, noiDung } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
