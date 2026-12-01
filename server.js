@@ -971,7 +971,26 @@ function buildOrderFilter(query = {}, options = {}) {
 }
 
 function orderMoneyExpression(field) {
-  return { $convert: { input: `$${field}`, to: 'double', onError: 0, onNull: 0 } };
+  return {
+    $convert: {
+      input: {
+        $replaceAll: {
+          input: {
+            $replaceAll: {
+              input: { $convert: { input: `$${field}`, to: 'string', onError: '', onNull: '' } },
+              find: ',',
+              replacement: ''
+            }
+          },
+          find: '.',
+          replacement: ''
+        }
+      },
+      to: 'double',
+      onError: 0,
+      onNull: 0
+    }
+  };
 }
 
 function getNccDebtPeriodKey(query = {}) {
@@ -979,12 +998,12 @@ function getNccDebtPeriodKey(query = {}) {
 }
 
 function orderDebtExpression() {
-  const paidExpression = { $convert: { input: { $ifNull: ['$KH Thanh Toán', '$Thực Thu'] }, to: 'double', onError: 0, onNull: 0 } };
+  const paidExpression = orderMoneyExpression('KH Thanh Toán');
   return {
     $cond: [
       { $ne: [{ $type: '$Còn lại' }, 'missing'] },
       orderMoneyExpression('Còn lại'),
-      { $subtract: [orderMoneyExpression('Thành Tiền'), paidExpression] }
+      { $max: [0, { $subtract: [orderMoneyExpression('Thực Thu'), paidExpression] }] }
     ]
   };
 }
@@ -1809,7 +1828,7 @@ app.post('/api/orders/case-files/confirm', requirePermission('manage_orders'), y
 });
 
 app.use('/api/orders/unc-nhieu-san-pham', require('./routes/unc-nhieu-san-pham')({
-  Order: DonHang, requireAuth, getAccessUser, orderScope, buildOrderFilter,
+  Order: DonHang, SupplierPayment, requireAuth, getAccessUser, orderScope, buildOrderFilter,
   daBat: () => hoTroNhieuSanPham && daBatTinhNang(process.env.UNC_NHIEU_SAN_PHAM_ENABLED),
   ghiLichSu: writeOrderAudit
 }));
@@ -1867,7 +1886,7 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
           { $map: { input: { $cond: [{ $isArray: '$phieuUnc' }, '$phieuUnc', []] }, as: 'p', in: {
             loai: 'moi', maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay', kyThanhToan: { $ifNull: ['$$p.kyThanhToan', { $substrCP: [{ $convert: { input: '$$p.ngay', to: 'string', onError: '', onNull: '' } }, 0, 7] }] },
             trangThai: '$$p.trangThai', lyDoTuChoi: '$$p.lyDoTuChoi', nguoiDuyet: '$$p.nguoiDuyet',
-            tenTep: '$$p.tep.ten', ghiChu: '$$p.ghiChu', tenNganHang: '$$p.tenNganHang', maGiaoDich: '$$p.maGiaoDich',
+            tenTep: '$$p.tep.ten', ghiChu: '$$p.ghiChu', tenNganHang: '$$p.tenNganHang', maGiaoDich: '$$p.maGiaoDich', phanBo: '$$p.phanBo',
             coTep: { $or: [
               { $ne: [{ $ifNull: ['$$p.tep.duLieu', ''] }, ''] },
               { $ne: [{ $ifNull: ['$$p.tep.maTep', null] }, null] },
@@ -1953,7 +1972,7 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
       { $match: { $or: [{ debtValue: { $gt: 0 } }, { actualReceiptValue: 0 }] } }
     );
     if (req.query.excludeCancelled === '1') pipeline.push({ $match: { 'TÌNH TRẠNG': { $not: /hủy|huỷ/i } } });
-    const projection = { 'Mã Đơn Hàng': 1, 'Ngày Đăng Ký': 1, 'MST': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, 'Nhân Viên Đăng Ký': 1, 'NCC': 1, 'LOẠI SẢN PHẨM': 1, 'Thành Tiền': 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1, 'TÌNH TRẠNG': 1, debtValue: 1, laDonNhieuSanPham: { $isArray: '$chiTietSanPham' } };
+    const projection = { 'Mã Đơn Hàng': 1, 'Ngày Đăng Ký': 1, 'MST': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, 'Nhân Viên Đăng Ký': 1, 'NCC': 1, 'Gói ': 1, 'LOẠI SẢN PHẨM': 1, 'Thành Tiền': 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1, 'TÌNH TRẠNG': 1, 'Hình Thức Thanh Toán': 1, debtValue: 1, laDonNhieuSanPham: { $isArray: '$chiTietSanPham' } };
     const [items, counts] = await Promise.all([
       DonHang.aggregate([...pipeline, { $sort: { registeredAtDate: -1, _id: -1 } }, { $limit: 500 }, { $project: projection }]).option({ maxTimeMS: 20000 }),
       DonHang.aggregate([...pipeline, { $count: 'total' }]).option({ maxTimeMS: 20000 })
@@ -2332,8 +2351,11 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
     if (Array.isArray(order.chiTietSanPham)) {
       return res.status(409).json({ success: false, message: 'Chưa thể gửi UNC cho đơn nhiều sản phẩm; phân bổ theo dòng chưa sẵn sàng.' });
     }
-    if (order['Trạng Thái UNC'] === 'Đã Duyệt') {
-      return res.status(423).json({ success: false, message: 'Phiếu UNC đã duyệt, không thể chỉnh sửa.' });
+    const daDuyet = order['Trạng Thái UNC'] === 'Đã Duyệt';
+    if (daDuyet) {
+      const daChuyenNcc = await SupplierPayment.exists({ sourceOrderId: String(order._id), sourceUncId: 'cu' });
+      if (daChuyenNcc) return res.status(409).json({ success: false, message: 'Phiếu UNC đã chuyển sang Thanh Toán NCC, không thể chỉnh sửa.' });
+      if (!isAdmin) return res.status(423).json({ success: false, message: 'Chỉ Admin mới được sửa phiếu UNC đã duyệt.' });
     }
 
     const amount = Number(req.body['Số Tiền UNC']);
@@ -2357,6 +2379,19 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
       'Trạng Thái UNC': 'Chờ Duyệt',
       'Ghi Chú Từ Chối UNC': ''
     };
+    if (daDuyet) {
+      const parseSoTien = value => typeof value === 'number' ? value : Number(String(value ?? '').replace(/[^0-9-]/g, ''));
+      const soTienCu = parseSoTien(order['Số Tiền UNC']);
+      const daThanhToan = parseSoTien(order['KH Thanh Toán'] ?? 0);
+      const thucThu = parseSoTien(order['Thực Thu'] ?? 0);
+      if (!Number.isFinite(soTienCu) || !Number.isFinite(daThanhToan) || !Number.isFinite(thucThu) || daThanhToan < soTienCu) {
+        return res.status(409).json({ success: false, message: 'Không thể hoàn tác phiếu UNC đã duyệt do dữ liệu thanh toán không khớp.' });
+      }
+      const thanhToanSauHoanTac = daThanhToan - soTienCu;
+      update['KH Thanh Toán'] = thanhToanSauHoanTac;
+      update['Còn lại'] = Math.max(0, thucThu - thanhToanSauHoanTac);
+      update['TÌNH TRẠNG'] = thanhToanSauHoanTac > 0 ? order['TÌNH TRẠNG'] : 'Đã Kích Hoạt';
+    }
     if (typeof req.body['Ảnh UNC'] === 'string' && req.body['Ảnh UNC']) {
       try {
         require('./services/quanLyPhieuUncNhieuSanPham').kiemTraTepUnc(req.body['Ảnh UNC']);
@@ -2375,8 +2410,12 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
     const updatedOrder = await DonHang.findOneAndUpdate(filter, { $set: update }, { new: true });
     await writeOrderAudit(order._id, req, 'UPDATE', [
       { field: 'Trạng Thái UNC', from: order['Trạng Thái UNC'] || 'Chờ Duyệt', to: 'Chờ Duyệt' },
-      { field: 'Số Tiền UNC', from: order['Số Tiền UNC'] || 0, to: amount }
-    ], isAdmin ? 'Admin gửi/cập nhật phiếu UNC' : 'Nhân viên cập nhật phiếu UNC');
+      { field: 'Số Tiền UNC', from: order['Số Tiền UNC'] || 0, to: amount },
+      ...(daDuyet ? [
+        { field: 'KH Thanh Toán', from: order['KH Thanh Toán'] ?? 0, to: update['KH Thanh Toán'] },
+        { field: 'Còn lại', from: order['Còn lại'] ?? 0, to: update['Còn lại'] }
+      ] : [])
+    ], daDuyet ? 'Admin sửa phiếu UNC đã duyệt và hoàn tác khoản thanh toán cũ' : isAdmin ? 'Admin gửi/cập nhật phiếu UNC' : 'Nhân viên cập nhật phiếu UNC');
     res.json({ success: true, data: locChiTietSanPhamTheoQuyen(updatedOrder.toObject(), accessUser) });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

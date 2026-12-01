@@ -1,7 +1,12 @@
 // Nút "Kiểm Tra": đơn chưa kích hoạt và đơn đã kích hoạt nhưng chưa thanh toán, có sửa nhanh.
 (function () {
   const state = { type: 'inactive', items: [], total: 0 };
-  const money = value => (Number(value) || 0).toLocaleString('vi-VN');
+  const moneyNumber = value => {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+    const number = Number(String(value ?? '').replace(/[^0-9-]/g, ''));
+    return Number.isFinite(number) ? number : 0;
+  };
+  const money = value => moneyNumber(value).toLocaleString('vi-VN');
   const esc = value => (typeof escapeHtml === 'function' ? escapeHtml(value) : String(value ?? ''));
   const el = id => document.getElementById(id);
 
@@ -98,7 +103,7 @@
 
   function debtOf(order) {
     if (order.debtValue !== undefined && Number.isFinite(Number(order.debtValue))) return Number(order.debtValue);
-    return (Number(order['Thực Thu']) || 0) - (Number(order['KH Thanh Toán']) || 0);
+    return Math.max(0, moneyNumber(order['Thực Thu']) - moneyNumber(order['KH Thanh Toán']));
   }
 
   function payOptions(current) {
@@ -129,7 +134,7 @@
       const options = typeof getProductStatusOptions === 'function' ? getProductStatusOptions(o['LOẠI SẢN PHẨM'] || '') : [current];
       if (!options.includes(current)) options.unshift(current);
       const nhieuSanPham = o.laDonNhieuSanPham === true;
-      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong>${esc(o.MST || '--')}</strong><br><small>${esc(o['Tên Công Ty '] || '')}</small></td><td>${esc(o['Tên Khách Hàng'] || '--')}<br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(o.NCC || '--')}</strong><br><small>${esc(o['Gói '] || '')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual" type="number" min="0" value="${Number(o['Thực Thu']) || 0}" ${nhieuSanPham ? 'readonly' : ''}>${nhieuSanPham ? '<button type="button" class="btn btn-secondary oc-detail-actual" aria-expanded="false">Theo sản phẩm</button>' : ''}</td><td><input class="form-input oc-paid" type="number" min="0" value="${Number(o['KH Thanh Toán']) || 0}" ${nhieuSanPham ? 'readonly title="Thanh toán theo phiếu UNC"' : ''}></td><td class="num" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions">${nhieuSanPham ? '' : '<button type="button" class="btn btn-primary oc-save" title="Lưu thanh toán"><i class="fa-solid fa-floppy-disk"></i></button><button type="button" class="btn btn-success oc-full" title="Thanh toán đủ"><i class="fa-solid fa-check-double"></i></button>'}</div></td></tr>`;
+      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong>${esc(o.MST || '--')}</strong><br><small>${esc(o['Tên Công Ty '] || '')}</small></td><td>${esc(o['Tên Khách Hàng'] || '--')}<br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(o.NCC || '--')}</strong><br><small>${esc(o['Gói '] || '')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual" type="number" min="0" value="${moneyNumber(o['Thực Thu'])}" ${nhieuSanPham ? 'readonly' : ''}>${nhieuSanPham ? '<button type="button" class="btn btn-secondary oc-detail-actual" aria-expanded="false">Theo sản phẩm</button>' : ''}</td><td><input class="form-input oc-paid" type="number" min="0" value="${moneyNumber(o['KH Thanh Toán'])}" ${nhieuSanPham ? 'readonly title="Thanh toán theo phiếu UNC"' : ''}></td><td class="num" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions">${nhieuSanPham ? '' : '<button type="button" class="btn btn-primary oc-save" title="Lưu thanh toán"><i class="fa-solid fa-floppy-disk"></i></button><button type="button" class="btn btn-success oc-full" title="Thanh toán đủ"><i class="fa-solid fa-check-double"></i></button>'}</div></td></tr>`;
     }).join('');
     el('ocBody').innerHTML = `<table><thead><tr><th><input type="checkbox" id="ocSelectAll" title="Chọn tất cả"></th><th>Mã đơn / Ngày ĐK</th><th>MST / Tên công ty</th><th>Khách hàng / Nhân viên</th><th>NCC / Gói cước</th><th style="text-align:right">Thành tiền</th><th style="text-align:right">Thực thu</th><th>Đã thanh toán</th><th style="text-align:right">Còn nợ</th><th>Trạng thái / Hình thức TT</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
     syncBulk(items);
@@ -184,7 +189,7 @@
     } else if (event.target.closest?.('#ocBulkMonth')) {
       bulkSave(o => ({ 'Ngày Đăng Ký': nextMonthFirst(o['Ngày Đăng Ký']) }), 'Chuyển ngày đăng ký sang ngày 01 tháng sau');
     } else if (event.target.closest?.('#ocBulkPaid')) {
-      bulkSave(o => ({ 'KH Thanh Toán': Number(o['Thành Tiền']) || 0, 'Còn lại': 0 }), 'Đánh dấu thanh toán đủ');
+      bulkSave(o => ({ 'KH Thanh Toán': moneyNumber(o['Thực Thu']), 'Còn lại': 0 }), 'Đánh dấu thanh toán đủ');
     }
   });
 
@@ -273,9 +278,9 @@
     if (event.target.closest('.oc-save')) {
       const paid = Math.max(0, Number(row.querySelector('.oc-paid:not(.oc-actual)').value) || 0);
       const actual = Math.max(0, Number(row.querySelector('.oc-actual').value) || 0);
-      save(row, { 'Thực Thu': actual, 'KH Thanh Toán': paid, 'Còn lại': Math.max(0, (Number(order['Thành Tiền']) || 0) - paid) });
+      save(row, { 'Thực Thu': actual, 'KH Thanh Toán': paid, 'Còn lại': Math.max(0, actual - paid) });
     } else if (event.target.closest('.oc-full')) {
-      save(row, { 'KH Thanh Toán': Number(order['Thành Tiền']) || 0, 'Còn lại': 0 });
+      save(row, { 'KH Thanh Toán': moneyNumber(order['Thực Thu']), 'Còn lại': 0 });
     }
   });
 

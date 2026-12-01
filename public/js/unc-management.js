@@ -33,6 +33,7 @@
       'Nội Dung UNC': don.phieu.ghiChu,
       'Tên Ngân Hàng UNC': don.phieu.tenNganHang || '',
       'Mã Giao Dịch UNC': don.phieu.maGiaoDich || '',
+      phanBo: don.phieu.phanBo || [],
       daChuyenNcc: don.phieu.daChuyenNcc === true,
       hasUncImage: don.phieu.coTep
     }));
@@ -86,7 +87,8 @@
     const transferBtn = canTransfer ? `<button class="btn btn-success unc-action-btn unc-transfer-btn" type="button" title="${order.daChuyenNcc ? 'Đã chuyển NCC' : 'Chuyển NCC'}" aria-label="${order.daChuyenNcc ? 'Đã chuyển NCC' : 'Chuyển sang Thanh Toán NCC'}" ${order.daChuyenNcc ? 'disabled' : `onclick="chuyenUncSangNcc(decodeURIComponent('${id}'), decodeURIComponent('${maPhieu}'))"`}><i class="fa-solid fa-${order.daChuyenNcc ? 'check-double' : 'money-bill-transfer'}"></i></button>` : '';
     const xuLy = moi ? `updateUncMoi(decodeURIComponent('${id}'), decodeURIComponent('${maPhieu}'), ` : `updateUncStatus(decodeURIComponent('${id}'), `;
     const reviewBtns = canReview ? `<button class="btn btn-success unc-action-btn" type="button" title="Duyệt" aria-label="Duyệt phiếu UNC" onclick="${xuLy}'Đã Duyệt')"><i class="fa-solid fa-check"></i></button><button class="btn btn-danger unc-action-btn" type="button" title="Từ chối" aria-label="Từ chối phiếu UNC" onclick="${xuLy}'Từ Chối')"><i class="fa-solid fa-xmark"></i></button>` : '';
-    const editBtns = !moi && canManageOwnUnc() && status !== 'Đã Duyệt' ? `<button class="btn btn-secondary unc-action-btn" type="button" title="Sửa phiếu" aria-label="Sửa phiếu UNC" onclick="editUncPayment(decodeURIComponent('${id}'))"><i class="fa-solid fa-pen"></i></button><button class="btn btn-danger unc-action-btn" type="button" title="Xóa phiếu" aria-label="Xóa phiếu UNC" onclick="deleteUncPayment(decodeURIComponent('${id}'))"><i class="fa-solid fa-trash"></i></button>` : '';
+    const canEdit = isAdmin() || (!moi && canManageOwnUnc() && status !== 'Đã Duyệt');
+    const editBtns = canEdit ? `<button class="btn btn-secondary unc-action-btn" type="button" title="Sửa phiếu" aria-label="Sửa phiếu UNC" onclick="${moi ? `editUncMoi(decodeURIComponent('${id}'), decodeURIComponent('${maPhieu}'))` : `editUncPayment(decodeURIComponent('${id}'))`}"><i class="fa-solid fa-pen"></i></button>${!moi && canManageOwnUnc() ? `<button class="btn btn-danger unc-action-btn" type="button" title="Xóa phiếu" aria-label="Xóa phiếu UNC" onclick="deleteUncPayment(decodeURIComponent('${id}'))"><i class="fa-solid fa-trash"></i></button>` : ''}` : '';
     const rejectionNote = status === 'Từ Chối' && order['Ghi Chú Từ Chối UNC'] ? `<small style="display:block;margin-top:4px;">Lý do: ${escapeHtml(order['Ghi Chú Từ Chối UNC'])}</small>` : '';
     const tenNguoiDuyet = String(order['Người Duyệt UNC'] || '').trim();
     const mauNguoiDuyet = mauNguoiDangKy(tenNguoiDuyet || 'Chưa rõ');
@@ -313,7 +315,72 @@
       closePaymentUploadModal();
       await loadUncOrders();
       paintUncManagement();
-      showAppToast('Đã cập nhật phiếu UNC, chờ Admin duyệt lại.');
+      showAppToast('Đã cập nhật phiếu UNC, khoản cũ được hoàn tác nếu đã duyệt và phiếu chờ duyệt lại.');
+    } catch (error) {
+      alert(`Không thể cập nhật phiếu UNC: ${error.message}`);
+    }
+  };
+
+  window.editUncMoi = async function (orderId, maPhieu) {
+    const order = uncOrders.find(item => item.loaiUnc === 'moi' && String(item._id) === String(orderId) && String(item.maPhieu) === String(maPhieu));
+    if (!order) return alert('Không tìm thấy phiếu UNC.');
+    document.getElementById('paymentUploadModal')?.remove();
+    try {
+      const response = await fetch(`${API_URL}/detail/${encodeURIComponent(orderId)}`);
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tải chi tiết đơn hàng.');
+      const danhSach = result.data?.chiTietSanPham || [];
+      const phanBo = new Map((order.phanBo || []).map(item => [String(item.maDong), Number(item.soTien) || 0]));
+      const fields = danhSach.map((dong, index) => `<div class="form-group"><label class="form-label">${escapeHtml(dong.tenSanPham || `Sản phẩm ${index + 1}`)}</label><input class="form-input edit-unc-allocation" data-line="${escapeHtml(dong.maDong)}" type="number" min="0" step="1" value="${phanBo.get(String(dong.maDong)) || 0}"></div>`).join('');
+      document.body.insertAdjacentHTML('beforeend', `<div class="modal payment-upload-modal active" id="paymentUploadModal" onclick="if(event.target === this) closePaymentUploadModal()"><div class="modal-content"><div class="modal-header"><h3><i class="fa-solid fa-pen"></i> Admin chỉnh sửa UNC nhiều sản phẩm</h3><button type="button" class="modal-close-btn" onclick="closePaymentUploadModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="payment-upload-order">Đơn <strong>${escapeHtml(order['Mã Đơn Hàng'] || '--')}</strong> · Phiếu ${escapeHtml(maPhieu)}</div><div class="payment-upload-form"><div class="payment-upload-row"><div class="form-group"><label class="form-label">Số tiền UNC</label><input id="editUncAmount" class="form-input" type="number" min="1" step="1" value="${Number(order['Số Tiền UNC']) || 0}"></div><div class="form-group"><label class="form-label">Ngày thanh toán</label><input id="editUncDate" class="form-input" type="date" value="${escapeHtml(order['Ngày Thanh Toán UNC'] || '')}" onchange="document.getElementById('editUncPeriod').value=this.value.slice(0,7)"></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Kỳ thanh toán</label><input id="editUncPeriod" class="form-input" type="month" value="${escapeHtml(order['Kỳ Thanh Toán UNC'] || '')}"></div><div class="form-group"><label class="form-label">Tên ngân hàng</label><input id="editUncBank" class="form-input" value="${escapeHtml(order['Tên Ngân Hàng UNC'] || '')}"></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Mã giao dịch</label><input id="editUncRef" class="form-input" value="${escapeHtml(order['Mã Giao Dịch UNC'] || '')}"></div><div class="form-group"><label class="form-label">Ghi chú</label><input id="editUncNote" class="form-input" value="${escapeHtml(order['Nội Dung UNC'] || '')}"></div></div><div class="payment-upload-phan-bo"><strong>Phân bổ theo sản phẩm</strong>${fields}</div><div class="form-group"><label class="form-label">Tệp UNC thay thế (không bắt buộc)</label><input id="editUncFile" class="form-input" type="file" accept="image/*,.pdf"></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closePaymentUploadModal()">Hủy</button><button type="button" class="btn btn-primary" onclick="saveUncMoi('${escapeHtml(orderId)}','${escapeHtml(maPhieu)}')"><i class="fa-solid fa-floppy-disk"></i> Lưu và chờ duyệt lại</button></div></div></div>`);
+    } catch (error) {
+      alert(`Không thể mở phiếu UNC: ${error.message}`);
+    }
+  };
+
+  window.saveUncMoi = async function (orderId, maPhieu) {
+    const soTien = Number(document.getElementById('editUncAmount')?.value || 0);
+    const file = document.getElementById('editUncFile')?.files?.[0];
+    const phanBo = [...document.querySelectorAll('.edit-unc-allocation')].map(input => ({
+      maDong: input.dataset.line,
+      soTien: Number(input.value || 0)
+    })).filter(item => item.soTien > 0);
+    if (!Number.isSafeInteger(soTien) || soTien <= 0) return alert('Vui lòng nhập số tiền UNC hợp lệ.');
+    if (file && file.size > 3 * 1024 * 1024) return alert('Tệp UNC không được vượt quá 3MB.');
+    if (!phanBo.length || phanBo.reduce((sum, item) => sum + item.soTien, 0) > soTien) return alert('Phân bổ UNC không hợp lệ.');
+    try {
+      let tep;
+      if (file) {
+        const duLieu = typeof window.nenTepTruocKhiTaiLen === 'function'
+          ? await window.nenTepTruocKhiTaiLen(file, { maxDimension: 1280, quality: 0.72, minCompressBytes: 40 * 1024, preferWebp: true })
+          : await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(file);
+            });
+        tep = { ten: file.name, duLieu };
+      }
+      const response = await fetch(`${API_URL}/unc-nhieu-san-pham/${encodeURIComponent(orderId)}/${encodeURIComponent(maPhieu)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          soTien,
+          ngay: document.getElementById('editUncDate')?.value || '',
+          kyThanhToan: document.getElementById('editUncPeriod')?.value || '',
+          tenNganHang: document.getElementById('editUncBank')?.value.trim() || '',
+          maGiaoDich: document.getElementById('editUncRef')?.value.trim() || '',
+          ghiChu: document.getElementById('editUncNote')?.value.trim() || '',
+          phanBo,
+          ...(tep ? { tep } : {})
+        })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'Không thể cập nhật phiếu UNC.');
+      closePaymentUploadModal();
+      await loadUncOrders();
+      paintUncManagement();
+      showAppToast('Đã cập nhật phiếu UNC, khoản cũ được hoàn tác nếu đã duyệt và phiếu chờ duyệt lại.');
     } catch (error) {
       alert(`Không thể cập nhật phiếu UNC: ${error.message}`);
     }

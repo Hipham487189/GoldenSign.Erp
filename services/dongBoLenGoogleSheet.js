@@ -11,6 +11,7 @@ const LECH_GIO_VIET_NAM_MS = 7 * 60 * 60 * 1000;
 const GIO_DONG_BO_HANG_NGAY = 20;
 const KICH_THUOC_LO_GHI = 500;
 const GIOI_HAN_KY_TU_O = 45000;
+const MOC_DONG_BO_DON_HANG = new Date('2026-11-25T00:00:00.000Z');
 const TEP_XAC_THUC = process.env.GOOGLE_CREDENTIALS_FILE || path.join(__dirname, '..', 'credentials.json');
 
 const MA_SHEET_DON_HANG = process.env.GOOGLE_SHEET_ID || '1-Xn6eGSTqD6yiCEsCcNIDiJ5L6_EzQIUF6HCw5v9y7c';
@@ -275,14 +276,34 @@ async function dayDonHangLenSheet(sheets) {
     range: `${TEN_TAB_DON_HANG}!1:1`
   });
   const headers = (phanHoiHeader.data.values?.[0] || []).map(cot => String(cot || '').trim());
-  const projection = { _id: 1, STT: 1, 'Mã Đơn Hàng': 1, 'THỰC CÔNG NỢ CTY': 1 };
+  const projection = { _id: 1, STT: 1, 'Mã Đơn Hàng': 1, registeredAtDate: 1, 'THỰC CÔNG NỢ CTY': 1 };
   headers.forEach(cot => {
     if (cot && !CAC_COT_TEP_DON_HANG.has(cot) && cot !== 'Thực Đóng Cuối Cùng') {
       projection[cot] = 1;
     }
   });
 
-  const tatCaDon = await Order.find({}).select(projection).lean();
+  const tatCaDon = await Order.find({
+    $or: [
+      { registeredAtDate: { $gte: MOC_DONG_BO_DON_HANG } },
+      {
+        registeredAtDate: null,
+        $expr: {
+          $gte: [
+            {
+              $dateFromString: {
+                dateString: '$Ngày Đăng Ký',
+                format: '%d/%m/%Y',
+                onError: null,
+                onNull: null
+              }
+            },
+            MOC_DONG_BO_DON_HANG
+          ]
+        }
+      }
+    ]
+  }).select(projection).lean();
   const danhSachDonHopLe = tatCaDon.filter(don => {
     const maDon = String(don['Mã Đơn Hàng'] || '').trim();
     return maDon && !/^KL/i.test(maDon);
@@ -337,7 +358,7 @@ async function dayDonHangLenSheet(sheets) {
 
     const stt = String(don.STT || '').trim();
     const maDon = String(don['Mã Đơn Hàng'] || '').trim();
-    const soDong = (stt ? dongTheoStt.get(stt) : null) || dongTheoMaDon.get(maDon);
+    const soDong = stt ? dongTheoStt.get(stt) : dongTheoMaDon.get(maDon);
 
     if (soDong) {
       const dongHienTai = rows[soDong - 2] || [];

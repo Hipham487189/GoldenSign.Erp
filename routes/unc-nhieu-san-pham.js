@@ -1,6 +1,6 @@
 const express = require('express');
 const mongoose = require('mongoose');
-const { luuPhieuUnc, luuKetQuaDuyetUnc } = require('../services/luuPhieuUncNhieuSanPham');
+const { luuPhieuUnc, suaPhieuUnc, luuKetQuaDuyetUnc } = require('../services/luuPhieuUncNhieuSanPham');
 const { docTepUnc } = require('../services/tepUncMongo');
 
 module.exports = function taoRouterUncNhieuSanPham(h) {
@@ -88,6 +88,24 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
         { field: `UNC.${phieu.maPhieu}`, from: '', to: `${phieu.soTien} VNĐ • ${phieu.ngay}` }
       ], 'Gửi phiếu UNC mới');
       return res.status(201).json({ success: true, data: phieu });
+    } catch (loi) { return baoLoi(res, loi); }
+  });
+
+  router.put('/:id/:maPhieu', async (req, res) => {
+    try {
+      const filter = await layQuyen(req, res, 'duyet');
+      if (!filter) return;
+      const daChuyenNcc = await h.SupplierPayment?.exists({
+        sourceOrderId: String(req.params.id),
+        sourceUncId: req.params.maPhieu
+      });
+      if (daChuyenNcc) return res.status(409).json({ success: false, message: 'Phiếu UNC đã chuyển sang Thanh Toán NCC, không thể chỉnh sửa.' });
+      const ketQua = await suaPhieuUnc(h.Order, filter, req.params.maPhieu, req.body);
+      const { before, daHoanTac, ...phieu } = ketQua;
+      await h.ghiLichSu(filter._id, req, 'UPDATE', [
+        { field: `UNC.${req.params.maPhieu}`, from: JSON.stringify(before), to: JSON.stringify(phieu) }
+      ], daHoanTac ? 'Admin sửa phiếu UNC đã duyệt và hoàn tác khoản thanh toán cũ' : 'Admin chỉnh sửa phiếu UNC');
+      return res.json({ success: true, data: phieu });
     } catch (loi) { return baoLoi(res, loi); }
   });
 

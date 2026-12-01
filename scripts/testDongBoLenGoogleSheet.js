@@ -71,12 +71,17 @@ async function kiemTraDayCa4Bang() {
   const moRongDong = [];
 
   try {
-    Order.find = () => taoMockQuery([
-      { _id: 'o1', STT: '1', 'Mã Đơn Hàng': 'DH01', MST: '123456789', 'Tên Khách Hàng': 'Khách Mới', 'FILE ĐÍNH KÈM': 'data:image/png;base64,AAA', 'THỰC CÔNG NỢ CTY': 150000 },
-      { _id: 'o2', STT: '2', 'Mã Đơn Hàng': 'DH02', MST: '0987654321', 'Tên Khách Hàng': 'Không Đổi', 'THỰC CÔNG NỢ CTY': 200000 },
-      { _id: 'o3', STT: '3', 'Mã Đơn Hàng': 'DH03', MST: '0111222333', 'Tên Khách Hàng': 'Đơn Web Mới', 'FILE ĐÍNH KÈM': 'x'.repeat(46000), 'THỰC CÔNG NỢ CTY': 300000 },
-      { _id: 'o4', STT: '4', 'Mã Đơn Hàng': 'KL01', MST: '0111222333', 'Tên Khách Hàng': 'Đơn KL bỏ qua' }
-    ]);
+    let boLocDonHang;
+    Order.find = boLoc => {
+      boLocDonHang = boLoc;
+      return taoMockQuery([
+        { _id: 'o1', STT: '1', 'Mã Đơn Hàng': 'DH01', registeredAtDate: new Date('2026-11-25T00:00:00Z'), MST: '123456789', 'Tên Khách Hàng': 'Khách Mới', 'FILE ĐÍNH KÈM': 'data:image/png;base64,AAA', 'THỰC CÔNG NỢ CTY': 150000 },
+        { _id: 'o2', STT: '2', 'Mã Đơn Hàng': 'DH02', registeredAtDate: new Date('2026-12-01T00:00:00Z'), MST: '0987654321', 'Tên Khách Hàng': 'Không Đổi', 'THỰC CÔNG NỢ CTY': 200000 },
+        { _id: 'o3', STT: '3', 'Mã Đơn Hàng': 'DH03', registeredAtDate: new Date('2026-12-01T00:00:00Z'), MST: '0111222333', 'Tên Khách Hàng': 'Đơn Web Mới', 'FILE ĐÍNH KÈM': 'x'.repeat(46000), 'THỰC CÔNG NỢ CTY': 300000 },
+        { _id: 'o5', STT: '5', 'Mã Đơn Hàng': 'DH01', registeredAtDate: new Date('2026-12-01T00:00:00Z'), MST: '0111444555', 'Tên Khách Hàng': 'Đơn trùng mã nhưng khác STT', 'THỰC CÔNG NỢ CTY': 400000 },
+        { _id: 'o4', STT: '4', 'Mã Đơn Hàng': 'KL01', registeredAtDate: new Date('2026-12-01T00:00:00Z'), MST: '0111222333', 'Tên Khách Hàng': 'Đơn KL bỏ qua' }
+      ]);
+    };
     SupplierPayment.find = () => taoMockQuery([
       { _id: 'sp1', maGoogleSheet: 'TTNCC:ncc-1', supplier: 'VNPT', paymentPeriod: '2026-11', amount: 500000, paymentDate: '2026-11-26', paymentMethod: 'CK', enteredBy: 'Admin', note: 'Khớp ngày không ghi lại', imageName: 'img1.jpg' },
       { _id: 'sp2', supplier: 'VIETTEL', paymentPeriod: '2026-11', amount: 250000, paymentDate: '2026-11-26', paymentMethod: 'TM', createdBy: 'WebUser', note: 'Phiếu web mới', imageName: 'data:image/png;base64,BBB' }
@@ -118,12 +123,13 @@ async function kiemTraDayCa4Bang() {
     });
 
     const ketQua = await dongBoTatCaLenGoogleSheet();
+    assert.equal(boLocDonHang.$or[0].registeredAtDate.$gte.toISOString(), '2026-11-25T00:00:00.000Z');
     assert.equal(ketQua.status, 'success');
     assert.equal(ketQua.direction, 'mongo-to-sheet');
     assert.equal(ketQua.tables.donHang.updated, 1);
-    assert.equal(ketQua.tables.donHang.appended, 1);
+    assert.equal(ketQua.tables.donHang.appended, 2);
     assert.equal(ketQua.tables.donHang.skippedUnchanged, 1);
-    assert.equal(ketQua.tables.donHang.total, 3); // KL01 bị bỏ qua
+    assert.equal(ketQua.tables.donHang.total, 4); // KL01 bị bỏ qua
     assert.equal(ketQua.tables.thanhToan.updated, 0);
     assert.equal(ketQua.tables.thanhToan.appended, 2);
     assert.equal(ketQua.tables.thanhToan.skippedUnchanged, 1);
@@ -141,6 +147,10 @@ async function kiemTraDayCa4Bang() {
     const dongDh03 = tatCaDongGhi.find(d => d.range === 'GS-DONHANG!A4:F4');
     assert.ok(dongDh03, 'Phải thêm dòng mới DH03');
     assert.equal(dongDh03.values[0][4], '', 'Không đẩy chuỗi > 45.000 ký tự');
+    const dongDh01Moi = tatCaDongGhi.find(d => d.range === 'GS-DONHANG!A5:F5');
+    assert.ok(dongDh01Moi, 'Đơn có STT mới phải được thêm dù trùng mã đơn');
+    assert.equal(dongDh01Moi.values[0][0], "'5");
+    assert.equal(dongDh01Moi.values[0][1], 'DH01');
 
     const dongSp2 = tatCaDongGhi.find(d => d.range === 'TTNCC!A3:J3');
     assert.ok(dongSp2, 'Phải thêm phiếu thanh toán web mới dùng _id làm ID');

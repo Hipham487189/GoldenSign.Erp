@@ -71,6 +71,58 @@ async function luuPhieuUnc(Order, boLoc, thongTin) {
   return { ...ketQua, coTep: Boolean(tep) };
 }
 
+async function suaPhieuUnc(Order, boLoc, maPhieu, thongTin) {
+  const don = await docDon(Order, boLoc);
+  kiemTraDanhSach(don.phieuUnc || []);
+  const viTri = (don.phieuUnc || []).findIndex(item => item.maPhieu === maPhieu);
+  if (viTri < 0) throw loiTrangThai('Không tìm thấy phiếu UNC.', 404);
+  const phieuCu = don.phieuUnc[viTri];
+  if (phieuCu.trangThai === 'Đã Duyệt' && !Array.isArray(don.chiTietSanPham)) {
+    throw loiTrangThai('Dữ liệu sản phẩm không hợp lệ, không thể hoàn tác thanh toán.', 409);
+  }
+  const duLieu = xuLyDuLieu(() => taoPhieuUnc(don.chiTietSanPham, {
+    ...thongTin,
+    ...(thongTin?.tep == null && phieuCu.tep ? {} : {})
+  }));
+  let tepMoi = duLieu.tep;
+  if (!tepMoi && phieuCu.tep) tepMoi = phieuCu.tep;
+  const phieuMoi = { ...duLieu, maPhieu, ...(tepMoi ? { tep: tepMoi } : {}), trangThai: 'Chờ Duyệt', lyDoTuChoi: '', nguoiDuyet: '' };
+  if (phieuMoi.tep?.duLieu) phieuMoi.tep = await luuTepUnc(Order, phieuMoi.tep);
+  const danhSach = don.phieuUnc.map((item, index) => index === viTri ? phieuMoi : item);
+  let chiTietSanPham = don.chiTietSanPham;
+  let capNhat = { phieuUnc: danhSach };
+  if (phieuCu.trangThai === 'Đã Duyệt') {
+    const duSoKhoanThanhToan = don.chiTietSanPham.reduce((tong, dong) =>
+      tong + (dong.thanhToanKhach || []).filter(lan => lan.maPhieuUnc === maPhieu).length, 0);
+    if (!duSoKhoanThanhToan) {
+      throw loiTrangThai('Không tìm thấy khoản thanh toán của phiếu UNC đã duyệt để hoàn tác.', 409);
+    }
+    chiTietSanPham = don.chiTietSanPham.map(dong => {
+      const daGhiNhan = (dong.thanhToanKhach || []).some(lan => lan.maPhieuUnc === maPhieu);
+      if (!daGhiNhan) return dong;
+      return { ...dong, thanhToanKhach: dong.thanhToanKhach.filter(lan => lan.maPhieuUnc !== maPhieu) };
+    });
+    const tong = tinhTongChiTiet(chiTietSanPham).tatCa;
+    capNhat = {
+      phieuUnc: danhSach,
+      chiTietSanPham,
+      'KH Thanh Toán': tong.khachDaThanhToan,
+      'Còn lại': Math.max(0, tong.phaiThuKhach - tong.khachDaThanhToan)
+    };
+  }
+  try {
+    await ghiDon(Order, boLoc, don, capNhat);
+  } catch (loi) {
+    if (phieuMoi.tep?.maTep && loi.statusCode === 409) {
+      try { await xoaTepUnc(Order, phieuMoi.tep.maTep); }
+      catch (loiXoa) { console.error('Không thể dọn tệp UNC sau lỗi sửa phiếu:', loiXoa.message); }
+    }
+    throw loi;
+  }
+  const { tep, ...ketQua } = phieuMoi;
+  return { ...ketQua, coTep: Boolean(tep), before: { ...phieuCu, tep: undefined }, daHoanTac: phieuCu.trangThai === 'Đã Duyệt' };
+}
+
 async function luuKetQuaDuyetUnc(Order, boLoc, maPhieu, trangThai, lyDoTuChoi, nguoiDuyet) {
   const don = await docDon(Order, boLoc);
   const ketQua = xuLyDuLieu(() => xuLyPhieuUnc(don.chiTietSanPham, don.phieuUnc || [], maPhieu, trangThai, lyDoTuChoi, nguoiDuyet));
@@ -86,4 +138,4 @@ async function luuKetQuaDuyetUnc(Order, boLoc, maPhieu, trangThai, lyDoTuChoi, n
   return { ...anTep, coTep: Boolean(tep) };
 }
 
-module.exports = { luuPhieuUnc, luuKetQuaDuyetUnc };
+module.exports = { luuPhieuUnc, suaPhieuUnc, luuKetQuaDuyetUnc };
