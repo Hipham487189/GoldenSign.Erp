@@ -1,6 +1,6 @@
 const { randomUUID } = require('node:crypto');
 
-const TRANG_THAI_KICH_HOAT = /^(?!.*chưa\s+kích\s+hoạt).*kích\s+hoạt/i;
+const TRANG_THAI_KICH_HOAT = /^(?!.*chưa\s+kích\s+hoạt).*(?:kích\s+hoạt|hoàn\s+(?:tất|thành)|đã\s+thanh\s+toán)/i;
 
 function kiemTraChuoi(giaTri, tenTruong) {
   if (typeof giaTri !== 'string' || !giaTri.trim()) {

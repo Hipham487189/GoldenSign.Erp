@@ -127,10 +127,13 @@ async function luuKetQuaDuyetUnc(Order, boLoc, maPhieu, trangThai, lyDoTuChoi, n
   const don = await docDon(Order, boLoc);
   const ketQua = xuLyDuLieu(() => xuLyPhieuUnc(don.chiTietSanPham, don.phieuUnc || [], maPhieu, trangThai, lyDoTuChoi, nguoiDuyet));
   if (trangThai === 'Đã Duyệt') {
+    const phieuDaDuyet = ketQua.phieuUnc?.find(item => item.maPhieu === maPhieu);
     const tong = tinhTongChiTiet(ketQua.chiTietSanPham).tatCa;
     ketQua['KH Thanh Toán'] = tong.khachDaThanhToan;
     ketQua['Còn lại'] = Math.max(0, tong.phaiThuKhach - tong.khachDaThanhToan);
     ketQua['TÌNH TRẠNG'] = 'Đã Thanh Toán';
+    ketQua['Hình Thức Thanh Toán'] = 'Chuyển Khoản';
+    if (phieuDaDuyet?.ngay) ketQua['Ngày KH thanh toán'] = phieuDaDuyet.ngay;
   }
   await ghiDon(Order, boLoc, don, ketQua);
   const phieu = ketQua.phieuUnc.find(item => item.maPhieu === maPhieu);

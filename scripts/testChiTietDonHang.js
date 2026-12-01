@@ -22,6 +22,8 @@ assert.equal(ketQua.tatCa.phaiThuKhach, 1800000);
 assert.equal(tinhDong({ ...dong, trangThai: 'Soạn Hồ Sơ' }, 0).kichHoat, false);
 assert.equal(TRANG_THAI_KICH_HOAT.test('Chưa Kích Hoạt'), false);
 assert.equal(TRANG_THAI_KICH_HOAT.test('Đã Kích Hoạt'), true);
+assert.equal(TRANG_THAI_KICH_HOAT.test('Hoàn Tất'), true);
+assert.equal(TRANG_THAI_KICH_HOAT.test('Đã Thanh Toán'), true);
 assert.throws(() => tinhTongChiTiet([]), /ít nhất một sản phẩm/);
 assert.throws(() => tinhDong({ ...dong, soLuong: 0 }, 0), /số lượng/);
 assert.throws(() => tinhDong({ ...dong, giaBan: -1 }, 0), /giá bán/);
@@ -40,7 +42,7 @@ assert.deepEqual(tinhCongNoKhach([vina, one, chuaKichHoatNcc]), { phaiThu: 18000
 assert.equal(tinhTongChiTiet([vina, one, chuaKichHoatNcc]).daKichHoat.thucDongCongTy, 900000);
 assert.deepEqual(tinhCongNoKhach([chuaKichHoatNcc]), { phaiThu: 0, daThanhToan: 0, conLai: 0 });
 assert.deepEqual(tinhCongNoKhach([{ ...dong, phaiThuKhach: 100000 }]), { phaiThu: 100000, daThanhToan: 300000, conLai: 0 });
-assert.deepEqual(tongThanhToanKhachTheoThang([{ ...dong, trangThai: 'Đã Thanh Toán' }]), {});
+assert.deepEqual(tongThanhToanKhachTheoThang([{ ...dong, trangThai: 'Đã Thanh Toán' }]), { '2026-01': 100000, '2026-02': 200000 });
 assert.throws(() => tinhCongNoNcc([{ ...vina, ncc: '' }]), /thiếu nhà cung cấp/);
 assert.throws(() => tinhCongNoNcc([vina], { 'VINA-GS': { phiHoSo: -1, daThanhToan: 0 } }), /phí hồ sơ/);
 assert.throws(() => tinhCongNoNcc([vina]), /tổng phiếu thanh toán/);

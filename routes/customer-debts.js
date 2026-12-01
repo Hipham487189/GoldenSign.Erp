@@ -212,7 +212,12 @@ function orderMoneyFields() {
     dueValue: customerDueExpression(),
     paidValue: chonTheoChiTiet(tongDong.khachDaThanhToan, numberExpression('KH Thanh Toán')),
     salesValue: chonTheoChiTiet(tongDong.thanhTien, numberExpression('Thành Tiền')),
-    paidAt: { $ifNull: [dateExpression('Ngày KH thanh toán'), `$${ORDER_DATE}`] }
+    paidAt: {
+      $ifNull: [
+        dateExpression('Ngày KH thanh toán'),
+        { $ifNull: [dateExpression('Ngày Thanh Toán UNC'), `$${ORDER_DATE}`] }
+      ]
+    }
   };
 }
 
@@ -329,7 +334,12 @@ async function orderMonthlyData(match, year) {
             [ORDER_DATE]: { $gte: start, $lt: end },
             paidValue: { $gt: 0 },
             ...(hoTroNhieuSanPham ? { chiTietSanPham: { $not: { $type: 'array' } } } : {}),
-            $expr: { $eq: [dateExpression('Ngày KH thanh toán'), null] }
+            $expr: {
+              $eq: [
+                { $ifNull: [dateExpression('Ngày KH thanh toán'), dateExpression('Ngày Thanh Toán UNC')] },
+                null
+              ]
+            }
           } },
           { $count: 'count' }
         ]

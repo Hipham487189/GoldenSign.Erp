@@ -66,6 +66,7 @@ async function kiemTra() {
     'KH Thanh Toán': '390,000'
   }) }, { sales: 864000, due: 664000, paid: 390000 });
   assert.equal(cu.context.numberExpression('Thành Tiền').$convert.input.$replaceAll.input.$replaceAll.find, ',');
+  assert.equal(cu.context.orderMoneyFields().paidAt.$ifNull[1].$ifNull[0].$switch.branches[1].then.$dateFromString.format, '%Y-%m-%d');
   assert.equal(cu.context.cacBuocThanhToanKhach().length, 3);
   assert.equal(cu.context.orderMatch('Nhân viên A', 'Khách A')['TÌNH TRẠNG'].source, TRANG_THAI_KICH_HOAT.source);
   const duLieuCu = await cu.context.orderMonthlyData(cu.context.orderMatch('Nhân viên A', 'Khách A'), 2026);

@@ -1965,12 +1965,16 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
     const customer = String(req.query.customer || '').trim().slice(0, 120);
     if (customer) { const rx = new RegExp(escapeRegex(customer), 'i'); filter.$and = [...(filter.$and || []), { $or: [{ 'Tên Khách Hàng': rx }, { 'Tên Công Ty ': rx }] }]; }
     const pipeline = [{ $match: filter }];
-    if (type === 'inactive') pipeline.push({ $match: { 'TÌNH TRẠNG': { $not: /kích hoạt/i } } });
-    else pipeline.push(
-      { $match: { 'TÌNH TRẠNG': activatedOrderStatus } },
-      { $addFields: { debtValue: orderDebtExpression(), actualReceiptValue: orderMoneyExpression('Thực Thu') } },
-      { $match: { $or: [{ debtValue: { $gt: 0 } }, { actualReceiptValue: 0 }] } }
-    );
+    if (type === 'inactive') {
+      const dieuKienDaKichHoat = dieuKienDonCoSanPhamKichHoat();
+      pipeline.push({ $match: { $nor: dieuKienDaKichHoat.$or } });
+    } else {
+      pipeline.push(
+        { $match: dieuKienDonCoSanPhamKichHoat() },
+        { $addFields: { debtValue: orderDebtExpression(), actualReceiptValue: orderMoneyExpression('Thực Thu') } },
+        { $match: { $or: [{ debtValue: { $gt: 0 } }, { actualReceiptValue: 0 }] } }
+      );
+    }
     if (req.query.excludeCancelled === '1') pipeline.push({ $match: { 'TÌNH TRẠNG': { $not: /hủy|huỷ/i } } });
     const projection = { 'Mã Đơn Hàng': 1, 'Ngày Đăng Ký': 1, 'MST': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, 'Nhân Viên Đăng Ký': 1, 'NCC': 1, 'Gói ': 1, 'LOẠI SẢN PHẨM': 1, 'Thành Tiền': 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1, 'TÌNH TRẠNG': 1, 'Hình Thức Thanh Toán': 1, debtValue: 1, laDonNhieuSanPham: { $isArray: '$chiTietSanPham' } };
     const [items, counts] = await Promise.all([
@@ -2485,7 +2489,13 @@ app.patch('/api/orders/unc/:id/status', requireAuth, async (req, res) => {
     if (status === 'Đã Duyệt') {
       changes.push(
         { field: 'KH Thanh Toán', from: order['KH Thanh Toán'] ?? 0, to: updatedOrder['KH Thanh Toán'] },
-        { field: 'Còn lại', from: order['Còn lại'] ?? 0, to: updatedOrder['Còn lại'] }
+        { field: 'Còn lại', from: order['Còn lại'] ?? 0, to: updatedOrder['Còn lại'] },
+        ...(order['Ngày KH thanh toán'] !== updatedOrder['Ngày KH thanh toán']
+          ? [{ field: 'Ngày KH thanh toán', from: order['Ngày KH thanh toán'] || '', to: updatedOrder['Ngày KH thanh toán'] || '' }]
+          : []),
+        ...(order['Hình Thức Thanh Toán'] !== updatedOrder['Hình Thức Thanh Toán']
+          ? [{ field: 'Hình Thức Thanh Toán', from: order['Hình Thức Thanh Toán'] || '', to: updatedOrder['Hình Thức Thanh Toán'] || '' }]
+          : [])
       );
       if (order['TÌNH TRẠNG'] !== updatedOrder['TÌNH TRẠNG']) {
         changes.push({ field: 'TÌNH TRẠNG', from: order['TÌNH TRẠNG'] || '', to: updatedOrder['TÌNH TRẠNG'] });
