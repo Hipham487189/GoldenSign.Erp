@@ -7,8 +7,30 @@
     return Number.isFinite(number) ? number : 0;
   };
   const money = value => moneyNumber(value).toLocaleString('vi-VN');
+  const moneyInput = input => moneyNumber(input?.value);
   const esc = value => (typeof escapeHtml === 'function' ? escapeHtml(value) : String(value ?? ''));
   const el = id => document.getElementById(id);
+  const paymentDateIso = value => {
+    const text = String(value || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+    const match = text.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+    return match ? `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}` : '';
+  };
+  const paymentDateSave = value => {
+    const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+  };
+  const copyText = async value => {
+    if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
+    const input = document.createElement('textarea');
+    input.value = value;
+    input.style.position = 'fixed';
+    input.style.opacity = '0';
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand('copy');
+    input.remove();
+  };
 
   function ensureButton() {
     document.getElementById('btnOrderCheck')?.closest('#actionButtonsGroup') && el('btnOrderCheck').remove();
@@ -48,8 +70,8 @@
     const now = new Date().getFullYear();
     const years = Array.from({ length: 7 }, (_, i) => now - 5 + i).reverse();
     document.body.insertAdjacentHTML('beforeend', `<div class="modal order-check-modal active" id="orderCheckModal" onclick="if(event.target === this) closeOrderCheck()"><div class="modal-content">
-      <div class="modal-header"><h3><i class="fa-solid fa-clipboard-check"></i> Kiểm tra đơn hàng</h3><button type="button" class="modal-close-btn" onclick="closeOrderCheck()"><i class="fa-solid fa-xmark"></i></button></div>
-      <div class="order-check-tabs"><button type="button" data-type="inactive" class="is-active">Chưa kích hoạt</button><button type="button" data-type="unpaid">Đã kích hoạt - chưa thanh toán</button></div>
+      <div class="modal-header order-check-header"><div class="order-check-title-group"><button type="button" class="order-check-back" onclick="closeOrderCheck()"><i class="fa-solid fa-arrow-left"></i><span>Quay lại</span></button><div><h3><i class="fa-solid fa-clipboard-check"></i> Kiểm tra đơn hàng</h3><p>Kiểm tra trạng thái, thanh toán và ghi chú nhanh</p></div></div><button type="button" class="order-check-close" onclick="closeOrderCheck()" title="Thoát Kiểm tra đơn hàng" aria-label="Thoát Kiểm tra đơn hàng"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="order-check-tabs"><button type="button" data-type="inactive" class="is-active">Chưa kích hoạt</button><button type="button" data-type="unpaid">Đã kích hoạt - chưa thanh toán</button><button type="button" data-type="reported">Đã Báo Thanh Toán</button><button type="button" data-type="notes">Ghi chú nhanh</button></div>
       <div class="order-check-bar">
         <select id="ocYear" class="form-select"><option value="ALL">Tất cả năm</option>${years.map(y => `<option value="${y}" ${String(y) === String(initial.year) ? 'selected' : ''}>Năm ${y}</option>`).join('')}</select>
         <select id="ocMonth" class="form-select"><option value="ALL">Tất cả tháng</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${String(i + 1) === String(initial.month) ? 'selected' : ''}>Tháng ${i + 1}</option>`).join('')}</select>
@@ -67,7 +89,7 @@
       state.type = btn.dataset.type;
       selected.clear();
       modal.querySelectorAll('.order-check-tabs button').forEach(b => b.classList.toggle('is-active', b === btn));
-      run();
+      state.type === 'notes' ? renderQuickNotes() : run();
     }));
     el('ocRun').addEventListener('click', run);
     ['ocYear', 'ocMonth', 'ocEmployee', 'ocHideCancelled'].forEach(id => el(id).addEventListener('change', run));
@@ -82,6 +104,9 @@
   window.closeOrderCheck = () => el('orderCheckModal')?.remove();
 
   async function run() {
+    el('ocSummary').textContent = '';
+    document.querySelector('.order-check-bar').hidden = false;
+    el('ocBulk').hidden = true;
     const body = el('ocBody');
     body.innerHTML = '<div class="order-check-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang kiểm tra...</div>';
     try {
@@ -93,6 +118,54 @@
       state.total = result.data.total;
       render();
     } catch (error) { body.innerHTML = `<div class="order-check-empty">Lỗi: ${esc(error.message)}</div>`; }
+  }
+
+  async function renderQuickNotes() {
+    document.querySelector('.order-check-bar').hidden = true;
+    el('ocBulk').hidden = true;
+    el('ocSummary').textContent = '';
+    const body = el('ocBody');
+    body.innerHTML = '<div class="order-check-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải ghi chú...</div>';
+    try {
+      const response = await fetch(`${API_URL}/check-notes`);
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tải ghi chú.');
+      const items = result.data;
+      body.innerHTML = `<div class="oc-quick-notes"><div class="oc-quick-notes-head"><div><h3>Bảng ghi chú mục tiêu</h3><p>Sửa trực tiếp như Excel: tên người, nợ bao nhiêu và đang xử lý tới đâu.</p></div><button type="button" class="btn btn-primary oc-note-add"><i class="fa-solid fa-plus"></i> Thêm hàng</button></div><div class="oc-quick-note-sheet"><table><thead><tr><th class="oc-note-index">STT</th><th>Tên người / Nhóm</th><th>Mục tiêu · Nợ · Tiến độ</th><th>Cập nhật</th><th>Thao tác</th></tr></thead><tbody>${items.map((item, index) => `<tr class="oc-quick-note-row"><td class="oc-note-index">${index + 1}</td><td><input class="form-input oc-quick-note-name" value="${esc(item.ten)}" readonly aria-label="Tên người"></td><td><textarea class="form-input oc-quick-note-input" maxlength="2000" placeholder="Ví dụ: Nợ 500.000 - đang thu hồi..." data-ten="${esc(item.ten)}">${esc(item.noiDung)}</textarea></td><td><strong>${esc(item.capNhatBoi || '--')}</strong><small>${item.updatedAt ? esc(new Date(item.updatedAt).toLocaleString('vi-VN')) : '--'}</small></td><td><button type="button" class="btn btn-success oc-quick-note-save"><i class="fa-solid fa-floppy-disk"></i> Lưu</button></td></tr>`).join('')}${items.length ? '' : '<tr><td colspan="5" class="oc-quick-note-empty">Chưa có dòng ghi chú. Bấm “Thêm hàng” để bắt đầu.</td></tr>'}</tbody></table></div></div>`;
+      body.querySelector('.oc-note-add').addEventListener('click', async () => {
+        if (body.querySelector('.oc-quick-note-new')) return body.querySelector('.oc-quick-note-new input')?.focus();
+        const tbody = body.querySelector('.oc-quick-note-sheet tbody');
+        tbody.querySelector('.oc-quick-note-empty')?.closest('tr')?.remove();
+        tbody.insertAdjacentHTML('beforeend', `<tr class="oc-quick-note-row oc-quick-note-new"><td class="oc-note-index">${tbody.children.length + 1}</td><td><input class="form-input oc-quick-note-name" maxlength="120" placeholder="Ví dụ: Anh Thành..." aria-label="Tên người"></td><td><textarea class="form-input oc-quick-note-input" maxlength="2000" placeholder="Ví dụ: Nợ bao nhiêu, đang xử lý tới đâu..."></textarea></td><td><strong>Hàng mới</strong><small>Chưa lưu</small></td><td><button type="button" class="btn btn-success oc-quick-note-create"><i class="fa-solid fa-floppy-disk"></i> Lưu</button></td></tr>`);
+        const card = body.querySelector('.oc-quick-note-new');
+        card.querySelector('.oc-quick-note-name').focus();
+        card.querySelector('.oc-quick-note-create').addEventListener('click', async () => {
+          const ten = card.querySelector('.oc-quick-note-name').value.trim();
+          if (!ten) return card.querySelector('.oc-quick-note-name').focus();
+          await luuGhiChuNhanh(ten, card.querySelector('.oc-quick-note-input').value);
+          renderQuickNotes();
+        });
+      });
+      body.querySelectorAll('.oc-quick-note-save').forEach(button => button.addEventListener('click', async () => {
+        const card = button.closest('.oc-quick-note-row');
+        const input = card.querySelector('.oc-quick-note-input');
+        await luuGhiChuNhanh(input.dataset.ten, input.value);
+        renderQuickNotes();
+      }));
+    } catch (error) {
+      body.innerHTML = `<div class="order-check-empty">Lỗi: ${esc(error.message)}</div>`;
+    }
+  }
+
+  async function luuGhiChuNhanh(ten, noiDung) {
+    const response = await fetch(`${API_URL}/check-notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ten, noiDung })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu ghi chú.');
+    if (typeof showAppToast === 'function') showAppToast('Đã lưu ghi chú nhanh.');
   }
 
   function visibleItems() {
@@ -125,8 +198,8 @@
 
   function render() {
     const items = visibleItems();
-    const totalDebt = state.type === 'unpaid' ? items.reduce((sum, o) => sum + debtOf(o), 0) : 0;
-    el('ocSummary').textContent = `${state.total} đơn${state.total > state.items.length ? ` (hiện ${state.items.length})` : ''}${state.type === 'unpaid' ? ` • Còn nợ ${money(totalDebt)} đ` : ''}`;
+    const totalDebt = state.type !== 'inactive' ? items.reduce((sum, o) => sum + debtOf(o), 0) : 0;
+    el('ocSummary').textContent = `${state.total} đơn${state.total > state.items.length ? ` (hiện ${state.items.length})` : ''}${state.type !== 'inactive' ? ` • Còn nợ ${money(totalDebt)} đ` : ''}`;
     if (!items.length) { el('ocBody').innerHTML = '<div class="order-check-empty"><i class="fa-solid fa-circle-check"></i> Không có đơn nào cần xử lý.</div>'; return; }
     const rows = items.map(o => {
       const id = esc(o._id);
@@ -134,9 +207,21 @@
       const options = typeof getProductStatusOptions === 'function' ? getProductStatusOptions(o['LOẠI SẢN PHẨM'] || '') : [current];
       if (!options.includes(current)) options.unshift(current);
       const nhieuSanPham = o.laDonNhieuSanPham === true;
-      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong>${esc(o.MST || '--')}</strong><br><small>${esc(o['Tên Công Ty '] || '')}</small></td><td>${esc(o['Tên Khách Hàng'] || '--')}<br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(o.NCC || '--')}</strong><br><small>${esc(o['Gói '] || '')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual" type="number" min="0" value="${moneyNumber(o['Thực Thu'])}" ${nhieuSanPham ? 'readonly' : ''}>${nhieuSanPham ? '<button type="button" class="btn btn-secondary oc-detail-actual" aria-expanded="false">Theo sản phẩm</button>' : ''}</td><td><input class="form-input oc-paid" type="number" min="0" value="${moneyNumber(o['KH Thanh Toán'])}" ${nhieuSanPham ? 'readonly title="Thanh toán theo phiếu UNC"' : ''}></td><td class="num" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions">${nhieuSanPham ? '' : '<button type="button" class="btn btn-primary oc-save" title="Lưu thanh toán"><i class="fa-solid fa-floppy-disk"></i></button><button type="button" class="btn btn-success oc-full" title="Thanh toán đủ"><i class="fa-solid fa-check-double"></i></button>'}</div></td></tr>`;
+      const ghiChu = String(o['Ghi Chú'] || '').trim();
+      const tenGoi = nhieuSanPham
+        ? (Array.isArray(o.chiTietSanPham) ? [...new Set(o.chiTietSanPham.map(dong => String(dong?.tenSanPham || '').trim()).filter(Boolean))].join(' • ') : '')
+        : String(o['Gói '] || '');
+      const nccHienThi = nhieuSanPham
+        ? [...new Set((o.chiTietSanPham || []).map(dong => String(dong?.ncc || '').trim()).filter(Boolean))].join(' • ') || o.NCC
+        : o.NCC;
+      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong class="oc-mst">${esc(o.MST || '--')}</strong><br><small class="oc-company-name">${esc(o['Tên Công Ty '] || '')}</small><div class="oc-company-actions"><button type="button" class="oc-icon-button oc-copy-mst" title="Copy MST" aria-label="Copy MST"><i class="fa-solid fa-copy"></i></button><button type="button" class="oc-icon-button oc-copy-company" title="Copy tên công ty và MST" aria-label="Copy tên công ty và MST"><i class="fa-solid fa-copy"></i></button><span class="oc-note-wrap"><button type="button" class="oc-icon-button oc-note-button ${ghiChu ? 'has-note' : ''}" title="${ghiChu ? 'Xem hoặc chỉnh sửa ghi chú' : 'Thêm ghi chú'}" aria-label="Ghi chú đơn hàng"><i class="fa-solid fa-comment-dots"></i>${ghiChu ? '<span class="oc-note-dot"></span>' : ''}</button>${ghiChu ? `<span class="oc-note-tooltip">${esc(ghiChu)}</span>` : ''}</span></div></td><td><strong class="oc-customer-name">${esc(o['Tên Khách Hàng'] || '--')}</strong><br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(nccHienThi || '--')}</strong><br><small title="${esc(tenGoi)}" class="oc-package-list">${esc(tenGoi || 'Không có tên gói')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual" type="text" inputmode="numeric" value="${money(o['Thực Thu'])}" ${nhieuSanPham ? 'readonly' : ''}><div class="oc-amount-shortcuts"><button type="button" class="oc-full-inline">Full (${money(o['Thành Tiền'])})</button>${nhieuSanPham ? '<button type="button" class="oc-detail-actual" aria-expanded="false">Nhập Thực thu</button>' : ''}</div></td><td><div class="oc-payment-cell"><input class="form-input oc-paid oc-customer-paid" type="text" inputmode="numeric" value="${money(o['KH Thanh Toán'])}" ${nhieuSanPham ? 'readonly title="Thanh toán theo phiếu UNC"' : ''}></div></td><td><input class="form-input oc-payment-date" type="date" value="${paymentDateIso(o['Ngày KH thanh toán'])}">${o.ngayBaoThanhToan ? `<small class="oc-reported-at">Báo: ${esc(new Date(o.ngayBaoThanhToan).toLocaleString('vi-VN'))}</small>` : ''}</td><td class="num" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions">${state.type === 'reported' ? '<span class="oc-reported-badge"><i class="fa-solid fa-circle-check"></i> Đã báo</span>' : `<button type="button" class="btn oc-report-payment" title="Báo Thanh Toán" aria-label="Báo Thanh Toán"><i class="fa-solid fa-bell"></i></button>`}${nhieuSanPham ? '' : '<button type="button" class="btn btn-primary oc-save" title="Lưu thanh toán"><i class="fa-solid fa-floppy-disk"></i></button>'}</div></td></tr>`;
     }).join('');
-    el('ocBody').innerHTML = `<table><thead><tr><th><input type="checkbox" id="ocSelectAll" title="Chọn tất cả"></th><th>Mã đơn / Ngày ĐK</th><th>MST / Tên công ty</th><th>Khách hàng / Nhân viên</th><th>NCC / Gói cước</th><th style="text-align:right">Thành tiền</th><th style="text-align:right">Thực thu</th><th>Đã thanh toán</th><th style="text-align:right">Còn nợ</th><th>Trạng thái / Hình thức TT</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    el('ocBody').innerHTML = `<table><thead><tr><th><input type="checkbox" id="ocSelectAll" title="Chọn tất cả"></th><th>Mã đơn / Ngày ĐK</th><th>MST / Tên công ty</th><th>Khách hàng / Nhân viên</th><th>NCC / Gói cước</th><th style="text-align:right">Thành tiền</th><th style="text-align:right">Thực thu</th><th>Đã thanh toán</th><th>Ngày thanh toán</th><th style="text-align:right">Còn nợ</th><th>Trạng thái / Hình thức TT</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    el('ocBody').querySelectorAll('.oc-paid:not([readonly])').forEach(input => {
+      input.addEventListener('focus', () => { input.value = String(moneyNumber(input.value)); input.select(); });
+      input.addEventListener('input', () => { input.value = input.value.replace(/[^\d]/g, ''); });
+      input.addEventListener('blur', () => { input.value = money(input.value); });
+    });
     syncBulk(items);
   }
 
@@ -210,6 +295,23 @@
     } catch (error) { alert(`Không thể lưu: ${error.message}`); }
   }
 
+  function moSuaGhiChu(row, order) {
+    document.getElementById('orderCheckNoteEditor')?.remove();
+    document.body.insertAdjacentHTML('beforeend', `<div class="order-check-note-backdrop" id="orderCheckNoteEditor"><div class="order-check-note-dialog" role="dialog" aria-modal="true" aria-labelledby="orderCheckNoteTitle"><div class="order-check-note-heading"><h3 id="orderCheckNoteTitle"><i class="fa-solid fa-comment-dots"></i> Ghi chú đơn hàng</h3><button type="button" class="oc-note-close" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button></div><div class="order-check-note-order">${esc(order['Mã Đơn Hàng'] || '')} · ${esc(order['Tên Công Ty '] || order['Tên Khách Hàng'] || '')}</div><textarea class="form-input oc-note-input" maxlength="2000" rows="6" placeholder="Nhập hoặc bổ sung ghi chú...">${esc(order['Ghi Chú'] || '')}</textarea><div class="order-check-note-help">Có thể sửa nội dung hiện tại hoặc viết tiếp ở dòng mới.</div><div class="order-check-note-actions"><button type="button" class="btn btn-secondary oc-note-close">Hủy</button><button type="button" class="btn btn-primary oc-note-save"><i class="fa-solid fa-floppy-disk"></i> Lưu ghi chú</button></div></div></div>`);
+    const editor = el('orderCheckNoteEditor');
+    const input = editor.querySelector('.oc-note-input');
+    const close = () => editor.remove();
+    editor.querySelectorAll('.oc-note-close').forEach(button => button.addEventListener('click', close));
+    editor.addEventListener('click', event => { if (event.target === editor) close(); });
+    editor.querySelector('.oc-note-save').addEventListener('click', async () => {
+      const note = input.value.trim();
+      await save(row, { 'Ghi Chú': note });
+      close();
+    });
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
   async function moThucThuTheoSanPham(row, nut) {
     const hangCu = row.nextElementSibling;
     if (hangCu?.classList.contains('oc-detail-row')) {
@@ -217,7 +319,7 @@
       nut.setAttribute('aria-expanded', 'false');
       return;
     }
-    row.insertAdjacentHTML('afterend', '<tr class="oc-detail-row"><td colspan="11"><div class="oc-detail-content">Đang tải chi tiết sản phẩm...</div></td></tr>');
+    row.insertAdjacentHTML('afterend', '<tr class="oc-detail-row"><td colspan="12"><div class="oc-detail-content">Đang tải chi tiết sản phẩm...</div></td></tr>');
     const hang = row.nextElementSibling;
     const noiDung = hang.querySelector('.oc-detail-content');
     nut.setAttribute('aria-expanded', 'true');
@@ -267,6 +369,8 @@
     }
     const pay = event.target.closest?.('#orderCheckModal .oc-pay');
     if (pay) save(pay.closest('tr'), { 'Hình Thức Thanh Toán': pay.value });
+    const paymentDate = event.target.closest?.('#orderCheckModal .oc-payment-date');
+    if (paymentDate) save(paymentDate.closest('tr'), { 'Ngày KH thanh toán': paymentDateSave(paymentDate.value) });
   });
   document.addEventListener('click', event => {
     const row = event.target.closest?.('#orderCheckModal tr[data-id]');
@@ -275,12 +379,48 @@
     if (!order) return;
     const nutChiTiet = event.target.closest('.oc-detail-actual');
     if (nutChiTiet) { moThucThuTheoSanPham(row, nutChiTiet); return; }
+    if (event.target.closest('.oc-full-inline')) {
+      save(row, {
+        'KH Thanh Toán': moneyNumber(order['Thành Tiền']),
+        'Ngày KH thanh toán': paymentDateSave(row.querySelector('.oc-payment-date')?.value),
+        'Còn lại': Math.max(0, moneyNumber(order['Thực Thu']) - moneyNumber(order['Thành Tiền']))
+      });
+      return;
+    }
+    const nutCopyMst = event.target.closest('.oc-copy-mst');
+    if (nutCopyMst) {
+      const noiDung = String(order.MST || '');
+      copyText(noiDung).then(() => {
+        if (typeof showAppToast === 'function') showAppToast('Đã copy MST.');
+      }).catch(loi => alert(`Không thể copy: ${loi.message}`));
+      return;
+    }
+    const nutCopyCongTy = event.target.closest('.oc-copy-company');
+    if (nutCopyCongTy) {
+      const noiDung = [order['Tên Công Ty '] || '', `MST: ${order.MST || ''}`].filter(Boolean).join('\n');
+      copyText(noiDung).then(() => {
+        if (typeof showAppToast === 'function') showAppToast('Đã copy tên công ty và MST.');
+      }).catch(loi => alert(`Không thể copy: ${loi.message}`));
+      return;
+    }
+    const nutGhiChu = event.target.closest('.oc-note-button');
+    if (nutGhiChu) {
+      moSuaGhiChu(row, order);
+      return;
+    }
+    if (event.target.closest('.oc-report-payment')) {
+      if (typeof window.baoThanhToanDonHang === 'function') {
+        window.baoThanhToanDonHang(event, row.dataset.id).then(success => { if (success) run(); });
+      } else {
+        alert('Chức năng Báo Thanh Toán chưa sẵn sàng.');
+      }
+      return;
+    }
     if (event.target.closest('.oc-save')) {
-      const paid = Math.max(0, Number(row.querySelector('.oc-paid:not(.oc-actual)').value) || 0);
-      const actual = Math.max(0, Number(row.querySelector('.oc-actual').value) || 0);
-      save(row, { 'Thực Thu': actual, 'KH Thanh Toán': paid, 'Còn lại': Math.max(0, actual - paid) });
-    } else if (event.target.closest('.oc-full')) {
-      save(row, { 'KH Thanh Toán': moneyNumber(order['Thực Thu']), 'Còn lại': 0 });
+      const paid = Math.max(0, moneyInput(row.querySelector('.oc-paid:not(.oc-actual)')));
+      const actual = Math.max(0, moneyInput(row.querySelector('.oc-actual')));
+      const paymentDate = paymentDateSave(row.querySelector('.oc-payment-date')?.value);
+      save(row, { 'Thực Thu': actual, 'KH Thanh Toán': paid, 'Ngày KH thanh toán': paymentDate, 'Còn lại': Math.max(0, actual - paid) });
     }
   });
 

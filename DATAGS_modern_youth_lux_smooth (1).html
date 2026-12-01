@@ -3996,7 +3996,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/login.css">
   <link rel="stylesheet" href="public/css/theme-executive.css">
 <link rel="stylesheet" href="public/css/unc-upload.css?v=unc-ai-1">
-<link rel="stylesheet" href="public/css/order-check.css">
+<link rel="stylesheet" href="public/css/order-check.css?v=order-check-note-sheet-1">
 <link rel="stylesheet" href="public/css/support-documents.css">
 <link rel="stylesheet" href="public/css/support-hub.css">
 <link rel="stylesheet" href="public/css/giao-nhan.css">
@@ -4191,7 +4191,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.57</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.58</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4240,7 +4240,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn" onclick="toggleAiChat()" title="AI Trợ Lý"><i class="fa-solid fa-wand-magic-sparkles"></i><span class="chat-btn-label">AI Trợ Lý</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.57</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.58</span></div>
     </div>
   </div>
 
@@ -14070,8 +14070,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           throw new Error(result.message || 'Không thể ghi nhận báo thanh toán.');
         }
         showAppToast(result.data?.noiDung || 'Đã ghi nhận báo thanh toán.', 'Báo Thanh Toán');
+        return true;
       } catch (error) {
         showAppToast(error.message || 'Không thể ghi nhận báo thanh toán.', 'Lỗi Báo Thanh Toán');
+        return false;
       } finally {
         dangBaoThanhToanIds.delete(id);
       }
@@ -16860,7 +16862,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/file-compressor.js"></script>
   <script src="public/js/unc-management.js?v=unc-admin-edit-1"></script>
   <script src="public/js/unc-upload.js?v=unc-period-1"></script>
-  <script src="public/js/order-check.js?v=order-check-money-1"></script>
+  <script src="public/js/order-check.js?v=order-check-note-sheet-1"></script>
   <script src="public/js/payment-date.js"></script>
   <script src="public/js/employee-debts.js"></script>
   <script src="public/js/salary-setup.js"></script>

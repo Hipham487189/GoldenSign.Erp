@@ -59,6 +59,7 @@ const { taoBoLocSanPhamHetHan, taoBoLocSanPhamConApDung } = require('./services/
 const { chuanBiSuaChiTiet } = require('./services/suaChiTietSanPham');
 const { chuanBiThemSanPham } = require('./services/themSanPhamVaoDon');
 const { luuKetQuaUncDonHangCu } = require('./services/duyetUncDonHangCu');
+const GhiChuKiemTraDonHang = require('./models/GhiChuKiemTraDonHang');
 const { daBatTinhNang } = require('./services/tinhNangDonNhieuSanPham');
 const { cacTrangThai } = require('./public/js/chi-tiet-san-pham-tao-don');
 const { dieuKienDonCoSanPhamKichHoat, taoCacBuocDongNcc } = require('./services/tongHopNccNhieuSanPham');
@@ -1960,28 +1961,81 @@ app.get('/api/orders/unc', requireAuth, async (req, res) => {
 app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), async (req, res) => {
   try {
     const accessUser = await getAccessUser(req);
-    const type = req.query.type === 'unpaid' ? 'unpaid' : 'inactive';
+    const type = ['unpaid', 'reported'].includes(req.query.type) ? req.query.type : 'inactive';
     const filter = buildOrderFilter({ year: req.query.year, month: req.query.month, employee: req.query.employee }, { scopeUser: accessUser });
     const customer = String(req.query.customer || '').trim().slice(0, 120);
     if (customer) { const rx = new RegExp(escapeRegex(customer), 'i'); filter.$and = [...(filter.$and || []), { $or: [{ 'Tên Khách Hàng': rx }, { 'Tên Công Ty ': rx }] }]; }
-    const pipeline = [{ $match: filter }];
-    if (type === 'inactive') {
+    const pipeline = [
+      { $match: filter },
+      { $lookup: {
+        from: 'ORDER_HISTORY',
+        let: { orderId: '$_id' },
+        pipeline: [
+          { $match: { $expr: { $and: [
+            { $eq: ['$orderId', '$$orderId'] },
+            { $eq: ['$action', 'BAO_THANH_TOAN'] }
+          ] } } },
+          { $sort: { changedAt: -1 } },
+          { $limit: 1 },
+          { $project: { changedAt: 1 } }
+        ],
+        as: 'baoThanhToan'
+      } },
+      { $addFields: {
+        daBaoThanhToan: { $gt: [{ $size: '$baoThanhToan' }, 0] },
+        ngayBaoThanhToan: { $arrayElemAt: ['$baoThanhToan.changedAt', 0] }
+      } }
+    ];
+    if (type === 'reported') {
+      pipeline.push({ $match: { daBaoThanhToan: true } });
+    } else if (type === 'inactive') {
       const dieuKienDaKichHoat = dieuKienDonCoSanPhamKichHoat();
-      pipeline.push({ $match: { $nor: dieuKienDaKichHoat.$or } });
+      pipeline.push({ $match: { daBaoThanhToan: false, $nor: dieuKienDaKichHoat.$or } });
     } else {
       pipeline.push(
-        { $match: dieuKienDonCoSanPhamKichHoat() },
+        { $match: { daBaoThanhToan: false, ...dieuKienDonCoSanPhamKichHoat() } },
         { $addFields: { debtValue: orderDebtExpression(), actualReceiptValue: orderMoneyExpression('Thực Thu') } },
         { $match: { $or: [{ debtValue: { $gt: 0 } }, { actualReceiptValue: 0 }] } }
       );
     }
     if (req.query.excludeCancelled === '1') pipeline.push({ $match: { 'TÌNH TRẠNG': { $not: /hủy|huỷ/i } } });
-    const projection = { 'Mã Đơn Hàng': 1, 'Ngày Đăng Ký': 1, 'MST': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, 'Nhân Viên Đăng Ký': 1, 'NCC': 1, 'Gói ': 1, 'LOẠI SẢN PHẨM': 1, 'Thành Tiền': 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1, 'TÌNH TRẠNG': 1, 'Hình Thức Thanh Toán': 1, debtValue: 1, laDonNhieuSanPham: { $isArray: '$chiTietSanPham' } };
+    const projection = { 'Mã Đơn Hàng': 1, 'Ngày Đăng Ký': 1, 'MST': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, 'Nhân Viên Đăng Ký': 1, 'NCC': 1, 'Gói ': 1, 'LOẠI SẢN PHẨM': 1, 'Thành Tiền': 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Ngày KH thanh toán': 1, 'Còn lại': 1, 'TÌNH TRẠNG': 1, 'Hình Thức Thanh Toán': 1, 'Ghi Chú': 1, chiTietSanPham: 1, daBaoThanhToan: 1, ngayBaoThanhToan: 1, debtValue: 1, laDonNhieuSanPham: { $isArray: '$chiTietSanPham' } };
     const [items, counts] = await Promise.all([
       DonHang.aggregate([...pipeline, { $sort: { registeredAtDate: -1, _id: -1 } }, { $limit: 500 }, { $project: projection }]).option({ maxTimeMS: 20000 }),
       DonHang.aggregate([...pipeline, { $count: 'total' }]).option({ maxTimeMS: 20000 })
     ]);
     res.json({ success: true, data: { type, total: counts[0]?.total || 0, items: items.map(order => sanitizeOrderForUser(order, accessUser)) } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.get('/api/orders/check-notes', requireAuth, requirePermission('view_orders'), async (req, res) => {
+  try {
+    const items = await GhiChuKiemTraDonHang.find({})
+      .select('_id ten noiDung capNhatBoi updatedAt')
+      .sort({ ten: 1 })
+      .limit(100)
+      .lean();
+    res.json({ success: true, data: items });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/orders/check-notes', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    const ten = String(req.body.ten || '').trim();
+    const noiDung = String(req.body.noiDung || '').trim();
+    if (!ten || ten.length > 120 || noiDung.length > 2000) {
+      return res.status(400).json({ success: false, message: 'Tên hoặc nội dung ghi chú không hợp lệ.' });
+    }
+    const item = await GhiChuKiemTraDonHang.findOneAndUpdate(
+      { ten },
+      { $set: { noiDung, capNhatBoi: req.auth?.username || 'Hệ thống' } },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+    ).select('_id ten noiDung capNhatBoi updatedAt').lean();
+    res.status(201).json({ success: true, data: item });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
