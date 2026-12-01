@@ -97,6 +97,7 @@
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể xử lý phiếu UNC.');
+      if (typeof orderPageCache !== 'undefined' && orderPageCache?.clear) orderPageCache.clear();
       await window.renderUncManagement();
       showAppToast(trangThai === 'Đã Duyệt' ? 'Đã duyệt phiếu UNC.' : 'Đã từ chối phiếu UNC.');
     } catch (error) { alert(`Không thể xử lý phiếu UNC: ${error.message}`); }
@@ -140,6 +141,7 @@
       });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể cập nhật trạng thái UNC.');
+      if (typeof orderPageCache !== 'undefined' && orderPageCache?.clear) orderPageCache.clear();
       await loadUncOrders();
       paintUncManagement();
       showAppToast(status === 'Đã Duyệt' ? 'Đã duyệt phiếu UNC.' : 'Đã từ chối phiếu UNC.');

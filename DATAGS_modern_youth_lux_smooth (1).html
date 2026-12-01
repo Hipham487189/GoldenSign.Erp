@@ -3669,6 +3669,13 @@ body.light-mode .status-pending { background: rgba(217, 119, 6, .1); color: #b45
 body.light-mode .status-completed { background: rgba(5, 150, 105, .1); color: #047857; }
 .product-name-cell { color: var(--text-main); font-weight: 650; }
 body.light-mode .product-name-cell { color: #17324d; }
+.product-table th.product-name-col,
+.product-table td.product-name-col {
+  min-width: 320px;
+  width: 360px;
+  white-space: normal;
+  line-height: 1.45;
+}
 @media(max-width: 900px) {
   .sidebar { width: 76px; }
   .sidebar:not(.collapsed) { width: 256px; }
@@ -4184,7 +4191,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.52</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.53</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4233,7 +4240,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn" onclick="toggleAiChat()" title="AI Trợ Lý"><i class="fa-solid fa-wand-magic-sparkles"></i><span class="chat-btn-label">AI Trợ Lý</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.52</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.53</span></div>
     </div>
   </div>
 
@@ -12876,15 +12883,19 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
 
     function tieuDeCotSanPham(tenTruong) {
-      const cls = laCotTienSanPham(tenTruong) ? ' class="product-number-heading"' : '';
+      const chuan = chuanHoaTenCotSanPham(tenTruong);
+      const cls = laCotTienSanPham(tenTruong)
+        ? ' class="product-number-heading"'
+        : (['TENSANPHAM', 'GOI'].includes(chuan) ? ' class="product-name-col"' : '');
       return `<th${cls}>${escapeHtml(tenTruong)}</th>`;
     }
 
     function oDuLieuSanPham(tenTruong, giaTri) {
       const hienThi = dinhDangGiaTriTruongSP(tenTruong, giaTri);
       const chuan = chuanHoaTenCotSanPham(tenTruong);
-      if (hienThi === '--') return `<td${laCotTienSanPham(tenTruong) ? ' class="product-number-cell"' : ''}>--</td>`;
-      if (['TENSANPHAM', 'GOI'].includes(chuan)) return `<td><span class="product-name-cell">${escapeHtml(hienThi)}</span></td>`;
+      const laCotTenSp = ['TENSANPHAM', 'GOI'].includes(chuan);
+      if (hienThi === '--') return `<td${laCotTienSanPham(tenTruong) ? ' class="product-number-cell"' : (laCotTenSp ? ' class="product-name-col"' : '')}>--</td>`;
+      if (laCotTenSp) return `<td class="product-name-col"><span class="product-name-cell">${escapeHtml(hienThi)}</span></td>`;
       if (chuan === 'LOAISANPHAM') return `<td><span class="product-type-chip">${escapeHtml(hienThi)}</span></td>`;
       if (chuan === 'HINHTHUC') return `<td><span class="product-method-chip">${escapeHtml(hienThi)}</span></td>`;
       if (['GIATRUOCTHUE', 'GIACHUATHUE', 'GIASAUTHUE', 'SAUTHUE'].includes(chuan)) {

@@ -78,6 +78,7 @@ async function luuKetQuaDuyetUnc(Order, boLoc, maPhieu, trangThai, lyDoTuChoi) {
     const tong = tinhTongChiTiet(ketQua.chiTietSanPham).tatCa;
     ketQua['KH Thanh Toán'] = tong.khachDaThanhToan;
     ketQua['Còn lại'] = Math.max(0, tong.phaiThuKhach - tong.khachDaThanhToan);
+    ketQua['TÌNH TRẠNG'] = 'Đã Thanh Toán';
   }
   await ghiDon(Order, boLoc, don, ketQua);
   const phieu = ketQua.phieuUnc.find(item => item.maPhieu === maPhieu);

@@ -420,6 +420,52 @@ function normalizeInvoiceData(invoiceData = {}) {
   };
 }
 
+function docSoTienBangChu(soTien) {
+  const soNguyen = Math.round(Number(soTien) || 0);
+  if (!Number.isFinite(soNguyen) || soNguyen <= 0) return 'Không đồng';
+  const chuSo = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+  const hang = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ', 'triệu tỷ'];
+
+  const docBaSo = (baSo, docDayDu) => {
+    const tram = Math.floor(baSo / 100);
+    const chuc = Math.floor((baSo % 100) / 10);
+    const donVi = baSo % 10;
+    const ketQua = [];
+    if (tram > 0 || docDayDu) {
+      ketQua.push(`${chuSo[tram]} trăm`);
+      if (chuc === 0 && donVi > 0) ketQua.push('linh');
+    }
+    if (chuc > 1) {
+      ketQua.push(`${chuSo[chuc]} mươi`);
+      if (donVi === 1) ketQua.push('mốt');
+      else if (donVi === 5) ketQua.push('lăm');
+      else if (donVi > 0) ketQua.push(chuSo[donVi]);
+    } else if (chuc === 1) {
+      ketQua.push('mười');
+      if (donVi === 5) ketQua.push('lăm');
+      else if (donVi > 0) ketQua.push(chuSo[donVi]);
+    } else if (donVi > 0) {
+      ketQua.push(chuSo[donVi]);
+    }
+    return ketQua.join(' ');
+  };
+
+  let conLai = soNguyen;
+  const nhom = [];
+  while (conLai > 0) {
+    nhom.push(conLai % 1000);
+    conLai = Math.floor(conLai / 1000);
+  }
+  const phanChu = [];
+  for (let i = nhom.length - 1; i >= 0; i--) {
+    if (nhom[i] === 0) continue;
+    const docDayDu = i < nhom.length - 1;
+    phanChu.push(`${docBaSo(nhom[i], docDayDu)}${hang[i] ? ' ' + hang[i] : ''}`);
+  }
+  const cau = `${phanChu.join(' ').trim()} đồng`;
+  return cau.charAt(0).toUpperCase() + cau.slice(1);
+}
+
 function buildSmartSignInvoicePayload(invoiceData) {
   const { rawAmount, amountBeforeTax, taxAmount, isCks, isNoTax, normalizedMst } = normalizeInvoiceData(invoiceData);
   const safeString = (value, fallback = '') => {
@@ -432,7 +478,6 @@ function buildSmartSignInvoicePayload(invoiceData) {
   const taxRate = isCks ? 8 : (isNoTax ? 'KCT' : 0);
   const productName = safeString(invoiceData.tenSanPham || 'Dịch vụ', 'Dịch vụ');
   const companyName = safeString(invoiceData.tenCongTy || invoiceData.tenKhachHang || 'Công ty', 'Công ty');
-  const customerName = safeString(invoiceData.tenKhachHang || '', 'Khách hàng');
   const orderAddress = safeString(invoiceData.diaChi || '', '');
   const invoiceQty = Math.max(1, Number(String(invoiceData.soLuong || 1).replace(/[^0-9.]/g, '')) || 1);
 
@@ -458,7 +503,7 @@ function buildSmartSignInvoicePayload(invoiceData) {
       DChi: orderAddress,
       SDThoai: safeString(invoiceData.sdt || '', ''),
       DCTDTu: safeString(invoiceData.email || '', ''),
-      HVTNMHang: customerName,
+      HVTNMHang: '',
       STKNHang: null,
       TNHang: null,
       CMND: safeString(invoiceData.cccd || '', '')
@@ -496,7 +541,7 @@ function buildSmartSignInvoicePayload(invoiceData) {
       TgTThue: String(taxAmount),
       TTCKTMai: '0',
       TgTTTBSo: String(rawAmount),
-      TgTTTBChu: 'Không đồng'
+      TgTTTBChu: docSoTienBangChu(rawAmount)
     }
   };
 }
@@ -2300,6 +2345,9 @@ app.patch('/api/orders/unc/:id/status', requireAuth, async (req, res) => {
         { field: 'KH Thanh Toán', from: order['KH Thanh Toán'] ?? 0, to: updatedOrder['KH Thanh Toán'] },
         { field: 'Còn lại', from: order['Còn lại'] ?? 0, to: updatedOrder['Còn lại'] }
       );
+      if (order['TÌNH TRẠNG'] !== updatedOrder['TÌNH TRẠNG']) {
+        changes.push({ field: 'TÌNH TRẠNG', from: order['TÌNH TRẠNG'] || '', to: updatedOrder['TÌNH TRẠNG'] });
+      }
     }
     await writeOrderAudit(order._id, req, 'UPDATE', changes, status === 'Từ Chối' ? rejectionNote : 'Duyệt UNC và cập nhật số tiền thanh toán');
     res.json({ success: true, data: locChiTietSanPhamTheoQuyen(updatedOrder.toObject(), accessUser) });

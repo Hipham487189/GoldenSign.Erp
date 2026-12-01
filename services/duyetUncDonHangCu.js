@@ -31,7 +31,10 @@ async function luuKetQuaUncDonHangCu(Order, don, trangThai, lyDoTuChoi) {
     'Trạng Thái UNC': trangThai,
     'Ghi Chú Từ Chối UNC': trangThai === 'Từ Chối' ? lyDoTuChoi : ''
   };
-  if (trangThai === 'Đã Duyệt') Object.assign(capNhat, tinhThanhToanSauDuyet(don));
+  if (trangThai === 'Đã Duyệt') {
+    Object.assign(capNhat, tinhThanhToanSauDuyet(don));
+    capNhat['TÌNH TRẠNG'] = 'Đã Thanh Toán';
+  }
 
   const dieuKien = [
     { _id: don._id },
