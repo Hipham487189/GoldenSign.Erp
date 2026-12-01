@@ -8,7 +8,7 @@ const dong = {
   thanhToanKhach: [{ ngay: '2026-01-01', soTien: 100 }], thanhToanNcc: []
 };
 const danhSach = [dong, { ...dong, maDong: 'dong-2', thanhToanKhach: [] }];
-const thongTin = { ngay: '2026-02-01', soTien: 1000, ghiChu: ' thanh toán ', phanBo: [
+const thongTin = { ngay: '2026-02-01', kyThanhToan: '2026-02', soTien: 1000, ghiChu: ' thanh toán ', phanBo: [
   { maDong: 'dong-1', soTien: 300 }, { maDong: 'dong-2', soTien: 200 }
 ] };
 const phieu = taoPhieuUnc(danhSach, thongTin);
@@ -16,6 +16,7 @@ assert.match(phieu.maPhieu, /^[0-9a-f-]{36}$/);
 assert.equal(phieu.trangThai, 'Chờ Duyệt');
 assert.equal(phieu.chuaPhanBo, 500);
 assert.equal(phieu.ghiChu, 'thanh toán');
+assert.equal(phieu.kyThanhToan, '2026-02');
 assert.deepEqual(tongUncDaDuyet([phieu]), {});
 const duyet = xuLyPhieuUnc(danhSach, [phieu], phieu.maPhieu, 'Đã Duyệt', '', 'admin.gs');
 assert.deepEqual(tinhCongNoKhach(duyet.chiTietSanPham), { phaiThu: 2000, daThanhToan: 600, conLai: 1400 });
@@ -34,6 +35,7 @@ assert.throws(() => xuLyPhieuUnc(danhSach, [phieuHai], phieuHai.maPhieu, 'Từ C
 assert.throws(() => xuLyPhieuUnc(danhSach, [phieu, phieu], phieu.maPhieu, 'Đã Duyệt'), /bị trùng/);
 assert.throws(() => xuLyPhieuUnc(danhSach, [phieu], 'khac', 'Đã Duyệt'), /Không tìm thấy/);
 assert.throws(() => taoPhieuUnc(danhSach, { ...thongTin, ngay: '2026-02-30' }), /Ngày/);
+assert.throws(() => taoPhieuUnc(danhSach, { ...thongTin, kyThanhToan: '2026-13' }), /Kỳ thanh toán/);
 assert.throws(() => taoPhieuUnc(danhSach, { ...thongTin, soTien: 400 }), /vượt/);
 const coTep = taoPhieuUnc(danhSach, { ...thongTin, tep: { ten: ' UNC.pdf ', duLieu: 'data:application/pdf;base64,SGVsbG8=' } });
 assert.deepEqual(coTep.tep, { ten: 'UNC.pdf', duLieu: 'data:application/pdf;base64,SGVsbG8=' });

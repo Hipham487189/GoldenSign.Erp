@@ -1859,13 +1859,13 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
         'Mã Đơn Hàng': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, MST: 1, 'Nhân Viên Đăng Ký': 1, NCC: 1,
         phieu: { $concatArrays: [
           { $cond: [{ $gt: [{ $ifNull: ['$Số Tiền UNC', 0] }, 0] }, [{
-            loai: 'cu', soTien: '$Số Tiền UNC', ngay: '$Ngày Thanh Toán UNC', ngayGui: '$Ngày Upload UNC',
+            loai: 'cu', soTien: '$Số Tiền UNC', ngay: '$Ngày Thanh Toán UNC', kyThanhToan: { $ifNull: ['$Kỳ Thanh Toán UNC', { $substrCP: [{ $convert: { input: '$Ngày Thanh Toán UNC', to: 'string', onError: '', onNull: '' } }, 0, 7] }] }, ngayGui: '$Ngày Upload UNC',
             trangThai: { $cond: [{ $in: [{ $ifNull: ['$Trạng Thái UNC', ''] }, ['', null]] }, 'Chờ Duyệt', '$Trạng Thái UNC'] }, lyDoTuChoi: '$Ghi Chú Từ Chối UNC', nguoiDuyet: '$Người Duyệt UNC',
             tenTep: '$Tên File UNC', ghiChu: '$Nội Dung UNC', tenNganHang: '$Tên Ngân Hàng UNC', maGiaoDich: '$Mã Giao Dịch UNC',
             coTep: { $gt: [{ $strLenCP: { $convert: { input: '$Ảnh UNC', to: 'string', onError: '', onNull: '' } } }, 0] }
           }], []] },
           { $map: { input: { $cond: [{ $isArray: '$phieuUnc' }, '$phieuUnc', []] }, as: 'p', in: {
-            loai: 'moi', maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay',
+            loai: 'moi', maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay', kyThanhToan: { $ifNull: ['$$p.kyThanhToan', { $substrCP: [{ $convert: { input: '$$p.ngay', to: 'string', onError: '', onNull: '' } }, 0, 7] }] },
             trangThai: '$$p.trangThai', lyDoTuChoi: '$$p.lyDoTuChoi', nguoiDuyet: '$$p.nguoiDuyet',
             tenTep: '$$p.tep.ten', ghiChu: '$$p.ghiChu', tenNganHang: '$$p.tenNganHang', maGiaoDich: '$$p.maGiaoDich',
             coTep: { $or: [
@@ -2338,15 +2338,18 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
 
     const amount = Number(req.body['Số Tiền UNC']);
     const paymentDate = String(req.body['Ngày Thanh Toán UNC'] || '').trim();
+    const paymentPeriod = String(req.body['Kỳ Thanh Toán UNC'] || paymentDate.slice(0, 7)).trim();
     const note = String(req.body['Nội Dung UNC'] || '').trim().slice(0, 1000);
     const tenNganHang = String(req.body['Tên Ngân Hàng UNC'] || '').trim().slice(0, 100);
     const maGiaoDich = String(req.body['Mã Giao Dịch UNC'] || '').trim().slice(0, 100);
     if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ success: false, message: 'Số tiền UNC không hợp lệ.' });
     if (!paymentDate) return res.status(400).json({ success: false, message: 'Vui lòng chọn ngày thanh toán.' });
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(paymentPeriod)) return res.status(400).json({ success: false, message: 'Vui lòng chọn kỳ thanh toán hợp lệ.' });
 
     const update = {
       'Số Tiền UNC': amount,
       'Ngày Thanh Toán UNC': paymentDate,
+      'Kỳ Thanh Toán UNC': paymentPeriod,
       'Nội Dung UNC': note,
       'Tên Ngân Hàng UNC': tenNganHang,
       'Mã Giao Dịch UNC': maGiaoDich,
@@ -2399,6 +2402,7 @@ app.delete('/api/orders/unc/:id', requireAuth, async (req, res) => {
       $unset: {
         'Số Tiền UNC': '',
         'Ngày Thanh Toán UNC': '',
+        'Kỳ Thanh Toán UNC': '',
         'Nội Dung UNC': '',
         'Tên Ngân Hàng UNC': '',
         'Mã Giao Dịch UNC': '',
@@ -2461,15 +2465,15 @@ app.post('/api/orders/unc/:id/chuyen-ncc', requireAuth, requirePermission('manag
     const maPhieu = String(req.body.maPhieu || '').trim();
     const order = await DonHang.findById(req.params.id).select({
       'Mã Đơn Hàng': 1, NCC: 1, 'Nhân Viên Đăng Ký': 1,
-      'Số Tiền UNC': 1, 'Ngày Thanh Toán UNC': 1, 'Trạng Thái UNC': 1,
+      'Số Tiền UNC': 1, 'Ngày Thanh Toán UNC': 1, 'Kỳ Thanh Toán UNC': 1, 'Trạng Thái UNC': 1,
       'Tên Ngân Hàng UNC': 1, 'Mã Giao Dịch UNC': 1, 'Nội Dung UNC': 1, phieuUnc: 1
     }).lean();
     if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
     const phieuMoi = maPhieu ? order.phieuUnc?.find(item => item.maPhieu === maPhieu) : null;
     const phieu = phieuMoi
-      ? { soTien: phieuMoi.soTien, ngay: phieuMoi.ngay, trangThai: phieuMoi.trangThai, tenNganHang: phieuMoi.tenNganHang, maGiaoDich: phieuMoi.maGiaoDich, ghiChu: phieuMoi.ghiChu }
+      ? { soTien: phieuMoi.soTien, ngay: phieuMoi.ngay, kyThanhToan: phieuMoi.kyThanhToan, trangThai: phieuMoi.trangThai, tenNganHang: phieuMoi.tenNganHang, maGiaoDich: phieuMoi.maGiaoDich, ghiChu: phieuMoi.ghiChu }
       : maPhieu ? null : {
-          soTien: order['Số Tiền UNC'], ngay: order['Ngày Thanh Toán UNC'], trangThai: order['Trạng Thái UNC'],
+          soTien: order['Số Tiền UNC'], ngay: order['Ngày Thanh Toán UNC'], kyThanhToan: order['Kỳ Thanh Toán UNC'], trangThai: order['Trạng Thái UNC'],
           tenNganHang: order['Tên Ngân Hàng UNC'], maGiaoDich: order['Mã Giao Dịch UNC'], ghiChu: order['Nội Dung UNC']
         };
     if (!phieu) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu UNC.' });
@@ -2480,7 +2484,7 @@ app.post('/api/orders/unc/:id/chuyen-ncc', requireAuth, requirePermission('manag
     if (!nccDuocChuyen.has(nccChuan)) return res.status(403).json({ success: false, message: 'NCC này chưa được phép chuyển từ UNC sang Thanh Toán NCC.' });
     const amount = Number(phieu.soTien);
     const paymentDate = String(phieu.ngay || '').trim();
-    const paymentPeriod = getPaymentPeriod(paymentDate, req.body.paymentPeriod);
+    const paymentPeriod = getPaymentPeriod(paymentDate, req.body.paymentPeriod || phieu.kyThanhToan);
     if (!supplier || !paymentPeriod || !Number.isFinite(amount) || amount <= 0) {
       return res.status(400).json({ success: false, message: 'Phiếu UNC thiếu NCC, ngày thanh toán hoặc số tiền hợp lệ.' });
     }

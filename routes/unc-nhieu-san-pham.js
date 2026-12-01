@@ -55,7 +55,7 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
           phieuUnc: { $slice: [{ $cond: [{ $isArray: '$phieuUnc' }, '$phieuUnc', []] }, (page - 1) * limit, limit + 1] }
         } },
         { $project: { tongPhieu: 1, phieuUnc: { $map: { input: '$phieuUnc', as: 'p', in: {
-          maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay', ghiChu: '$$p.ghiChu',
+          maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay', kyThanhToan: '$$p.kyThanhToan', ghiChu: '$$p.ghiChu',
           tenNganHang: '$$p.tenNganHang', maGiaoDich: '$$p.maGiaoDich',
           phanBo: '$$p.phanBo', chuaPhanBo: '$$p.chuaPhanBo', trangThai: '$$p.trangThai',
           lyDoTuChoi: '$$p.lyDoTuChoi', nguoiDuyet: '$$p.nguoiDuyet', tenTep: '$$p.tep.ten'

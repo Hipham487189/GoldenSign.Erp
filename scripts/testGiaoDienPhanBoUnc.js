@@ -32,6 +32,7 @@ async function kiemTraGiaoDien() {
   modal.querySelectorAll = () => form.children[0].querySelectorAll('input');
   const tienUnc = new PhanTu();
   const ngay = { value: '2026-02-01' };
+  const kyThanhToan = { value: '2026-02' };
   const ghiChu = { value: '' };
   const tenTep = { textContent: '' };
   const don = {
@@ -53,7 +54,7 @@ async function kiemTraGiaoDien() {
     },
     document: {
       body: { insertAdjacentHTML() {} },
-      getElementById: id => ({ paymentUploadModal: modal, paymentUploadAmount: tienUnc, paymentUploadDate: ngay, paymentUploadNote: ghiChu, paymentUploadFileName: tenTep, paymentUploadFile: { files: tep ? [tep] : [] } })[id],
+      getElementById: id => ({ paymentUploadModal: modal, paymentUploadAmount: tienUnc, paymentUploadDate: ngay, paymentUploadPeriod: kyThanhToan, paymentUploadNote: ghiChu, paymentUploadFileName: tenTep, paymentUploadFile: { files: tep ? [tep] : [] } })[id],
       querySelector: () => dropzone,
       createElement: () => new PhanTu()
     }
@@ -89,6 +90,7 @@ async function kiemTraGiaoDien() {
   await context.window.submitPaymentUpload('don-1');
   assert.deepEqual(noiDungGui.phanBo, [{ maDong: 'a', soTien: 300000 }, { maDong: 'b', soTien: 200000 }]);
   assert.equal(noiDungGui.soTien, 800000);
+  assert.equal(noiDungGui.kyThanhToan, '2026-02');
   nut.disabled = false;
   tep = { size: 3 * 1024 * 1024 + 1 };
   await context.window.submitPaymentUpload('don-1');
@@ -111,7 +113,7 @@ async function kiemTraChanApiCu() {
   const context = {
     app: { patch: (...args) => { xuLy = args[args.length - 1]; } },
     requireAuth() {},
-    getAccessUser: async () => ({ roleId: { permissions: ['manage_orders'] } }),
+    getAccessUser: async () => ({ isActive: true, roleId: { permissions: ['manage_orders'] } }),
     orderScope: () => 'own', buildOrderFilter: () => ({}),
     require: ten => require(ten === './services/quanLyPhieuUncNhieuSanPham' ? '../services/quanLyPhieuUncNhieuSanPham' : ten),
     DonHang: {

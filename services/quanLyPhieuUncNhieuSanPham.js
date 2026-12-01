@@ -25,6 +25,10 @@ function taoPhieuUnc(danhSach, thongTin) {
   if (!Array.isArray(danhSach) || !danhSach.length) throw new Error('Đơn hàng phải có ít nhất một sản phẩm.');
   if (!thongTin || typeof thongTin !== 'object' || Array.isArray(thongTin)) throw new Error('Thông tin phiếu UNC không hợp lệ.');
   if (!kiemTraNgay(thongTin.ngay)) throw new Error('Ngày thanh toán UNC không hợp lệ.');
+  const kyThanhToan = String(thongTin.kyThanhToan || thongTin.ngay.slice(0, 7)).trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(kyThanhToan)) {
+    throw new Error('Kỳ thanh toán UNC không hợp lệ.');
+  }
   if (thongTin.ghiChu !== undefined && (typeof thongTin.ghiChu !== 'string' || thongTin.ghiChu.trim().length > 1000)) {
     throw new Error('Ghi chú UNC không hợp lệ.');
   }
@@ -50,6 +54,7 @@ function taoPhieuUnc(danhSach, thongTin) {
     maPhieu: randomUUID(),
     soTien: thongTin.soTien,
     ngay: thongTin.ngay,
+    kyThanhToan,
     ghiChu: (thongTin.ghiChu || '').trim(),
     ...(tenNganHang ? { tenNganHang } : {}),
     ...(maGiaoDich ? { maGiaoDich } : {}),

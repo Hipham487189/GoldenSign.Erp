@@ -35,7 +35,7 @@ const Order = {
 };
 
 async function kiemTra() {
-  const thongTin = { ngay: '2026-02-01', soTien: 1000, phanBo: [{ maDong: 'dong-1', soTien: 600 }],
+  const thongTin = { ngay: '2026-02-01', kyThanhToan: '2026-02', soTien: 1000, phanBo: [{ maDong: 'dong-1', soTien: 600 }],
     tep: { ten: 'unc.pdf', duLieu: 'data:application/pdf;base64,SGVsbG8=' } };
   const phieu = await luuPhieuUnc(Order, { _id: 'don-1' }, thongTin);
   assert.equal(phieu.coTep, true);

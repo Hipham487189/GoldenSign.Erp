@@ -52,6 +52,7 @@ const RESOURCES = {
       { key: 'Ghi Chú', label: 'Ghi chú' },
       { key: 'Số Tiền UNC', label: 'Số tiền UNC', nhayCam: true },
       { key: 'Ngày Thanh Toán UNC', label: 'Ngày thanh toán UNC', nhayCam: true },
+      { key: 'Kỳ Thanh Toán UNC', label: 'Kỳ thanh toán UNC', nhayCam: true },
       { key: 'Nội Dung UNC', label: 'Nội dung UNC', nhayCam: true },
       { key: 'Ảnh UNC', label: 'Tệp UNC', nhayCam: true },
       { key: 'Tên File UNC', label: 'Tên tệp UNC', nhayCam: true },

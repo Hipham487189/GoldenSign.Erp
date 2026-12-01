@@ -31,7 +31,11 @@ function taoKhoGia() {
   const moduleCu = require.cache[duongDan].exports;
   const context = {
     module: { exports: {} }, Buffer, console,
-    require(ten) { return ten === 'mongoose' ? { mongo: { GridFSBucket: Bucket } } : require(ten); }
+    require(ten) {
+      if (ten === 'mongoose') return { mongo: { GridFSBucket: Bucket } };
+      if (ten.startsWith('.')) return require(path.resolve(path.dirname(duongDan), ten));
+      return require(ten);
+    }
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'services', 'tepUncMongo.js'), 'utf8'), context);
   require.cache[duongDan].exports = context.module.exports;

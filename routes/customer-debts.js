@@ -39,14 +39,39 @@ function soLieuKhach(don) {
     return { sales: tong.thanhTien, due: tong.phaiThuKhach, paid: tong.khachDaThanhToan };
   }
   return {
-    sales: Number(don['Thành Tiền']) || 0,
-    due: Math.max(0, Number(don['Thực Thu']) || 0),
-    paid: Math.max(0, Number(don['KH Thanh Toán']) || 0)
+    sales: soTienDon(don['Thành Tiền']),
+    due: Math.max(0, soTienDon(don['Thực Thu'])),
+    paid: Math.max(0, soTienDon(don['KH Thanh Toán']))
   };
 }
 
+function soTienDon(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  const so = Number(String(value ?? '').replace(/[^0-9-]/g, ''));
+  return Number.isFinite(so) ? so : 0;
+}
+
 function numberExpression(field) {
-  return { $convert: { input: `$${field}`, to: 'double', onError: 0, onNull: 0 } };
+  return {
+    $convert: {
+      input: {
+        $replaceAll: {
+          input: {
+            $replaceAll: {
+              input: { $convert: { input: `$${field}`, to: 'string', onError: '', onNull: '' } },
+              find: ',',
+              replacement: ''
+            }
+          },
+          find: '.',
+          replacement: ''
+        }
+      },
+      to: 'double',
+      onError: 0,
+      onNull: 0
+    }
+  };
 }
 
 function requestError(message, status = 400) {
@@ -192,17 +217,57 @@ function orderMoneyFields() {
 }
 
 function cacBuocThanhToanKhach() {
-  if (!hoTroNhieuSanPham) return [];
   return [
     { $addFields: { cacLanThanhToan: chonTheoChiTiet(
       { $map: { input: tongDong.thanhToanKhach, as: 'lan', in: {
         ngay: { $dateFromString: { dateString: '$$lan.ngay', format: '%Y-%m-%d', onError: null, onNull: null } },
-        soTien: '$$lan.soTien'
+        soTien: '$$lan.soTien',
+        kyThanhToan: {
+          $let: {
+            vars: {
+              phieu: {
+                $arrayElemAt: [{
+                  $filter: {
+                    input: { $cond: [{ $isArray: '$phieuUnc' }, '$phieuUnc', []] },
+                    as: 'phieu',
+                    cond: { $eq: ['$$phieu.maPhieu', '$$lan.maPhieuUnc'] }
+                  }
+                }, 0]
+              }
+            },
+            in: {
+              $ifNull: [
+                '$$lan.kyThanhToan',
+                { $ifNull: [
+                  '$$phieu.kyThanhToan',
+                  { $substrCP: [{ $convert: { input: { $ifNull: ['$$phieu.ngay', '$$lan.ngay'] }, to: 'string', onError: '', onNull: '' } }, 0, 7] }
+                ] }
+              ]
+            }
+          }
+        }
       } } },
-      [{ ngay: '$paidAt', soTien: '$paidValue' }]
+      [{ ngay: '$paidAt', soTien: '$paidValue', kyThanhToan: { $ifNull: ['$Kỳ Thanh Toán UNC', { $dateToString: { date: '$paidAt', format: '%Y-%m' } }] } }]
     ) } },
     { $unwind: { path: '$cacLanThanhToan', includeArrayIndex: 'viTriThanhToan' } },
-    { $addFields: { paidAt: '$cacLanThanhToan.ngay', paidValue: '$cacLanThanhToan.soTien' } }
+    { $addFields: {
+      paidAt: '$cacLanThanhToan.ngay',
+      paidValue: '$cacLanThanhToan.soTien',
+      paymentPeriod: { $ifNull: ['$cacLanThanhToan.kyThanhToan', { $dateToString: { date: '$cacLanThanhToan.ngay', format: '%Y-%m' } }] },
+      paymentPeriodAt: {
+        $dateFromString: {
+          dateString: {
+            $concat: [
+              { $ifNull: ['$cacLanThanhToan.kyThanhToan', { $dateToString: { date: '$cacLanThanhToan.ngay', format: '%Y-%m' } }] },
+              '-01'
+            ]
+          },
+          format: '%Y-%m-%d',
+          onError: null,
+          onNull: null
+        }
+      }
+    } }
   ];
 }
 
@@ -247,8 +312,8 @@ async function orderMonthlyData(match, year) {
         ],
         monthlyPaid: [
           ...cacBuocThanhToanKhach(),
-          { $match: { paidAt: { $gte: start, $lt: end }, paidValue: { $gt: 0 } } },
-          { $group: { _id: { $month: '$paidAt' }, amount: { $sum: '$paidValue' } } }
+          { $match: { paymentPeriodAt: { $gte: start, $lt: end }, paidValue: { $gt: 0 } } },
+          { $group: { _id: { $month: '$paymentPeriodAt' }, amount: { $sum: '$paidValue' } } }
         ],
         openingDebt: [
           { $match: { [ORDER_DATE]: { $lt: start } } },
@@ -256,7 +321,7 @@ async function orderMonthlyData(match, year) {
         ],
         openingPaid: [
           ...cacBuocThanhToanKhach(),
-          { $match: { [ORDER_DATE]: { $lt: start }, paidAt: { $lt: start }, paidValue: { $gt: 0 } } },
+          { $match: { [ORDER_DATE]: { $lt: start }, paymentPeriodAt: { $lt: start }, paidValue: { $gt: 0 } } },
           { $group: { _id: null, amount: { $sum: '$paidValue' } } }
         ],
         missingPaymentDate: [
@@ -459,7 +524,7 @@ router.get('/khach-hang/monthly-payments', async (req, res) => {
       { $match: { ...orderMatch(employeeName, customerName), [ORDER_DATE]: { $lt: new Date(Date.UTC(nam + 1, 0, 1)) } } },
       { $addFields: orderMoneyFields() },
       ...cacBuocThanhToanKhach(),
-      { $match: { paidAt: { $gte: ngayBatDau, $lt: ngayKetThuc }, paidValue: { $gt: 0 } } },
+      { $match: { paymentPeriodAt: { $gte: ngayBatDau, $lt: ngayKetThuc }, paidValue: { $gt: 0 } } },
       {
         $facet: {
           items: [
@@ -475,7 +540,8 @@ router.get('/khach-hang/monthly-payments', async (req, res) => {
                 company: { $ifNull: ['$Tên Công Ty ', { $ifNull: ['$Tên Công Ty', ''] }] },
                 mst: { $ifNull: ['$MST', ''] },
                 employee: { $ifNull: [`$${EMPLOYEE_NAME}`, ''] },
-                amount: '$paidValue'
+                amount: '$paidValue',
+                period: '$paymentPeriod'
               }
             }
           ],

@@ -124,6 +124,7 @@
       }
       if (dateEl && ngayThanhToan) {
         dateEl.value = ngayThanhToan;
+        dateEl.dispatchEvent(new Event('change', { bubbles: true }));
       }
       if (bankEl && tenNganHang) {
         bankEl.value = tenNganHang;
@@ -230,7 +231,7 @@
     if (!order) return;
     const customer = order['Tên Khách Hàng'] || order['Tên Công Ty '] || '--';
     const nhieuSanPham = Array.isArray(order.chiTietSanPham);
-    document.body.insertAdjacentHTML('beforeend', `<div class="modal payment-upload-modal active" id="paymentUploadModal" onclick="if(event.target === this) closePaymentUploadModal()"><div class="modal-content"><div class="modal-header"><h3><i class="fa-solid fa-cloud-arrow-up"></i> Gửi phiếu UNC</h3><button type="button" class="modal-close-btn" onclick="closePaymentUploadModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="payment-upload-order">Đơn <strong>${escapeHtml(order['Mã Đơn Hàng'] || '--')}</strong> - ${escapeHtml(customer)}</div><div class="payment-upload-form"><div class="payment-upload-row"><div class="form-group"><label class="form-label">Số tiền UNC <span style="color:#f43f5e">*</span></label><input id="paymentUploadAmount" class="form-input" type="number" min="1" step="1" placeholder="VD: 1688000"></div><div class="form-group"><label class="form-label">Ngày thanh toán <span style="color:#f43f5e">*</span></label><input id="paymentUploadDate" class="form-input" type="date" value="${todayIso()}"></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Tên ngân hàng</label><input id="paymentUploadBank" class="form-input" placeholder="VD: Vietcombank, ACB, MB..."></div><div class="form-group"><label class="form-label">Mã giao dịch / Tham chiếu</label><input id="paymentUploadRef" class="form-input" placeholder="VD: FT26331..., 55250..."></div></div><div class="form-group"><label class="form-label">Nội dung chuyển khoản / Ghi chú</label><input id="paymentUploadNote" class="form-input" placeholder="VD: DH1126-00026 thanh toan..."></div><div class="form-group"><label class="form-label">Ảnh UNC / giấy báo Có</label><div class="payment-upload-dropzone" onclick="document.getElementById('paymentUploadFile').click()"><div id="paymentUploadPlaceholder" class="payment-upload-placeholder"><i class="fa-solid fa-cloud-arrow-up"></i><span>Kéo thả, dán ảnh (Ctrl+V) hoặc bấm để chọn tệp</span><small id="paymentUploadFileName">PNG, JPG, PDF tối đa 3MB</small></div><div id="paymentUploadPreview" class="payment-upload-preview" hidden></div><input id="paymentUploadFile" type="file" accept="image/*,.pdf" hidden onchange="showPaymentUploadFile(this)"></div><div id="paymentUploadAiStatus" class="payment-upload-ai-status" hidden></div></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closePaymentUploadModal()">Hủy</button><button type="button" class="btn btn-primary" onclick="submitPaymentUpload('${escapeHtml(order._id)}')"><i class="fa-solid fa-paper-plane"></i> Gửi yêu cầu</button></div></div></div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div class="modal payment-upload-modal active" id="paymentUploadModal" onclick="if(event.target === this) closePaymentUploadModal()"><div class="modal-content"><div class="modal-header"><h3><i class="fa-solid fa-cloud-arrow-up"></i> Gửi phiếu UNC</h3><button type="button" class="modal-close-btn" onclick="closePaymentUploadModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="payment-upload-order">Đơn <strong>${escapeHtml(order['Mã Đơn Hàng'] || '--')}</strong> - ${escapeHtml(customer)}</div><div class="payment-upload-form"><div class="payment-upload-row"><div class="form-group"><label class="form-label">Số tiền UNC <span style="color:#f43f5e">*</span></label><input id="paymentUploadAmount" class="form-input" type="number" min="1" step="1" placeholder="VD: 1688000"></div><div class="form-group"><label class="form-label">Ngày thanh toán <span style="color:#f43f5e">*</span></label><input id="paymentUploadDate" class="form-input" type="date" value="${todayIso()}" onchange="document.getElementById('paymentUploadPeriod').value=this.value.slice(0,7)"></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Kỳ Thanh Toán <span style="color:#f43f5e">*</span></label><input id="paymentUploadPeriod" class="form-input" type="month" value="${todayIso().slice(0, 7)}"></div><div class="form-group"><label class="form-label">Tên ngân hàng</label><input id="paymentUploadBank" class="form-input" placeholder="VD: Vietcombank, ACB, MB..."></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Mã giao dịch / Tham chiếu</label><input id="paymentUploadRef" class="form-input" placeholder="VD: FT26331..., 55250..."></div><div class="form-group"><label class="form-label">Nội dung chuyển khoản / Ghi chú</label><input id="paymentUploadNote" class="form-input" placeholder="VD: DH1126-00026 thanh toan..."></div></div><div class="form-group"><label class="form-label">Ảnh UNC / giấy báo Có</label><div class="payment-upload-dropzone" onclick="document.getElementById('paymentUploadFile').click()"><div id="paymentUploadPlaceholder" class="payment-upload-placeholder"><i class="fa-solid fa-cloud-arrow-up"></i><span>Kéo thả, dán ảnh (Ctrl+V) hoặc bấm để chọn tệp</span><small id="paymentUploadFileName">PNG, JPG, PDF tối đa 3MB</small></div><div id="paymentUploadPreview" class="payment-upload-preview" hidden></div><input id="paymentUploadFile" type="file" accept="image/*,.pdf" hidden onchange="showPaymentUploadFile(this)"></div><div id="paymentUploadAiStatus" class="payment-upload-ai-status" hidden></div></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closePaymentUploadModal()">Hủy</button><button type="button" class="btn btn-primary" onclick="submitPaymentUpload('${escapeHtml(order._id)}')"><i class="fa-solid fa-paper-plane"></i> Gửi yêu cầu</button></div></div></div>`);
     const dropzone = document.querySelector('#paymentUploadModal .payment-upload-dropzone');
     dropzone?.addEventListener('dragover', event => { event.preventDefault(); dropzone.classList.add('is-dragover'); });
     dropzone?.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
@@ -317,7 +318,7 @@
           result.data.items.forEach(phieu => {
             const dong = document.createElement('div');
             const thongTin = document.createElement('span');
-            thongTin.textContent = `${phieu.ngay} · ${Number(phieu.soTien).toLocaleString('vi-VN')} đ · ${phieu.trangThai}`;
+            thongTin.textContent = `${phieu.ngay} · Kỳ ${phieu.kyThanhToan || String(phieu.ngay || '').slice(0, 7)} · ${Number(phieu.soTien).toLocaleString('vi-VN')} đ · ${phieu.trangThai}`;
             dong.append(thongTin);
             if (phieu.tenTep) {
               const nutXem = document.createElement('button');
@@ -429,12 +430,14 @@
     if (nhieuSanPham && nutGui?.disabled) return alert('Chức năng UNC nhiều sản phẩm chưa sẵn sàng.');
     const amount = Number(document.getElementById('paymentUploadAmount')?.value || 0);
     const paymentDate = document.getElementById('paymentUploadDate')?.value || '';
+    const paymentPeriod = document.getElementById('paymentUploadPeriod')?.value || '';
     const bankName = document.getElementById('paymentUploadBank')?.value.trim() || '';
     const transRef = document.getElementById('paymentUploadRef')?.value.trim() || '';
     const note = document.getElementById('paymentUploadNote')?.value.trim() || '';
     const file = document.getElementById('paymentUploadFile')?.files?.[0];
     if (!Number.isFinite(amount) || amount <= 0) return alert('Vui lòng nhập số tiền UNC hợp lệ.');
     if (!paymentDate) return alert('Vui lòng chọn ngày thanh toán.');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(paymentPeriod)) return alert('Vui lòng chọn kỳ thanh toán hợp lệ.');
     if (file && file.size > 3 * 1024 * 1024) return alert('Tệp UNC không được vượt quá 3MB.');
     let phanBo;
     if (nhieuSanPham) {
@@ -450,8 +453,8 @@
     try {
       const imageData = file ? await docFileSangDataUrl(file) : '';
       const duLieu = nhieuSanPham
-        ? { soTien: amount, ngay: paymentDate, tenNganHang: bankName, maGiaoDich: transRef, ghiChu: note, phanBo, ...(file ? { tep: { ten: file.name, duLieu: imageData } } : {}) }
-        : { 'Số Tiền UNC': amount, 'Ngày Thanh Toán UNC': paymentDate, 'Tên Ngân Hàng UNC': bankName, 'Mã Giao Dịch UNC': transRef, 'Nội Dung UNC': note, ...(file ? { 'Ảnh UNC': imageData, 'Tên File UNC': file.name } : {}) };
+        ? { soTien: amount, ngay: paymentDate, kyThanhToan: paymentPeriod, tenNganHang: bankName, maGiaoDich: transRef, ghiChu: note, phanBo, ...(file ? { tep: { ten: file.name, duLieu: imageData } } : {}) }
+        : { 'Số Tiền UNC': amount, 'Ngày Thanh Toán UNC': paymentDate, 'Kỳ Thanh Toán UNC': paymentPeriod, 'Tên Ngân Hàng UNC': bankName, 'Mã Giao Dịch UNC': transRef, 'Nội Dung UNC': note, ...(file ? { 'Ảnh UNC': imageData, 'Tên File UNC': file.name } : {}) };
       const response = await fetch(`${API_URL}/${nhieuSanPham ? 'unc-nhieu-san-pham' : 'unc'}/${encodeURIComponent(orderId)}`, { method: nhieuSanPham ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(duLieu) });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể gửi phiếu UNC.');

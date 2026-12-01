@@ -480,8 +480,8 @@
       </header>
       <section class="cd-drawer-section">
         <div class="cd-drawer-section-heading"><div><h4>Tổng đã thanh toán: ${money(data.totalPaid)}</h4><p>Mỗi dòng là số đã thanh toán hiện được ghi nhận trên đơn; hệ thống chưa lưu riêng đầy đủ từng lần trả góp.</p></div><span class="cd-section-count">${Number(data.total || 0).toLocaleString('vi-VN')} đơn</span></div>
-        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Ngày thanh toán</th><th>Mã đơn</th><th>Khách hàng</th><th>Tên công ty</th><th>MST</th><th>Nhân viên</th><th>Đã thanh toán</th></tr></thead>
-          <tbody>${data.items.length ? data.items.map(item => `<tr><td>${escapeHtml(item.date ? new Date(item.date).toLocaleDateString('vi-VN') : '—')}</td><td>${escapeHtml(item.orderCode || '—')}</td><td>${escapeHtml(item.customer || '—')}</td><td>${escapeHtml(item.company || '—')}</td><td>${escapeHtml(item.mst || '—')}</td><td>${escapeHtml(item.employee || '—')}</td><td class="cd-positive">${money(item.amount)}</td></tr>`).join('') : '<tr><td colspan="7" class="cd-empty">Không có khoản thanh toán trong khoảng thời gian này.</td></tr>'}</tbody>
+        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Ngày thanh toán</th><th>Kỳ thanh toán</th><th>Mã đơn</th><th>Khách hàng</th><th>Tên công ty</th><th>MST</th><th>Nhân viên</th><th>Đã thanh toán</th></tr></thead>
+          <tbody>${data.items.length ? data.items.map(item => `<tr><td>${escapeHtml(item.date ? new Date(item.date).toLocaleDateString('vi-VN') : '—')}</td><td>${escapeHtml(item.period || '—')}</td><td>${escapeHtml(item.orderCode || '—')}</td><td>${escapeHtml(item.customer || '—')}</td><td>${escapeHtml(item.company || '—')}</td><td>${escapeHtml(item.mst || '—')}</td><td>${escapeHtml(item.employee || '—')}</td><td class="cd-positive">${money(item.amount)}</td></tr>`).join('') : '<tr><td colspan="8" class="cd-empty">Không có khoản thanh toán trong khoảng thời gian này.</td></tr>'}</tbody>
         </table></div>
         ${renderPager(data.page, data.totalPages, data.total, 'cd-monthly-payment-page', 'đơn thanh toán')}
       </section>`;

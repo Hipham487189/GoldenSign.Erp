@@ -70,6 +70,8 @@ function duyetPhieuUnc(danhSach, phieu) {
   const maPhieu = kiemTraChuoi(phieu.maPhieu, 'Mã phiếu UNC');
   if (phieu.trangThai !== 'Chờ Duyệt') throw new Error('Chỉ duyệt phiếu UNC đang chờ duyệt.');
   if (!kiemTraNgay(phieu.ngay)) throw new Error('Ngày thanh toán UNC không hợp lệ.');
+  const kyThanhToan = String(phieu.kyThanhToan || phieu.ngay.slice(0, 7));
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(kyThanhToan)) throw new Error('Kỳ thanh toán UNC không hợp lệ.');
   danhSach.forEach((dong, index) => {
     tinhDong(dong, index);
     if (dong.thanhToanKhach.some(lan => lan.maPhieuUnc === maPhieu)) {
@@ -82,7 +84,12 @@ function duyetPhieuUnc(danhSach, phieu) {
     const soTien = tienTheoDong.get(dong.maDong.trim());
     return soTien === undefined ? { ...dong, thanhToanKhach: dong.thanhToanKhach.map(lan => ({ ...lan })) } : {
       ...dong,
-      thanhToanKhach: [...dong.thanhToanKhach.map(lan => ({ ...lan })), { ngay: phieu.ngay, soTien, maPhieuUnc: maPhieu }]
+      thanhToanKhach: [...dong.thanhToanKhach.map(lan => ({ ...lan })), {
+        ngay: phieu.ngay,
+        kyThanhToan,
+        soTien,
+        maPhieuUnc: maPhieu
+      }]
     };
   });
   tinhTongChiTiet(chiTiet);
@@ -134,6 +141,11 @@ function chuanHoaChiTiet(danhSach) {
     const saoChepThanhToan = (danhSachThanhToan, laNcc) => danhSachThanhToan.map((lan, viTri) => ({
       ngay: lan.ngay,
       soTien: lan.soTien,
+      ...(!laNcc && lan.kyThanhToan !== undefined ? { kyThanhToan: (() => {
+        const ky = kiemTraChuoi(lan.kyThanhToan, `${ten}: kỳ thanh toán lần ${viTri + 1}`);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ky)) throw new Error(`${ten}: kỳ thanh toán lần ${viTri + 1} không hợp lệ.`);
+        return ky;
+      })() } : {}),
       ...(laNcc ? { maPhieu: kiemTraChuoi(lan.maPhieu, `${ten}: mã phiếu NCC lần ${viTri + 1}`) }
         : lan.maPhieuUnc !== undefined ? { maPhieuUnc: kiemTraChuoi(lan.maPhieuUnc, `${ten}: mã phiếu UNC lần ${viTri + 1}`) } : {})
     }));
@@ -221,7 +233,9 @@ function tongThanhToanKhachTheoThang(danhSach) {
   danhSach.forEach((dong, index) => {
     if (!tinhDong(dong, index).kichHoat) return;
     dong.thanhToanKhach.forEach(lan => {
-      const thang = lan.ngay.slice(0, 7);
+      const thang = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(lan.kyThanhToan || ''))
+        ? lan.kyThanhToan
+        : lan.ngay.slice(0, 7);
       tongTheoThang.set(thang, congTien(tongTheoThang.get(thang) || 0, lan.soTien));
     });
   });

@@ -73,7 +73,7 @@ async function kiemTra() {
     assert.equal((await go(`/${id}`, 'nhanvien')).status, 503);
     bat = true;
     assert.equal((await go('/sai', 'nhanvien')).status, 400);
-    const dauVao = { ngay: '2026-02-01', soTien: 1000, phanBo: [{ maDong: 'd1', soTien: 600 }],
+    const dauVao = { ngay: '2026-02-01', kyThanhToan: '2026-02', soTien: 1000, phanBo: [{ maDong: 'd1', soTien: 600 }],
       tep: { ten: 'unc.pdf', duLieu: 'data:application/pdf;base64,SGVsbG8=' } };
     assert.equal((await go(`/${id}`, 'xem', 'POST', dauVao)).status, 403);
     assert.equal((await go(`/${id}`, 'khac', 'POST', dauVao)).status, 404);

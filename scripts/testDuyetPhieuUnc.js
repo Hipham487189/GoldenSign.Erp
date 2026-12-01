@@ -9,17 +9,18 @@ const dong = {
   thanhToanKhach: [{ ngay: '2026-01-01', soTien: 100 }], thanhToanNcc: []
 };
 const danhSach = [dong, { ...dong, maDong: 'dong-2', maSanPham: 'sp-2', thanhToanKhach: [] }];
-const phieu = { maPhieu: 'phieu-1', soTien: 1000, ngay: '2026-02-01', trangThai: 'Chờ Duyệt', phanBo: [
+const phieu = { maPhieu: 'phieu-1', soTien: 1000, ngay: '2026-02-01', kyThanhToan: '2026-03', trangThai: 'Chờ Duyệt', phanBo: [
   { maDong: 'dong-1', soTien: 300 }, { maDong: 'dong-2', soTien: 200 }
 ] };
 const ketQua = duyetPhieuUnc(danhSach, phieu);
 assert.equal(ketQua.phieu.trangThai, 'Đã Duyệt');
 assert.equal(ketQua.phieu.chuaPhanBo, 500);
 assert.deepEqual(ketQua.chiTietSanPham[0].thanhToanKhach, [
-  { ngay: '2026-01-01', soTien: 100 }, { ngay: '2026-02-01', soTien: 300, maPhieuUnc: 'phieu-1' }
+  { ngay: '2026-01-01', soTien: 100 }, { ngay: '2026-02-01', kyThanhToan: '2026-03', soTien: 300, maPhieuUnc: 'phieu-1' }
 ]);
 assert.deepEqual(tinhCongNoKhach(ketQua.chiTietSanPham), { phaiThu: 2000, daThanhToan: 600, conLai: 1400 });
-assert.deepEqual(tongThanhToanKhachTheoThang(ketQua.chiTietSanPham), { '2026-01': 100, '2026-02': 500 });
+assert.deepEqual(tongThanhToanKhachTheoThang(ketQua.chiTietSanPham), { '2026-01': 100, '2026-03': 500 });
+assert.equal(chuanHoaChiTiet(ketQua.chiTietSanPham)[0].thanhToanKhach[1].kyThanhToan, '2026-03');
 assert.equal(danhSach[0].thanhToanKhach.length, 1);
 assert.equal(phieu.trangThai, 'Chờ Duyệt');
 assert.equal(chuanHoaChiTiet(ketQua.chiTietSanPham)[0].thanhToanKhach[1].maPhieuUnc, 'phieu-1');

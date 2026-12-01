@@ -60,13 +60,19 @@ async function kiemTra() {
   };
   const cu = taoMoiTruong(false);
   assert.deepEqual({ ...cu.context.soLieuKhach(don) }, { sales: 700, due: 600, paid: 100 });
-  assert.equal(cu.context.cacBuocThanhToanKhach().length, 0);
+  assert.deepEqual({ ...cu.context.soLieuKhach({
+    'Thành Tiền': '864,000',
+    'Thực Thu': '664.000',
+    'KH Thanh Toán': '390,000'
+  }) }, { sales: 864000, due: 664000, paid: 390000 });
+  assert.equal(cu.context.numberExpression('Thành Tiền').$convert.input.$replaceAll.input.$replaceAll.find, ',');
+  assert.equal(cu.context.cacBuocThanhToanKhach().length, 3);
   assert.equal(cu.context.orderMatch('Nhân viên A', 'Khách A')['TÌNH TRẠNG'].source, TRANG_THAI_KICH_HOAT.source);
   const duLieuCu = await cu.context.orderMonthlyData(cu.context.orderMatch('Nhân viên A', 'Khách A'), 2026);
   assert.equal(duLieuCu.months[0].oldDebt, 250000);
   assert.equal(duLieuCu.months[0].remaining, 1050000);
   assert.equal(duLieuCu.months[1].remaining, 850000);
-  assert.equal(cu.pipelines[0][2].$facet.monthlyPaid.length, 2);
+  assert.equal(cu.pipelines[0][2].$facet.monthlyPaid.length, 5);
 
   const moi = taoMoiTruong(true);
   assert.deepEqual({ ...moi.context.soLieuKhach(don) }, { sales: 1000000, due: 900000, paid: 300000 });
@@ -131,6 +137,7 @@ async function kiemTra() {
       requirePermission: () => () => {},
       hoTroNhieuSanPham: false,
       getAccessUser: async () => ({ isActive: true }),
+      truongDonKhongDuocSua: () => [],
       DonHang: { findById: () => { throw new Error('Không được đọc hoặc ghi đơn khi tính năng chưa sẵn sàng'); } }
     };
     vm.runInNewContext(nguonRoute, contextRoute);
