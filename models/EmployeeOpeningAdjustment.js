@@ -5,7 +5,7 @@ const schema = new mongoose.Schema({
   employeeKey: { type: String, required: true, trim: true },
   year: { type: Number, required: true },
   month: { type: Number, required: true, min: 1, max: 12 },
-  target: { type: Number, required: true, min: 0 },
+  target: { type: Number, required: true },
   delta: { type: Number, required: true },
   note: { type: String, default: '', trim: true },
   updatedBy: { type: String, default: '', trim: true }

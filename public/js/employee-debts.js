@@ -232,7 +232,7 @@
     const row = data.months[month - 1];
     const body = openModal(`<h3>Điều chỉnh nợ cũ • ${esc(data.employee)} • ${periodText(month)}</h3>
       <form class="edb-form"><p class="edb-hint">Nợ cũ hệ thống tính: <strong>${money(row.baseOpening)}</strong>. Nhập số nợ cũ muốn bắt đầu kỳ mới; các tháng sau sẽ tính tiếp từ số này.</p>
-      <label>Nợ cũ mới (VNĐ)<input type="number" name="target" min="0" step="1" value="${row.opening}"></label>
+      <label>Nợ cũ mới (VNĐ)<input type="number" name="target" step="1" value="${row.opening}"></label>
       <label>Ghi chú<input type="text" name="note" maxlength="300" placeholder="Ví dụ: chốt sổ dữ liệu cũ"></label>
       <div class="edb-actions"><button type="button" class="edb-delete">Bỏ điều chỉnh</button><button type="submit" class="edb-save">Lưu</button></div><div class="edb-error" hidden></div></form>`);
     const form = body.querySelector('form');

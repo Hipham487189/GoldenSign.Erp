@@ -7,18 +7,38 @@ const { taoBoLocThanhToanNcc } = require('../services/locThanhToanNcc');
 async function kiemTra() {
   assert.deepEqual(taoBoLocThanhToanNcc({ year: '2024', month: '2', fromDate: '2024-02-05', toDate: '2024-02-29' }), {
     $and: [
-      { paymentDate: { $gte: '2024-02-01', $lt: '2024-03-01' } },
+      {
+        $or: [
+          { paymentPeriod: '2024-02' },
+          { $and: [{ paymentPeriod: { $in: ['', null] } }, { paymentDate: { $gte: '2024-02-01', $lt: '2024-03-01' } }] }
+        ]
+      },
       { paymentDate: { $gte: '2024-02-05', $lte: '2024-02-29' } }
     ]
   });
   assert.deepEqual(taoBoLocThanhToanNcc({ year: '2026', month: '12' }), {
-    $and: [{ paymentDate: { $gte: '2026-12-01', $lt: '2027-01-01' } }]
+    $and: [{
+      $or: [
+        { paymentPeriod: '2026-12' },
+        { $and: [{ paymentPeriod: { $in: ['', null] } }, { paymentDate: { $gte: '2026-12-01', $lt: '2027-01-01' } }] }
+      ]
+    }]
   });
   assert.deepEqual(taoBoLocThanhToanNcc({ year: '2026', month: 'ALL' }), {
-    $and: [{ paymentDate: { $gte: '2026-01-01', $lt: '2027-01-01' } }]
+    $and: [{
+      $or: [
+        { paymentPeriod: { $gte: '2026-01', $lt: '2027-01' } },
+        { $and: [{ paymentPeriod: { $in: ['', null] } }, { paymentDate: { $gte: '2026-01-01', $lt: '2027-01-01' } }] }
+      ]
+    }]
   });
   assert.deepEqual(taoBoLocThanhToanNcc({ year: 'ALL', month: '3' }), {
-    $and: [{ $expr: { $eq: [{ $substrCP: [{ $convert: { input: '$paymentDate', to: 'string', onError: '', onNull: '' } }, 5, 2] }, '03'] } }]
+    $and: [{
+      $or: [
+        { $expr: { $eq: [{ $substrCP: [{ $convert: { input: '$paymentPeriod', to: 'string', onError: '', onNull: '' } }, 5, 2] }, '03'] } },
+        { $and: [{ paymentPeriod: { $in: ['', null] } }, { $expr: { $eq: [{ $substrCP: [{ $convert: { input: '$paymentDate', to: 'string', onError: '', onNull: '' } }, 5, 2] }, '03'] } }] }
+      ]
+    }]
   });
   assert.deepEqual(taoBoLocThanhToanNcc({ year: 'ALL', month: 'ALL' }), {});
   assert.throws(() => taoBoLocThanhToanNcc({ month: '13' }), /Tháng/);
@@ -65,7 +85,7 @@ async function kiemTra() {
   await handler({ query: { month: '13' } }, res);
   assert.equal(res.statusCode, 400);
   assert.equal(body.success, false);
-  console.log('Đạt: lọc phiếu theo giao thời gian, tổng hợp NCC và từ chối ngày không hợp lệ.');
+  console.log('Đạt: lọc phiếu theo kỳ thanh toán, dự phòng ngày cũ, tổng hợp NCC và từ chối ngày không hợp lệ.');
 }
 
 kiemTra().catch(error => {

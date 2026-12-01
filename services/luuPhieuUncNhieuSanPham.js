@@ -71,9 +71,9 @@ async function luuPhieuUnc(Order, boLoc, thongTin) {
   return { ...ketQua, coTep: Boolean(tep) };
 }
 
-async function luuKetQuaDuyetUnc(Order, boLoc, maPhieu, trangThai, lyDoTuChoi) {
+async function luuKetQuaDuyetUnc(Order, boLoc, maPhieu, trangThai, lyDoTuChoi, nguoiDuyet) {
   const don = await docDon(Order, boLoc);
-  const ketQua = xuLyDuLieu(() => xuLyPhieuUnc(don.chiTietSanPham, don.phieuUnc || [], maPhieu, trangThai, lyDoTuChoi));
+  const ketQua = xuLyDuLieu(() => xuLyPhieuUnc(don.chiTietSanPham, don.phieuUnc || [], maPhieu, trangThai, lyDoTuChoi, nguoiDuyet));
   if (trangThai === 'Đã Duyệt') {
     const tong = tinhTongChiTiet(ketQua.chiTietSanPham).tatCa;
     ketQua['KH Thanh Toán'] = tong.khachDaThanhToan;

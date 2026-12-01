@@ -58,7 +58,7 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
           maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay', ghiChu: '$$p.ghiChu',
           tenNganHang: '$$p.tenNganHang', maGiaoDich: '$$p.maGiaoDich',
           phanBo: '$$p.phanBo', chuaPhanBo: '$$p.chuaPhanBo', trangThai: '$$p.trangThai',
-          lyDoTuChoi: '$$p.lyDoTuChoi', tenTep: '$$p.tep.ten'
+          lyDoTuChoi: '$$p.lyDoTuChoi', nguoiDuyet: '$$p.nguoiDuyet', tenTep: '$$p.tep.ten'
         } } } } }
       ]).option({ maxTimeMS: 15000 });
       if (!don) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
@@ -84,6 +84,9 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
       const filter = await layQuyen(req, res, 'gui');
       if (!filter) return;
       const phieu = await luuPhieuUnc(h.Order, filter, req.body);
+      await h.ghiLichSu(filter._id, req, 'CREATE', [
+        { field: `UNC.${phieu.maPhieu}`, from: '', to: `${phieu.soTien} VNĐ • ${phieu.ngay}` }
+      ], 'Gửi phiếu UNC mới');
       return res.status(201).json({ success: true, data: phieu });
     } catch (loi) { return baoLoi(res, loi); }
   });
@@ -92,7 +95,10 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
     try {
       const filter = await layQuyen(req, res, 'duyet');
       if (!filter) return;
-      const phieu = await luuKetQuaDuyetUnc(h.Order, filter, req.params.maPhieu, req.body.trangThai, req.body.lyDoTuChoi);
+      const phieu = await luuKetQuaDuyetUnc(h.Order, filter, req.params.maPhieu, req.body.trangThai, req.body.lyDoTuChoi, req.auth?.username);
+      await h.ghiLichSu(filter._id, req, 'UPDATE', [
+        { field: `UNC.${req.params.maPhieu}`, from: 'Chờ Duyệt', to: req.body.trangThai }
+      ], req.body.trangThai === 'Từ Chối' ? `Từ chối phiếu UNC: ${req.body.lyDoTuChoi}` : 'Duyệt phiếu UNC');
       return res.json({ success: true, data: phieu });
     } catch (loi) { return baoLoi(res, loi); }
   });

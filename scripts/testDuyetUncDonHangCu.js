@@ -22,9 +22,10 @@ async function kiemTra() {
     _id: 'don-1', 'Số Tiền UNC': 75, 'Trạng Thái UNC': 'Chờ Duyệt',
     'KH Thanh Toán': 25, 'Thực Thu': 200, 'Còn lại': 175
   };
-  const daDuyet = await luuKetQuaUncDonHangCu(Order, saoChep(don), 'Đã Duyệt', '');
+  const daDuyet = await luuKetQuaUncDonHangCu(Order, saoChep(don), 'Đã Duyệt', '', 'admin.gs');
   assert.equal(daDuyet['KH Thanh Toán'], 100);
   assert.equal(daDuyet['Còn lại'], 100);
+  assert.equal(daDuyet['Người Duyệt UNC'], 'admin.gs');
   await assert.rejects(
     () => luuKetQuaUncDonHangCu(Order, saoChep(don), 'Đã Duyệt', ''),
     loi => loi.statusCode === 409

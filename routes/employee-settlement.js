@@ -293,7 +293,9 @@ module.exports = function registerEmployeeSettlement(router, h) {
       const baseOpening = opening;
       const adjustment = Number(adjustments[key]?.delta) || 0;
       const targetOpening = adjustments[key]?.target;
-      opening = targetOpening === undefined ? Math.max(0, opening + adjustment) : Math.max(0, Number(targetOpening) || 0);
+      opening = targetOpening === undefined
+        ? (opening < 0 ? opening + adjustment : Math.max(0, opening + adjustment))
+        : Number(targetOpening) || 0;
       const incurredAmount = round(incurred[key]?.amount);
       const dossierHold = round(phiHoSoTamGiuOneTheoThang[key]);
       const dossierHoldMissingCount = round(soHoSoThieuPhiTheoThang[key]);
@@ -304,7 +306,7 @@ module.exports = function registerEmployeeSettlement(router, h) {
       const directPaid = round(direct[key]?.amount);
       const paid = uncPaid + daThanhToanDon + directPaid;
       const totalDue = opening + incurredAmount + dossierHold + tienDienThoai + chiPhiKhac;
-      const remaining = Math.max(0, totalDue - paid);
+      const remaining = opening < 0 ? totalDue - paid : Math.max(0, totalDue - paid);
       if (cursorYear === year) {
         const fees = payables[cursorMonth];
         const payable = round(fees.salary + fees.dossierFee + fees.otherFee + fees.deliveryFee - fees.advance);
@@ -635,7 +637,7 @@ module.exports = function registerEmployeeSettlement(router, h) {
       const year = validYear(req.body.year);
       const month = validMonth(req.body.month, year);
       const target = Number(req.body.target);
-      if (!Number.isFinite(target) || target < 0 || target > MAX_AMOUNT) throw requestError('Nợ đầu kỳ phải là số không âm hợp lệ.');
+      if (!Number.isFinite(target) || Math.abs(target) > MAX_AMOUNT) throw requestError('Nợ đầu kỳ phải là số hợp lệ trong giới hạn cho phép.');
       const months = await loadSeries(name, year);
       const delta = Math.round(target) - months[month - 1].baseOpening;
       const filter = { employeeKey: name.toUpperCase(), year, month };

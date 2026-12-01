@@ -57,6 +57,7 @@ const { chuanBiDonNhieuSanPham } = require('./services/taoDonNhieuSanPham');
 const { kiemTraDuLieuNhapSanPham, SO_DONG_TOI_DA } = require('./services/nhapSanPhamExcel');
 const { taoBoLocSanPhamHetHan, taoBoLocSanPhamConApDung } = require('./services/sanPhamHetHan');
 const { chuanBiSuaChiTiet } = require('./services/suaChiTietSanPham');
+const { chuanBiThemSanPham } = require('./services/themSanPhamVaoDon');
 const { luuKetQuaUncDonHangCu } = require('./services/duyetUncDonHangCu');
 const { daBatTinhNang } = require('./services/tinhNangDonNhieuSanPham');
 const { cacTrangThai } = require('./public/js/chi-tiet-san-pham-tao-don');
@@ -736,6 +737,10 @@ function layCotDonTheoNguoiDung(user) {
 function locChiTietSanPhamTheoQuyen(order, user) {
   const safe = { ...order };
   if (Array.isArray(safe.chiTietSanPham)) safe.laDonNhieuSanPham = true;
+  safe.tomTatUnc = [
+    ...(Number(safe['Số Tiền UNC']) > 0 ? [safe['Trạng Thái UNC'] || 'Chờ Duyệt'] : []),
+    ...(Array.isArray(safe.phieuUnc) ? safe.phieuUnc.map(phieu => phieu?.trangThai).filter(Boolean) : [])
+  ];
   delete safe.phieuUnc;
   const cotUser = layCotDonTheoNguoiDung(user);
   const cotAn = cotUser.orders;
@@ -784,7 +789,7 @@ function sanitizeOrderForUser(order, user) {
   const safe = locChiTietSanPhamTheoQuyen(order, user);
   const cotUser = layCotDonTheoNguoiDung(user);
   Object.keys(safe).forEach(field => {
-    if (!['_id', '__v', 'createdAt', 'updatedAt'].includes(field)
+    if (!['_id', '__v', 'createdAt', 'updatedAt', 'tomTatUnc'].includes(field)
         && !quyenCot(user?.roleId, 'orders', field, cotUser)) delete safe[field];
   });
   return safe;
@@ -1805,7 +1810,8 @@ app.post('/api/orders/case-files/confirm', requirePermission('manage_orders'), y
 
 app.use('/api/orders/unc-nhieu-san-pham', require('./routes/unc-nhieu-san-pham')({
   Order: DonHang, requireAuth, getAccessUser, orderScope, buildOrderFilter,
-  daBat: () => hoTroNhieuSanPham && daBatTinhNang(process.env.UNC_NHIEU_SAN_PHAM_ENABLED)
+  daBat: () => hoTroNhieuSanPham && daBatTinhNang(process.env.UNC_NHIEU_SAN_PHAM_ENABLED),
+  ghiLichSu: writeOrderAudit
 }));
 
 app.post('/api/orders/unc/doc-ai', requireAuth, async (req, res) => {
@@ -1837,29 +1843,41 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
     const trang = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
     const gioiHan = [20, 50, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 50;
     const boLoc = buildOrderFilter({}, { scopeUser: nguoiDung });
+    const trangThai = String(req.query.status || 'ALL').trim();
+    const ncc = String(req.query.ncc || 'ALL').trim().slice(0, 120);
+    const dieuKienPhieu = [];
+    if (trangThai !== 'ALL') {
+      if (!['Chờ Duyệt', 'Đã Duyệt', 'Từ Chối'].includes(trangThai)) {
+        return res.status(400).json({ success: false, message: 'Trạng thái lọc UNC không hợp lệ.' });
+      }
+      dieuKienPhieu.push({ 'phieu.trangThai': trangThai });
+    }
+    if (ncc !== 'ALL') dieuKienPhieu.push({ NCC: new RegExp(`^${escapeRegex(ncc)}$`, 'i') });
     const [ketQua] = await DonHang.aggregate([
       { $match: { $and: [boLoc, { $or: [{ 'Số Tiền UNC': { $gt: 0 } }, { 'phieuUnc.0': { $exists: true } }] }] } },
       { $project: {
-        'Mã Đơn Hàng': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, NCC: 1,
+        'Mã Đơn Hàng': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, MST: 1, 'Nhân Viên Đăng Ký': 1, NCC: 1,
         phieu: { $concatArrays: [
           { $cond: [{ $gt: [{ $ifNull: ['$Số Tiền UNC', 0] }, 0] }, [{
             loai: 'cu', soTien: '$Số Tiền UNC', ngay: '$Ngày Thanh Toán UNC', ngayGui: '$Ngày Upload UNC',
-            trangThai: { $cond: [{ $in: [{ $ifNull: ['$Trạng Thái UNC', ''] }, ['', null]] }, 'Chờ Duyệt', '$Trạng Thái UNC'] }, lyDoTuChoi: '$Ghi Chú Từ Chối UNC',
+            trangThai: { $cond: [{ $in: [{ $ifNull: ['$Trạng Thái UNC', ''] }, ['', null]] }, 'Chờ Duyệt', '$Trạng Thái UNC'] }, lyDoTuChoi: '$Ghi Chú Từ Chối UNC', nguoiDuyet: '$Người Duyệt UNC',
             tenTep: '$Tên File UNC', ghiChu: '$Nội Dung UNC', tenNganHang: '$Tên Ngân Hàng UNC', maGiaoDich: '$Mã Giao Dịch UNC',
             coTep: { $gt: [{ $strLenCP: { $convert: { input: '$Ảnh UNC', to: 'string', onError: '', onNull: '' } } }, 0] }
           }], []] },
           { $map: { input: { $cond: [{ $isArray: '$phieuUnc' }, '$phieuUnc', []] }, as: 'p', in: {
             loai: 'moi', maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay',
-            trangThai: '$$p.trangThai', lyDoTuChoi: '$$p.lyDoTuChoi',
+            trangThai: '$$p.trangThai', lyDoTuChoi: '$$p.lyDoTuChoi', nguoiDuyet: '$$p.nguoiDuyet',
             tenTep: '$$p.tep.ten', ghiChu: '$$p.ghiChu', tenNganHang: '$$p.tenNganHang', maGiaoDich: '$$p.maGiaoDich',
             coTep: { $or: [
               { $ne: [{ $ifNull: ['$$p.tep.duLieu', ''] }, ''] },
-              { $ne: [{ $ifNull: ['$$p.tep.maTep', null] }, null] }
+              { $ne: [{ $ifNull: ['$$p.tep.maTep', null] }, null] },
+              { $ne: [{ $ifNull: ['$$p.tep.thamChieu', null] }, null] }
             ] }
           } } }
         ] }
       } },
       { $unwind: '$phieu' },
+      ...(dieuKienPhieu.length ? [{ $match: { $and: dieuKienPhieu } }] : []),
       { $addFields: { ngaySapXep: { $convert: { input: { $ifNull: ['$phieu.ngayGui', '$phieu.ngay'] }, to: 'date', onError: null, onNull: null } } } },
       { $facet: {
         items: [
@@ -1870,10 +1888,28 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
         tong: [{ $group: { _id: null, soPhieu: { $sum: 1 }, choDuyet: { $sum: { $cond: [{ $eq: ['$phieu.trangThai', 'Chờ Duyệt'] }, 1, 0] } } } }]
       } }
     ]).option({ maxTimeMS: 20000 });
+    const cacNcc = await DonHang.distinct('NCC', {
+      ...boLoc,
+      NCC: { $exists: true, $nin: ['', null] },
+      $or: [{ 'Số Tiền UNC': { $gt: 0 } }, { 'phieuUnc.0': { $exists: true } }]
+    }).maxTimeMS(10000);
+    const items = ketQua?.items || [];
+    const maNguon = items.map(item => ({
+      sourceOrderId: String(item._id),
+      sourceUncId: String(item.phieu?.maPhieu || 'cu')
+    }));
+    const daChuyen = maNguon.length ? await SupplierPayment.find({
+      $or: maNguon
+    }).select({ sourceOrderId: 1, sourceUncId: 1, _id: 0 }).lean() : [];
+    const khoaDaChuyen = new Set(daChuyen.map(item => `${item.sourceOrderId}|${item.sourceUncId}`));
+    items.forEach(item => {
+      item.phieu.daChuyenNcc = khoaDaChuyen.has(`${String(item._id)}|${String(item.phieu?.maPhieu || 'cu')}`);
+    });
     const soPhieu = ketQua?.tong?.[0]?.soPhieu || 0;
     return res.json({ success: true, data: {
-      items: ketQua?.items || [], page: trang, limit: gioiHan, total: soPhieu,
-      choDuyet: ketQua?.tong?.[0]?.choDuyet || 0, totalPages: Math.max(1, Math.ceil(soPhieu / gioiHan))
+      items, page: trang, limit: gioiHan, total: soPhieu,
+      choDuyet: ketQua?.tong?.[0]?.choDuyet || 0, totalPages: Math.max(1, Math.ceil(soPhieu / gioiHan)),
+      nccs: cacNcc.filter(Boolean).map(String).sort((a, b) => a.localeCompare(b, 'vi')).slice(0, 200)
     } });
   } catch (loi) {
     console.error('Lỗi tải danh sách UNC:', loi.message);
@@ -2121,6 +2157,69 @@ app.patch('/api/orders/:id/chi-tiet-san-pham', requireAuth, requirePermission('m
   }
 });
 
+app.post('/api/orders/:id/chi-tiet-san-pham', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    if (!hoTroNhieuSanPham) return res.status(503).json({ success: false, message: 'Chức năng đơn nhiều sản phẩm chưa được kích hoạt.' });
+    const user = await getAccessUser(req);
+    if (!user?.isActive || !canViewFinancialOrderFields(user)) return res.status(403).json({ success: false, message: 'Bạn không có quyền thêm sản phẩm vào đơn.' });
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã đơn không hợp lệ.' });
+    const boLoc = { ...buildOrderFilter({}, { scopeUser: user }), _id: req.params.id };
+    const don = await DonHang.findOne(boLoc).select({
+      chiTietSanPham: 1, lockedAt: 1, NCC: 1, 'Gói ': 1, 'Tên Sản Phẩm': 1,
+      'Loại Sản Phẩm': 1, 'Hình Thức': 1, 'Thành Tiền': 1, 'Thực Thu': 1,
+      'KH Thanh Toán': 1, 'Ngày KH thanh toán': 1, 'Thực Đóng Công Ty': 1, 'Thực Đóng NCC': 1,
+      'THỰC CÔNG NỢ CTY': 1, 'TÌNH TRẠNG': 1
+    }).lean();
+    if (!don) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
+    if (don.lockedAt && user.roleId?.name !== 'Admin' && !user.roleId?.permissions?.includes('manage_financials')) {
+      return res.status(423).json({ success: false, message: 'Đơn hàng đã khóa, cần quyền quản lý để bổ sung sản phẩm.' });
+    }
+    if (Array.isArray(don.chiTietSanPham)) {
+      const xem = locChiTietSanPhamTheoQuyen(don, user).chiTietSanPham;
+      const truongCan = ['maDong', 'maSanPham', 'tenSanPham', 'loaiSanPham', 'ncc', 'hinhThuc', 'soLuong', 'donViTinh', 'trangThai', 'phaiThuKhach', 'giaBan', 'giaDongCongTy', 'giaNoNcc', 'thanhToanKhach', 'thanhToanNcc'];
+      if (!xem || xem.some(dong => truongCan.some(truong => !Object.prototype.hasOwnProperty.call(dong, truong)))) {
+        return res.status(403).json({ success: false, message: 'Bạn không có quyền xem đủ thông tin để bổ sung sản phẩm.' });
+      }
+    }
+    const { chiTietSanPham, tong, dongMoi } = await chuanBiThemSanPham(don, req.body, SanPham);
+    if (Number(don['KH Thanh Toán'] || 0) !== tong.tatCa.khachDaThanhToan) {
+      return res.status(409).json({ success: false, message: 'Thanh toán khách không khớp khi chuyển đơn sang nhiều dòng. Vui lòng kiểm tra ngày và số tiền đã thanh toán.' });
+    }
+    const phienBan = [boLoc, { chiTietSanPham: don.chiTietSanPham === undefined ? { $exists: false } : don.chiTietSanPham }];
+    ['lockedAt', 'Thành Tiền', 'Thực Thu', 'KH Thanh Toán', 'Thực Đóng Công Ty', 'Thực Đóng NCC', 'THỰC CÔNG NỢ CTY'].forEach(truong => {
+      phienBan.push(don[truong] === undefined ? { [truong]: { $exists: false } } : { [truong]: don[truong] });
+    });
+    const capNhat = {
+      chiTietSanPham,
+      laDonNhieuSanPham: true,
+      'Thành Tiền': tong.tatCa.thanhTien,
+      'Thực Thu': tong.tatCa.phaiThuKhach,
+      'KH Thanh Toán': tong.tatCa.khachDaThanhToan,
+      'Còn lại': Math.max(0, tong.tatCa.phaiThuKhach - tong.tatCa.khachDaThanhToan),
+      'Thực Đóng Công Ty': tong.tatCa.thucDongCongTy,
+      'Thực Đóng NCC': tong.tatCa.thucDongCongTy,
+      'THỰC CÔNG NỢ CTY': tong.tatCa.congNoNcc
+    };
+    const luu = await DonHang.findOneAndUpdate({ $and: phienBan }, { $set: capNhat }, { new: true }).select({
+      chiTietSanPham: 1, laDonNhieuSanPham: 1, 'Thành Tiền': 1, 'Thực Thu': 1,
+      'KH Thanh Toán': 1, 'Còn lại': 1, 'Thực Đóng Công Ty': 1, 'Thực Đóng NCC': 1, 'THỰC CÔNG NỢ CTY': 1
+    }).lean();
+    if (!luu) return res.status(409).json({ success: false, message: 'Đơn hàng đã thay đổi. Vui lòng tải lại rồi thêm sản phẩm.' });
+    try {
+      await writeOrderAudit(don._id, req, 'CREATE', [
+        { field: `chiTietSanPham.${dongMoi.maDong}`, from: '', to: `${dongMoi.tenSanPham} • ${dongMoi.soLuong}` }
+      ], Array.isArray(don.chiTietSanPham) ? 'Bổ sung dòng sản phẩm' : 'Chuyển đơn sang nhiều dòng sản phẩm');
+    } catch (loi) {
+      console.error('Đã thêm sản phẩm nhưng không ghi được lịch sử:', loi.message);
+      return res.status(500).json({ success: false, message: 'Đã thêm sản phẩm nhưng không ghi được lịch sử. Vui lòng tải lại đơn.' });
+    }
+    return res.status(201).json({ success: true, data: sanitizeOrderForUser(luu, user) });
+  } catch (loi) {
+    if (!loi.statusCode) console.error('Lỗi bổ sung sản phẩm:', loi.message);
+    return res.status(loi.statusCode || 500).json({ success: false, message: loi.statusCode ? loi.message : 'Không thể bổ sung sản phẩm.' });
+  }
+});
+
 app.get('/api/orders/detail/:id', requireAuth, requirePermission('view_orders'), async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
@@ -2337,7 +2436,7 @@ app.patch('/api/orders/unc/:id/status', requireAuth, async (req, res) => {
     if (!order || !(Number(order['Số Tiền UNC']) > 0)) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu UNC.' });
     }
-    const updatedOrder = await luuKetQuaUncDonHangCu(DonHang, order, status, rejectionNote);
+    const updatedOrder = await luuKetQuaUncDonHangCu(DonHang, order, status, rejectionNote, req.auth?.username);
     if (!updatedOrder) return res.status(409).json({ success: false, message: 'Phiếu UNC hoặc đơn hàng đã thay đổi. Vui lòng tải lại.' });
     const changes = [{ field: 'Trạng Thái UNC', from: order['Trạng Thái UNC'] || 'Chờ Duyệt', to: status }];
     if (status === 'Đã Duyệt') {
@@ -2353,6 +2452,93 @@ app.patch('/api/orders/unc/:id/status', requireAuth, async (req, res) => {
     res.json({ success: true, data: locChiTietSanPhamTheoQuyen(updatedOrder.toObject(), accessUser) });
   } catch (error) {
     res.status(error.statusCode || 500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/orders/unc/:id/chuyen-ncc', requireAuth, requirePermission('manage_internal_finance'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
+    const maPhieu = String(req.body.maPhieu || '').trim();
+    const order = await DonHang.findById(req.params.id).select({
+      'Mã Đơn Hàng': 1, NCC: 1, 'Nhân Viên Đăng Ký': 1,
+      'Số Tiền UNC': 1, 'Ngày Thanh Toán UNC': 1, 'Trạng Thái UNC': 1,
+      'Tên Ngân Hàng UNC': 1, 'Mã Giao Dịch UNC': 1, 'Nội Dung UNC': 1, phieuUnc: 1
+    }).lean();
+    if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
+    const phieuMoi = maPhieu ? order.phieuUnc?.find(item => item.maPhieu === maPhieu) : null;
+    const phieu = phieuMoi
+      ? { soTien: phieuMoi.soTien, ngay: phieuMoi.ngay, trangThai: phieuMoi.trangThai, tenNganHang: phieuMoi.tenNganHang, maGiaoDich: phieuMoi.maGiaoDich, ghiChu: phieuMoi.ghiChu }
+      : maPhieu ? null : {
+          soTien: order['Số Tiền UNC'], ngay: order['Ngày Thanh Toán UNC'], trangThai: order['Trạng Thái UNC'],
+          tenNganHang: order['Tên Ngân Hàng UNC'], maGiaoDich: order['Mã Giao Dịch UNC'], ghiChu: order['Nội Dung UNC']
+        };
+    if (!phieu) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu UNC.' });
+    if (phieu.trangThai !== 'Đã Duyệt') return res.status(409).json({ success: false, message: 'Chỉ chuyển phiếu UNC đã duyệt sang Thanh Toán NCC.' });
+    const supplier = String(order.NCC || '').trim();
+    const nccChuan = supplier.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const nccDuocChuyen = new Set(['NEX', 'FPT', 'EASYINVOICEHUONG', 'WIN', 'CA2NCM', 'ICA', 'NCCA', 'WINCA', 'VIETTEL']);
+    if (!nccDuocChuyen.has(nccChuan)) return res.status(403).json({ success: false, message: 'NCC này chưa được phép chuyển từ UNC sang Thanh Toán NCC.' });
+    const amount = Number(phieu.soTien);
+    const paymentDate = String(phieu.ngay || '').trim();
+    const paymentPeriod = getPaymentPeriod(paymentDate, req.body.paymentPeriod);
+    if (!supplier || !paymentPeriod || !Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ success: false, message: 'Phiếu UNC thiếu NCC, ngày thanh toán hoặc số tiền hợp lệ.' });
+    }
+    const sourceOrderId = String(order._id);
+    const sourceUncId = maPhieu || 'cu';
+    const daChuyen = await SupplierPayment.exists({ sourceOrderId, sourceUncId });
+    if (daChuyen) return res.status(409).json({ success: false, message: 'Phiếu UNC này đã được chuyển sang Thanh Toán NCC.' });
+    const chiTiet = [
+      `Từ UNC đơn ${order['Mã Đơn Hàng'] || sourceOrderId}`,
+      phieu.tenNganHang,
+      phieu.maGiaoDich ? `GD: ${phieu.maGiaoDich}` : '',
+      phieu.ghiChu
+    ].filter(Boolean).join(' • ').slice(0, 2000);
+    const payment = await SupplierPayment.create({
+      supplier, amount, paymentDate, paymentPeriod,
+      employee: String(order['Nhân Viên Đăng Ký'] || '').trim(),
+      enteredBy: String(req.auth?.username || 'Hệ thống'),
+      paymentMethod: 'Chuyển khoản', note: chiTiet,
+      sourceOrderId, sourceUncId, createdBy: String(req.auth?.username || 'Hệ thống')
+    });
+    await writeOrderAudit(order._id, req, 'UPDATE', [
+      { field: 'UNC->NCC', from: 'Chưa chuyển', to: `${supplier}: ${amount} VNĐ (${paymentPeriod})` }
+    ], `Chuyển phiếu UNC ${sourceUncId === 'cu' ? order['Mã Đơn Hàng'] : sourceUncId} sang Thanh Toán NCC`);
+    return res.status(201).json({ success: true, data: payment });
+  } catch (loi) {
+    if (loi?.code === 11000) return res.status(409).json({ success: false, message: 'Phiếu UNC này đã được chuyển sang Thanh Toán NCC.' });
+    console.error('Lỗi chuyển UNC sang thanh toán NCC:', loi.message);
+    return res.status(500).json({ success: false, message: 'Không thể chuyển UNC sang Thanh Toán NCC.' });
+  }
+});
+
+app.get('/api/orders/unc/:id/history', requireAuth, async (req, res) => {
+  try {
+    const accessUser = await getAccessUser(req);
+    const role = accessUser?.roleId;
+    const admin = role?.name === 'Admin' || req.auth?.isSuperAdmin;
+    const xemDonMinh = orderScope(accessUser) === 'own' && role?.permissions?.includes('view_orders');
+    if (!accessUser?.isActive || (!admin && !role?.permissions?.includes('view_debts') && !xemDonMinh)) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền xem lịch sử UNC.' });
+    }
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
+    const order = await DonHang.findOne({
+      $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: req.params.id }]
+    }).select('_id').lean();
+    if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
+    const history = await OrderHistory.find({
+      orderId: order._id,
+      $or: [
+        { 'changes.field': { $regex: 'UNC|KH Thanh Toán|Còn lại|Thanh toán', $options: 'i' } },
+        { reason: { $regex: 'UNC|NCC', $options: 'i' } }
+      ]
+    }).sort({ changedAt: -1, _id: -1 }).limit(100).select({
+      changedBy: 1, changedAt: 1, action: 1, reason: 1, changes: 1, _id: 0
+    }).lean();
+    return res.json({ success: true, data: history });
+  } catch (loi) {
+    console.error('Lỗi tải lịch sử UNC:', loi.message);
+    return res.status(500).json({ success: false, message: 'Không thể tải lịch sử UNC.' });
   }
 });
 

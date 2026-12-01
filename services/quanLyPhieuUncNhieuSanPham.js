@@ -61,7 +61,7 @@ function taoPhieuUnc(danhSach, thongTin) {
   };
 }
 
-function xuLyPhieuUnc(danhSach, phieu, maPhieu, trangThai, lyDoTuChoi = '') {
+function xuLyPhieuUnc(danhSach, phieu, maPhieu, trangThai, lyDoTuChoi = '', nguoiDuyet = '') {
   kiemTraDanhSach(phieu);
   if (typeof maPhieu !== 'string' || !maPhieu.trim()) throw new Error('Mã phiếu UNC không hợp lệ.');
   const viTri = phieu.findIndex(item => item.maPhieu === maPhieu);
@@ -73,6 +73,7 @@ function xuLyPhieuUnc(danhSach, phieu, maPhieu, trangThai, lyDoTuChoi = '') {
   const ketQua = trangThai === 'Đã Duyệt'
     ? duyetPhieuUnc(danhSach, phieu[viTri])
     : { chiTietSanPham: danhSach, phieu: { ...phieu[viTri], trangThai, lyDoTuChoi: lyDoTuChoi.trim() } };
+  ketQua.phieu.nguoiDuyet = String(nguoiDuyet).trim().slice(0, 120);
   return {
     chiTietSanPham: ketQua.chiTietSanPham,
     phieuUnc: phieu.map((item, index) => index === viTri ? ketQua.phieu : item)

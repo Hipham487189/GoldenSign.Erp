@@ -23,13 +23,14 @@ function tinhThanhToanSauDuyet(don) {
   };
 }
 
-async function luuKetQuaUncDonHangCu(Order, don, trangThai, lyDoTuChoi) {
+async function luuKetQuaUncDonHangCu(Order, don, trangThai, lyDoTuChoi, nguoiDuyet = '') {
   if (don['Trạng Thái UNC'] === 'Đã Duyệt') {
     throw loiTrangThai('Phiếu UNC đã được duyệt và không thể xử lý lại.', 409);
   }
   const capNhat = {
     'Trạng Thái UNC': trangThai,
-    'Ghi Chú Từ Chối UNC': trangThai === 'Từ Chối' ? lyDoTuChoi : ''
+    'Ghi Chú Từ Chối UNC': trangThai === 'Từ Chối' ? lyDoTuChoi : '',
+    'Người Duyệt UNC': String(nguoiDuyet).trim().slice(0, 120)
   };
   if (trangThai === 'Đã Duyệt') {
     Object.assign(capNhat, tinhThanhToanSauDuyet(don));

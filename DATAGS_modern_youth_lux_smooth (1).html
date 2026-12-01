@@ -3671,8 +3671,8 @@ body.light-mode .status-completed { background: rgba(5, 150, 105, .1); color: #0
 body.light-mode .product-name-cell { color: #17324d; }
 .product-table th.product-name-col,
 .product-table td.product-name-col {
-  min-width: 320px;
-  width: 360px;
+  min-width: 260px;
+  width: 300px;
   white-space: normal;
   line-height: 1.45;
 }
@@ -4191,7 +4191,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.53</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.54</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4240,7 +4240,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn" onclick="toggleAiChat()" title="AI Trợ Lý"><i class="fa-solid fa-wand-magic-sparkles"></i><span class="chat-btn-label">AI Trợ Lý</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.53</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.54</span></div>
     </div>
   </div>
 
@@ -6000,7 +6000,38 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     function choPhepCongCu(ma) { const vaiTro = currentUser?.role; return duocXemMenuCongCu() && (vaiTro.name === 'Admin' || vaiTro.quyenCongCu?.[ma] !== false); }
     function applyMenuPermissions() { const permissions = currentUser?.role?.permissions || []; const menuRules = { 'menu-orders': 'view_orders', 'menu-giao-nhan': 'view_orders', 'menu-debts': 'view_debts', 'menu-ncc-debts': 'view_debts', 'menu-unc-management': 'view_debts', 'menu-employees': 'view_employees', 'menu-customers': 'view_customers', 'menu-notifications': 'view_notifications', 'menu-access': 'manage_users' }; Object.entries(menuRules).forEach(([menuId, permission]) => { const menu = document.getElementById(menuId); if (menu) menu.style.display = permissions.includes(permission) ? '' : 'none'; }); const menuCongCu = document.getElementById('menu-tools'); if (menuCongCu) menuCongCu.style.display = duocXemMenuCongCu() ? '' : 'none'; const customerDebtMenu = document.getElementById('menu-customer-debts'); const role = currentUser?.role; const canViewOwnDebt = Boolean(currentUser?.employee?.name && (role?.dataScopes?.orders === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(role?.name))); const uncMenu = document.getElementById('menu-unc-management'); if (uncMenu && canViewOwnDebt && permissions.includes('view_orders')) uncMenu.style.display = ''; if (customerDebtMenu) customerDebtMenu.style.display = permissions.includes('view_debts') || canViewOwnDebt ? '' : 'none'; const nccMenu = document.getElementById('menu-ncc-debts'); if (nccMenu && role?.name !== 'Admin') nccMenu.style.display = 'none'; capNhatSidebarAccordion(); }
     function canViewColumn(table, column) { if (currentUser?.role?.name === 'Admin') return true; const roleHidden = currentUser?.role?.hiddenColumns?.[table] || []; const userHidden = currentUser?.hiddenColumns?.[table] || []; return ![...roleHidden, ...userHidden].includes(column); }
-    const columnPermissionOptions = { orders: [['order','Mã đơn / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['company','Công ty / MST'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['finalCost','THỰC CÔNG NỢ CÔNG TY'],['status','Trạng thái'],['invoice','Hóa đơn'],['qr','QR'],['actions','Hành động']], debts: [['order','Đơn hàng / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['mst','MST'],['company','Tên công ty'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['paid','Đã thanh toán'],['debt','Còn nợ'],['status','Trạng thái']] };
+    const columnPermissionOptions = { orders: [['order','Mã đơn / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['company','Công ty / MST'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['finalCost','THỰC CÔNG NỢ CÔNG TY'],['status','Trạng thái'],['unc','UNC'],['invoice','Hóa đơn'],['qr','QR'],['actions','Hành động']], debts: [['order','Đơn hàng / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['mst','MST'],['company','Tên công ty'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['paid','Đã thanh toán'],['debt','Còn nợ'],['status','Trạng thái']] };
+
+    function trangThaiUncCuaDon(order) {
+      const trangThai = Array.isArray(order?.tomTatUnc) ? [...order.tomTatUnc] : [];
+      if (!order?.tomTatUnc && Number(order?.['Số Tiền UNC']) > 0) {
+        trangThai.push(order['Trạng Thái UNC'] || 'Chờ Duyệt');
+      }
+      if (!order?.tomTatUnc && Array.isArray(order?.phieuUnc)) {
+        order.phieuUnc.forEach(phieu => {
+          if (phieu?.trangThai) trangThai.push(phieu.trangThai);
+        });
+      }
+      if (!trangThai.length) return { nhan: 'Chưa gửi', lop: 'status-no', chiTiet: '', soLuong: 0 };
+      const dem = trangThai.reduce((ketQua, item) => {
+        ketQua[item] = (ketQua[item] || 0) + 1;
+        return ketQua;
+      }, {});
+      const uuTien = ['Chờ Duyệt', 'Đã Duyệt', 'Từ Chối'];
+      const nhom = uuTien.filter(item => dem[item]).map(item => dem[item] > 1 ? `${dem[item]} ${item}` : item);
+      return {
+        nhan: dem['Chờ Duyệt'] ? 'Chờ duyệt' : dem['Đã Duyệt'] ? 'Đã duyệt' : 'Từ chối',
+        lop: dem['Chờ Duyệt'] ? 'status-pending' : dem['Đã Duyệt'] ? 'status-yes' : 'status-no',
+        chiTiet: nhom.join(' · '),
+        soLuong: trangThai.length
+      };
+    }
+
+    function oTrangThaiUncCuaDon(order) {
+      const unc = trangThaiUncCuaDon(order);
+      const chiTiet = unc.soLuong > 1 ? `<span class="cell-sub">${escapeHtml(unc.chiTiet)}</span>` : '';
+      return `<td class="orders-col-unc"><span class="status-badge ${unc.lop}" title="${escapeHtml(unc.chiTiet)}">${unc.nhan}</span>${chiTiet}</td>`;
+    }
 
     async function login(event) {
       event.preventDefault();
@@ -6511,6 +6542,58 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         option.label = `${customer.code || 'KH'}${customer.phone ? ` - ${customer.phone}` : ''}`;
         datalist.appendChild(option);
       });
+    }
+
+    function populateDetailCustomerDatalist(items = allCustomers) {
+      const datalist = document.getElementById('detailCustomerDatalist');
+      if (!datalist) return;
+      datalist.replaceChildren();
+      (Array.isArray(items) ? items : []).slice(0, 20).forEach(customer => {
+        const option = document.createElement('option');
+        option.value = customer.name || '';
+        option.label = `${customer.code || 'KH'}${customer.phone ? ` - ${customer.phone}` : ''}`;
+        datalist.appendChild(option);
+      });
+    }
+
+    function dienKhachHangChiTiet(input) {
+      const ten = String(input?.value || '').trim().toLocaleLowerCase('vi');
+      const customer = allCustomers.find(item => String(item.name || '').trim().toLocaleLowerCase('vi') === ten);
+      if (!customer) return;
+      const gan = (field, value) => {
+        const control = document.querySelector(`#modalBody [data-field="${field}"]`);
+        if (control) control.value = String(value || '');
+      };
+      gan('SĐT', customer.phone);
+      gan('Email', customer.email);
+      gan('MST', customer.mst);
+      gan('Tên Công Ty ', customer.companyName || customer.company);
+      gan('Địa Chỉ Giao Nhận', customer.deliveryAddress);
+      gan('Địa Chỉ Công Ty', customer.address || customer.deliveryAddress);
+    }
+
+    function taiGoiYKhachHangChiTiet(input) {
+      clearTimeout(window.__detailCustomerSearchTimer);
+      const tuKhoa = String(input?.value || '').trim();
+      if (tuKhoa.length < 2) return populateDetailCustomerDatalist();
+      window.__detailCustomerSearchTimer = setTimeout(async () => {
+        try {
+          const params = new URLSearchParams({ q: tuKhoa, page: '1', limit: '20' });
+          const response = await fetch(`${API_CUSTOMERS_URL}?${params.toString()}`);
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tìm khách hàng.');
+          const khachHang = Array.isArray(result.data) ? result.data : [];
+          if (input.value.trim() !== tuKhoa) return;
+          khachHang.forEach(item => {
+            const viTri = allCustomers.findIndex(cu => String(cu._id) === String(item._id));
+            if (viTri >= 0) allCustomers[viTri] = item;
+            else allCustomers.push(item);
+          });
+          populateDetailCustomerDatalist(khachHang);
+        } catch (loi) {
+          console.warn('Không thể tải gợi ý khách hàng:', loi.message);
+        }
+      }, 350);
     }
 
     function fillCustomerFromList() {
@@ -11706,6 +11789,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           ${canViewColumn('orders','amount') ? '<th class="orders-col-amount" onclick="sortTable(\'Thành Tiền\')">Thành Tiền ↕</th>' : ''}
           ${canViewColumn('orders','finalCost') ? '<th class="orders-col-final-cost" onclick="sortTable(\'THỰC CÔNG NỢ CTY\')">THỰC CÔNG NỢ CÔNG TY ↕</th>' : ''}
           ${canViewColumn('orders','status') ? '<th class="orders-col-status" onclick="sortTable(\'TÌNH TRẠNG\')">Trạng Thái ↕</th>' : ''}
+          ${canViewColumn('orders','unc') ? '<th class="orders-col-unc">UNC</th>' : ''}
           ${canViewColumn('orders','invoice') ? '<th class="orders-col-invoice">Hóa Đơn</th>' : ''}
           ${canViewColumn('orders','qr') ? '<th class="orders-col-qr">QR</th>' : ''}
           ${canViewColumn('orders','actions') ? '<th class="orders-col-actions" style="text-align: center;">Hành Động</th>' : ''}
@@ -12431,6 +12515,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           canViewColumn('orders','amount') ? `<td class="orders-col-amount"><span class="cell-main">${parseMoneyValue(order['Thành Tiền']).toLocaleString('vi-VN')} đ</span></td>` : '',
           canViewColumn('orders','finalCost') ? `<td class="orders-col-final-cost"><span class="cell-main" style="color:#f59e0b;">${parseMoneyValue(order['THỰC CÔNG NỢ CTY'] ?? order['Thực Đóng Công Ty'] ?? 0).toLocaleString('vi-VN')} đ</span></td>` : '',
           canViewColumn('orders','status') ? `<td class="orders-col-status" style="position: relative;"><span class="status-badge status-clickable ${orderStatusBadgeClass(order['TÌNH TRẠNG'])}" onclick="openQuickStatusMenu(event, this, '${order._id}')" title="Bấm để đổi nhanh trạng thái">${escapeHtml(order['TÌNH TRẠNG'] || 'Mới')}</span>${paymentMethodControl}</td>` : '',
+          canViewColumn('orders','unc') ? oTrangThaiUncCuaDon(order) : '',
           canViewColumn('orders','invoice') ? window.renderSmartSignInvoiceCell(order, invoiceBadge, hasSmartSignInvoice, coQuyenSuaTrangThaiHoaDon(), ghiChuBadge) : '',
           canViewColumn('orders','qr') ? window.renderTransferQrCell(order._id, getTransferQrRecord(order._id)) : '',
           canViewColumn('orders','actions') ? `<td class="orders-col-actions" style="text-align: center; position: relative;"><div class="action-menu" onclick="event.stopPropagation();"><button class="action-btn" onclick="toggleActionMenu(this)"><i class="fa-solid fa-ellipsis-vertical"></i> Hành Động</button><div class="action-dropdown"><div class="action-item success" onclick="xuatHoaDonVina('${order._id}')"><i class="fa-solid fa-file-invoice"></i> Xuất Hóa Đơn</div><div class="action-item" onclick="baoThanhToanDonHang(event, '${order._id}')"><i class="fa-solid fa-bell"></i> Báo Thanh Toán</div><div class="action-item" onclick="showOrderHistory(event, '${order._id}')"><i class="fa-solid fa-clock-rotate-left"></i> Lịch Sử Đơn Hàng</div><div class="action-item" onclick="guiDonVaoChat('${order._id}')"><i class="fa-solid fa-comments"></i> Gửi vào Chat</div><div class="action-item" onclick="copyOrderCode('${order['Mã Đơn Hàng']}')"><i class="fa-solid fa-copy"></i> Copy Mã Đơn</div><div class="action-item" onclick="copyCustomerInfo('${order['Tên Khách Hàng']}', '${sdtVal}')"><i class="fa-solid fa-user"></i> Copy KH Info</div>${!isOrderLockedOrCompleted(order) ? `<div class="action-item danger" onclick="confirmDelete('${order._id}')"><i class="fa-solid fa-trash"></i> Xóa Đơn</div>` : ''}</div></div></td>` : ''
@@ -12707,6 +12792,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           ${canViewColumn('orders','amount') ? '<th class="orders-col-amount" onclick="sortTable(\'Thành Tiền\')">Thành Tiền ↕</th>' : ''}
           ${canViewColumn('orders','finalCost') ? '<th class="orders-col-final-cost" onclick="sortTable(\'THỰC CÔNG NỢ CTY\')">THỰC CÔNG NỢ CÔNG TY ↕</th>' : ''}
           ${canViewColumn('orders','status') ? '<th class="orders-col-status" onclick="sortTable(\'TÌNH TRẠNG\')">Trạng Thái ↕</th>' : ''}
+          ${canViewColumn('orders','unc') ? '<th class="orders-col-unc">UNC</th>' : ''}
           ${canViewColumn('orders','invoice') ? '<th class="orders-col-invoice">Hóa Đơn</th>' : ''}
           ${canViewColumn('orders','qr') ? '<th class="orders-col-qr">QR</th>' : ''}
           ${canViewColumn('orders','actions') ? '<th class="orders-col-actions" style="text-align: center;">Hành Động</th>' : ''}
@@ -12882,22 +12968,30 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       return ['GIATRUOCTHUE', 'GIACHUATHUE', 'GIASAUTHUE', 'SAUTHUE', 'THUCDONGCONGTY', 'THUCONGCONGTY', 'THUCCONGNOCTY'].includes(chuanHoaTenCotSanPham(tenTruong));
     }
 
-    function tieuDeCotSanPham(tenTruong) {
+    function lopCotSanPham(tenTruong, laTieuDe = false) {
       const chuan = chuanHoaTenCotSanPham(tenTruong);
-      const cls = laCotTienSanPham(tenTruong)
-        ? ' class="product-number-heading"'
-        : (['TENSANPHAM', 'GOI'].includes(chuan) ? ' class="product-name-col"' : '');
-      return `<th${cls}>${escapeHtml(tenTruong)}</th>`;
+      if (laCotTienSanPham(tenTruong)) return laTieuDe ? 'product-number-heading' : 'product-number-cell';
+      if (['TENSANPHAM', 'GOI'].includes(chuan)) return 'product-name-col';
+      if (chuan === 'NCC') return 'product-supplier-col';
+      if (chuan === 'HINHTHUC') return 'product-method-col';
+      return '';
+    }
+
+    function tieuDeCotSanPham(tenTruong) {
+      const classCot = lopCotSanPham(tenTruong, true);
+      return `<th${classCot ? ` class="${classCot}"` : ''}>${escapeHtml(tenTruong)}</th>`;
     }
 
     function oDuLieuSanPham(tenTruong, giaTri) {
       const hienThi = dinhDangGiaTriTruongSP(tenTruong, giaTri);
       const chuan = chuanHoaTenCotSanPham(tenTruong);
       const laCotTenSp = ['TENSANPHAM', 'GOI'].includes(chuan);
-      if (hienThi === '--') return `<td${laCotTienSanPham(tenTruong) ? ' class="product-number-cell"' : (laCotTenSp ? ' class="product-name-col"' : '')}>--</td>`;
+      const classCot = lopCotSanPham(tenTruong);
+      const thuocTinhClass = classCot ? ` class="${classCot}"` : '';
+      if (hienThi === '--') return `<td${thuocTinhClass}>--</td>`;
       if (laCotTenSp) return `<td class="product-name-col"><span class="product-name-cell">${escapeHtml(hienThi)}</span></td>`;
       if (chuan === 'LOAISANPHAM') return `<td><span class="product-type-chip">${escapeHtml(hienThi)}</span></td>`;
-      if (chuan === 'HINHTHUC') return `<td><span class="product-method-chip">${escapeHtml(hienThi)}</span></td>`;
+      if (chuan === 'HINHTHUC') return `<td${thuocTinhClass}><span class="product-method-chip">${escapeHtml(hienThi)}</span></td>`;
       if (['GIATRUOCTHUE', 'GIACHUATHUE', 'GIASAUTHUE', 'SAUTHUE'].includes(chuan)) {
         const so = Number(String(hienThi).replace(/,/g, ''));
         const text = Number.isFinite(so) ? `${so.toLocaleString('vi-VN')} đ` : hienThi;
@@ -12909,7 +13003,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         return `<td class="product-number-cell"><span class="product-company-cost">${escapeHtml(text)}</span></td>`;
       }
       if (/^ngày/i.test(tenTruong)) return `<td><span class="product-date">${escapeHtml(hienThi)}</span></td>`;
-      return `<td>${escapeHtml(hienThi)}</td>`;
+      return `<td${thuocTinhClass}>${escapeHtml(hienThi)}</td>`;
     }
 
     function renderFilteredProductRows() {
@@ -13595,6 +13689,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           canViewColumn('orders','amount') ? `<td class="orders-col-amount"><span class="cell-main">${parseMoneyValue(order['Thành Tiền']).toLocaleString('vi-VN')} đ</span></td>` : '',
           canViewColumn('orders','finalCost') ? `<td class="orders-col-final-cost"><span class="cell-main" style="color:#f59e0b;">${parseMoneyValue(order['THỰC CÔNG NỢ CTY'] ?? order['Thực Đóng Công Ty'] ?? 0).toLocaleString('vi-VN')} đ</span></td>` : '',
           canViewColumn('orders','status') ? `<td class="orders-col-status" style="position: relative;"><span class="status-badge status-clickable ${orderStatusBadgeClass(order['TÌNH TRẠNG'])}" onclick="openQuickStatusMenu(event, this, '${order._id}')" title="Bấm để đổi nhanh trạng thái">${escapeHtml(order['TÌNH TRẠNG'] || 'Mới')}</span>${paymentMethodControl}</td>` : '',
+          canViewColumn('orders','unc') ? oTrangThaiUncCuaDon(order) : '',
           canViewColumn('orders','invoice') ? window.renderSmartSignInvoiceCell(order, invoiceBadge, hasSmartSignInvoice, coQuyenSuaTrangThaiHoaDon(), ghiChuBadge) : '',
           canViewColumn('orders','qr') ? window.renderTransferQrCell(order._id, getTransferQrRecord(order._id)) : '',
           canViewColumn('orders','actions') ? `<td class="orders-col-actions" style="text-align: center; position: relative;"><div class="action-menu" onclick="event.stopPropagation();"><button class="action-btn" onclick="toggleActionMenu(this)"><i class="fa-solid fa-ellipsis-vertical"></i> Hành Động</button><div class="action-dropdown"><div class="action-item success" onclick="xuatHoaDonVina('${order._id}')"><i class="fa-solid fa-file-invoice"></i> Xuất Hóa Đơn</div><div class="action-item" onclick="baoThanhToanDonHang(event, '${order._id}')"><i class="fa-solid fa-bell"></i> Báo Thanh Toán</div><div class="action-item" onclick="showOrderHistory(event, '${order._id}')"><i class="fa-solid fa-clock-rotate-left"></i> Lịch Sử Đơn Hàng</div><div class="action-item" onclick="guiDonVaoChat('${order._id}')"><i class="fa-solid fa-comments"></i> Gửi vào Chat</div><div class="action-item" onclick="copyOrderCode('${order['Mã Đơn Hàng']}')"><i class="fa-solid fa-copy"></i> Copy Mã Đơn</div><div class="action-item" onclick="copyCustomerInfo('${order['Tên Khách Hàng']}', '${sdtVal}')"><i class="fa-solid fa-user"></i> Copy KH Info</div>${!isOrderLockedOrCompleted(order) ? `<div class="action-item danger" onclick="confirmDelete('${order._id}')"><i class="fa-solid fa-trash"></i> Xóa Đơn</div>` : ''}</div></div></td>` : ''
@@ -14463,7 +14558,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
 
     function bangChiTietSanPham(order) {
-      if (!Array.isArray(order.chiTietSanPham)) return '';
+      if (!Array.isArray(order.chiTietSanPham)) {
+        if (!coQuyenSuaDonChiTiet()) return '';
+        return `<div class="order-products-detail-card"><strong>Danh sách sản phẩm <span class="cell-sub">Đơn 1 sản phẩm</span></strong><div class="chi-tiet-dong-san-pham"></div><div class="detail-edit-only"><p class="cell-sub">Bổ sung sản phẩm để chuyển đơn này sang dạng nhập nhiều dòng.</p><button type="button" class="btn btn-primary" onclick="moThemDongSanPham()"><i class="fa-solid fa-plus"></i> Thêm dòng sản phẩm</button></div></div>`;
+      }
       const danhSach = order.chiTietSanPham;
       const vaiTro = currentUser?.role;
       const quyen = vaiTro?.permissions || [];
@@ -14531,7 +14629,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       return `<div class="order-products-detail-card"><strong>Danh sách sản phẩm <span class="cell-sub">${danhSach.length} dòng</span></strong>
         <div class="order-related-wrap" role="region" aria-label="Danh sách sản phẩm" tabindex="0"><table class="order-related-table"><thead><tr><th scope="col">STT</th>${tieuDe}${duocSuaDong ? '<th scope="col">Thao tác</th>' : ''}</tr></thead><tbody>${hang || `<tr><td colspan="${cacCot.length + 1 + (duocSuaDong ? 1 : 0)}">Chưa có sản phẩm.</td></tr>`}</tbody>${chanBang}</table></div>
         <div class="chi-tiet-dong-san-pham"></div>
-        ${duocSua ? `<div class="detail-edit-only"><p class="cell-sub">Nhập thực thu từng sản phẩm rồi lưu riêng. Đã thanh toán và UNC không thay đổi.</p><button type="button" class="btn btn-primary chi-tiet-luu-thuc-thu" onclick="luuThucThuChiTiet(this)" ${choPhepNhap ? '' : 'disabled'}>Lưu thực thu sản phẩm</button> <span class="chi-tiet-thuc-thu-loi" role="alert"></span></div>` : '<p class="cell-sub">Chi tiết sản phẩm chỉ xem.</p>'}</div>`;
+        ${duocSua ? `<div class="detail-edit-only"><p class="cell-sub">Nhập thực thu từng sản phẩm rồi lưu riêng. Đã thanh toán và UNC không thay đổi.</p><button type="button" class="btn btn-secondary" onclick="moThemDongSanPham()" ${choPhepNhap ? '' : 'disabled'}><i class="fa-solid fa-plus"></i> Thêm dòng sản phẩm</button> <button type="button" class="btn btn-primary chi-tiet-luu-thuc-thu" onclick="luuThucThuChiTiet(this)" ${choPhepNhap ? '' : 'disabled'}>Lưu thực thu sản phẩm</button> <span class="chi-tiet-thuc-thu-loi" role="alert"></span></div>` : '<p class="cell-sub">Chi tiết sản phẩm chỉ xem.</p>'}</div>`;
     }
 
     function coThayDoiDongSanPham(noiDung) {
@@ -14584,6 +14682,118 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     function coThanhToanChuaLuu(bang) {
       return [...bang.querySelectorAll('.thanh-toan-ngay, .thanh-toan-tien')].some(input => input.value);
+    }
+
+    function moThemDongSanPham() {
+      if (!dangSuaChiTietDon || !coQuyenSuaDonChiTiet() || !currentOrder) return;
+      const laDonNhieuSanPham = Array.isArray(currentOrder.chiTietSanPham);
+      const bang = document.querySelector('#modalBody .order-products-detail-card');
+      const noiDung = bang?.querySelector('.chi-tiet-dong-san-pham');
+      if (!noiDung) return;
+      const trangThai = [...ChiTietSanPhamTaoDon.cacTrangThai];
+      noiDung.innerHTML = `<dialog class="sua-san-pham-dialog" aria-labelledby="tieu-de-them-dong">
+        <div class="sua-san-pham-noi-dung">
+          <h2 id="tieu-de-them-dong">Bổ sung dòng sản phẩm</h2>
+          <div class="form-group"><label class="form-label" for="them-dong-tim-goi">Tìm gói sản phẩm</label><input id="them-dong-tim-goi" class="form-input them-dong-tim-goi" type="search" maxlength="100" placeholder="Nhập ít nhất 2 ký tự, VD: chữ ký số 3 năm"><span class="them-dong-tim-loi cell-sub" role="status"></span></div>
+          <div class="form-group" style="margin-top:.8rem"><label class="form-label" for="them-dong-goi">Gói dịch vụ</label><select id="them-dong-goi" class="form-select them-dong-goi"><option value="">-- Tìm và chọn gói --</option></select></div>
+          <div class="form-grid sua-san-pham-luoi" style="margin-top:1rem">
+            <div class="form-group"><label class="form-label" for="them-dong-so-luong">Số lượng</label><input id="them-dong-so-luong" class="form-input them-dong-so-luong" type="number" min="1" step="1" value="1"></div>
+            <div class="form-group"><label class="form-label" for="them-dong-thuc-thu">Phải thu khách (VNĐ)</label><input id="them-dong-thuc-thu" class="form-input them-dong-thuc-thu" type="number" min="0" step="1" value="0"></div>
+            <div class="form-group"><label class="form-label" for="them-dong-trang-thai">Trạng thái</label><select id="them-dong-trang-thai" class="form-select them-dong-trang-thai">${trangThai.map(item => `<option value="${escapeHtml(item)}" ${item === 'Đang Xử Lý' ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')}</select></div>
+            <div class="form-group"><label class="form-label" for="them-dong-don-vi">Đơn vị tính</label><input id="them-dong-don-vi" class="form-input them-dong-don-vi" maxlength="200" value="Gói"></div>
+          </div>
+          <span class="them-dong-loi" role="alert"></span>
+        </div>
+        <div class="sua-san-pham-actions"><button type="button" class="btn btn-secondary them-dong-huy">Hủy</button><button type="button" class="btn btn-primary them-dong-luu"><i class="fa-solid fa-plus"></i> Thêm dòng</button></div>
+      </dialog>`;
+      const hopThoai = noiDung.querySelector('dialog');
+      const tim = noiDung.querySelector('.them-dong-tim-goi');
+      const chonGoi = noiDung.querySelector('.them-dong-goi');
+      const thongBao = noiDung.querySelector('.them-dong-tim-loi');
+      const baoLoi = noiDung.querySelector('.them-dong-loi');
+      let sanPham = [];
+      let timer;
+      let maYeuCau = 0;
+      const dongHopThoai = () => {
+        clearTimeout(timer);
+        maYeuCau += 1;
+        hopThoai.close();
+        noiDung.innerHTML = '';
+      };
+      noiDung.querySelector('.them-dong-huy').addEventListener('click', dongHopThoai);
+      hopThoai.addEventListener('cancel', event => { event.preventDefault(); dongHopThoai(); });
+      tim.addEventListener('input', () => {
+        clearTimeout(timer);
+        const q = tim.value.trim();
+        const ma = ++maYeuCau;
+        if (q.length < 2) {
+          thongBao.textContent = 'Nhập ít nhất 2 ký tự để tìm gói.';
+          chonGoi.replaceChildren(new Option('-- Tìm và chọn gói --', ''));
+          return;
+        }
+        timer = setTimeout(async () => {
+          thongBao.textContent = 'Đang tìm...';
+          try {
+            const response = await fetch(`${API_SANPHAM_URL}/order-package-search?${new URLSearchParams({ q })}`);
+            const result = await response.json();
+            if (ma !== maYeuCau || !hopThoai.open) return;
+            if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tìm gói.');
+            sanPham = result.data.products || [];
+            chonGoi.replaceChildren(new Option(sanPham.length ? '-- Chọn gói --' : '-- Không có kết quả --', ''));
+            sanPham.forEach((item, index) => {
+              const ten = item['TÊN SẢN PHẨM'] || item['Tên Sản Phẩm'] || item['Gói '] || item.Gói || 'Gói cước';
+              const gia = parseMoneyValue(item['GIÁ SAU THUẾ'] ?? item['SAU THUẾ'] ?? item['Giá Sau Thuế'] ?? item['Gia Sau Thuế'] ?? item['Gia Sau Thue'] ?? 0);
+              chonGoi.add(new Option(`${ten} (${gia.toLocaleString('vi-VN')} đ)`, String(index)));
+            });
+            thongBao.textContent = result.data.hasMore ? 'Hiển thị 20 gói. Hãy nhập cụ thể hơn nếu cần.' : `${sanPham.length} kết quả.`;
+          } catch (loi) { if (ma === maYeuCau && hopThoai.open) thongBao.textContent = loi.message; }
+        }, 350);
+      });
+      chonGoi.addEventListener('change', () => {
+        const item = sanPham[Number(chonGoi.value)];
+        const soLuong = Math.max(1, Number(noiDung.querySelector('.them-dong-so-luong').value) || 1);
+        const gia = parseMoneyValue(item?.['GIÁ SAU THUẾ'] ?? item?.['SAU THUẾ'] ?? item?.['Giá Sau Thuế'] ?? item?.['Gia Sau Thuế'] ?? item?.['Gia Sau Thue'] ?? 0);
+        noiDung.querySelector('.them-dong-thuc-thu').value = gia * soLuong;
+      });
+      noiDung.querySelector('.them-dong-so-luong').addEventListener('input', () => chonGoi.dispatchEvent(new Event('change')));
+      noiDung.querySelector('.them-dong-luu').addEventListener('click', async event => {
+        const nut = event.currentTarget;
+        const item = sanPham[Number(chonGoi.value)];
+        const soLuong = Number(noiDung.querySelector('.them-dong-so-luong').value);
+        const phaiThuKhach = Number(noiDung.querySelector('.them-dong-thuc-thu').value);
+        if (!item?._id) { baoLoi.textContent = 'Vui lòng tìm và chọn gói sản phẩm.'; return; }
+        if (!Number.isSafeInteger(soLuong) || soLuong < 1 || !Number.isSafeInteger(phaiThuKhach) || phaiThuKhach < 0) {
+          baoLoi.textContent = 'Số lượng và phải thu phải là số nguyên hợp lệ.'; return;
+        }
+        nut.disabled = true;
+        try {
+          const response = await fetch(`${API_URL}/${encodeURIComponent(currentOrder._id)}/chi-tiet-san-pham`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              maSanPham: item._id, soLuong, phaiThuKhach,
+              donViTinh: noiDung.querySelector('.them-dong-don-vi').value,
+              trangThai: noiDung.querySelector('.them-dong-trang-thai').value
+            })
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.message || 'Không thể thêm sản phẩm.');
+          Object.assign(currentOrder, result.data);
+          const cached = allOrders.find(order => String(order._id) === String(currentOrder._id));
+          if (cached) Object.assign(cached, result.data);
+          banSaoChiTietDonGoc = JSON.parse(JSON.stringify(currentOrder));
+          orderPageCache.clear();
+          dongHopThoai();
+          ketXuathChiTietDonHangHienTai();
+          apDungCheDoSuaChiTiet(true);
+          showAppToast(laDonNhieuSanPham ? 'Đã bổ sung dòng sản phẩm.' : 'Đã chuyển đơn sang nhiều dòng sản phẩm.');
+        } catch (loi) {
+          baoLoi.textContent = loi.message;
+        } finally {
+          if (nut.isConnected) nut.disabled = false;
+        }
+      });
+      hopThoai.showModal();
+      tim.focus();
     }
 
     function moSuaDongSanPham(viTri) {
@@ -15036,6 +15246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           });
         }
         if (typeof body._syncOrderEditProductLock === 'function') body._syncOrderEditProductLock();
+        populateDetailCustomerDatalist();
       }
       if (toggleBtn) {
         toggleBtn.hidden = !coQuyenSuaDonChiTiet();
@@ -15101,6 +15312,11 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const inputEmployeeNames = [...new Set(allOrders.map(order => order['Nhân Viên Nhập Liệu']).filter(Boolean).map(value => String(value).trim()))].sort((a, b) => a.localeCompare(b, 'vi'));
       if (nvNhapVal && !inputEmployeeNames.includes(nvNhapVal)) inputEmployeeNames.unshift(nvNhapVal);
       const inputEmployeeOptions = inputEmployeeNames.map(name => `<option value="${escapeHtml(name)}" ${name === nvNhapVal ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
+      const tenNhanVienDangKy = [...new Set([
+        ...(Array.isArray(allEmployees) ? allEmployees.map(item => item?.name).filter(Boolean) : []),
+        ...(nvVal ? [nvVal] : [])
+      ])].sort((a, b) => a.localeCompare(b, 'vi'));
+      const nhanVienDangKyOptions = tenNhanVienDangKy.map(name => `<option value="${escapeHtml(name)}" ${name === nvVal ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
       const productType = currentOrder['LOẠI SẢN PHẨM'] || currentOrder['Loại Sản Phẩm'] || '';
       const currentStatus = currentOrder['TÌNH TRẠNG'] || 'Soạn Hồ Sơ';
       const normalizedMst = String(currentOrder['MST'] || '').replace(/\D/g, '');
@@ -15132,7 +15348,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           <div class="section-card-title"><i class="fa-solid fa-file-pen"></i> Thông Tin Đơn Hàng</div>
           <div class="form-grid order-basic-grid"><div class="form-group"><label class="form-label">Mã Đơn Hàng</label><input type="text" class="form-input" value="${escapeHtml(currentOrder['Mã Đơn Hàng'] || '')}" readonly></div>
           <div class="form-group"><label class="form-label">Ngày Đăng Ký (DD/MM/YYYY)</label><input type="text" class="form-input" value="${escapeHtml(currentOrder['Ngày Đăng Ký'] || '')}" data-field="Ngày Đăng Ký" disabled></div>
-          <div class="form-group"><label class="form-label">Người Đăng Ký</label><input type="text" class="form-input" value="${escapeHtml(nvVal)}" data-field="Nhân Viên Đăng Ký" disabled></div>
+          <div class="form-group"><label class="form-label">Người Đăng Ký</label><select class="form-select" data-field="Nhân Viên Đăng Ký" disabled><option value="">-- Chọn nhân viên --</option>${nhanVienDangKyOptions}</select></div>
           <div class="form-group"><label class="form-label">Nhân Viên Nhập</label><select class="form-select" data-field="Nhân Viên Nhập Liệu" disabled title="Dữ liệu lấy từ MongoDB, không thể chỉnh sửa"><option value="">-- Chọn nhân viên nhập liệu --</option>${inputEmployeeOptions}</select></div>
           <div class="form-group"><label class="form-label">Trạng Thái Đơn Hàng</label><select class="form-select order-status-select ${orderStatusBadgeClass(currentStatus)}" style="font-weight:700;color:${orderStatusColor(currentStatus)};" data-field="TÌNH TRẠNG" disabled onchange="this.className='form-select order-status-select ' + orderStatusBadgeClass(this.value); this.style.color = orderStatusColor(this.value); capNhatHienThiNutXoaDetail(this.value);">${statusOptions.map(status => `<option class="${orderStatusBadgeClass(status)}" style="font-weight:700;color:${orderStatusColor(status)};" value="${escapeHtml(status)}" ${status === currentStatus ? 'selected' : ''}>${escapeHtml(status)}</option>`).join('')}</select>${currentOrder.laDonNhieuSanPham || Array.isArray(currentOrder.chiTietSanPham) ? '<small class="cell-sub">Khi lưu trạng thái đơn mới, tất cả sản phẩm sẽ nhận trạng thái này.</small>' : ''}</div>
           <div class="form-group"><label class="form-label">Hình Thức Thanh Toán</label><select class="form-select payment-method-select ${paymentMethodBadgeClass(currentPaymentMethod)}" style="font-weight:700;color:${paymentMethodColor(currentPaymentMethod)};" data-field="Hình Thức Thanh Toán" disabled onchange="this.className='form-select payment-method-select ' + paymentMethodBadgeClass(this.value); this.style.color = paymentMethodColor(this.value);">${paymentMethodOptions.map(method => `<option class="${paymentMethodBadgeClass(method)}" style="font-weight:700;color:${paymentMethodColor(method)};" value="${escapeHtml(method)}" ${method === currentPaymentMethod ? 'selected' : ''}>${escapeHtml(method)}</option>`).join('')}</select></div>
@@ -15146,7 +15362,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <div class="form-group detail-address-field"><label class="form-label">Địa Chỉ Công Ty</label><input type="text" class="form-input" data-field="Địa Chỉ Công Ty" value="${escapeHtml(companyAddressVal)}" disabled></div>
             <div class="order-address-actions"><button type="button" class="btn btn-primary" id="orderCustomerHistoryButton" onclick="toggleOrderCustomerHistory()" title="Xem lịch sử mua hàng"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử mua hàng</button></div>
             <div class="detail-customer-divider" aria-hidden="true"></div>
-            <div class="form-group detail-contact-field"><label class="form-label">Tên Khách Hàng</label><input type="text" class="form-input" value="${escapeHtml(currentOrder['Tên Khách Hàng'] || '')}" data-field="Tên Khách Hàng" disabled></div>
+            <div class="form-group detail-contact-field"><label class="form-label">Tên Khách Hàng</label><input type="text" class="form-input" value="${escapeHtml(currentOrder['Tên Khách Hàng'] || '')}" data-field="Tên Khách Hàng" list="detailCustomerDatalist" oninput="taiGoiYKhachHangChiTiet(this)" onchange="dienKhachHangChiTiet(this)" disabled><datalist id="detailCustomerDatalist"></datalist></div>
             <div class="form-group detail-contact-field"><label class="form-label">Số Điện Thoại</label><input type="text" class="form-input" value="${escapeHtml(sdtVal)}" data-field="SĐT" disabled></div>
             ${hienEmail ? `<div class="form-group detail-contact-field"><label class="form-label">Email</label><input type="email" class="form-input" value="${escapeHtml(currentOrder.Email || '')}" data-field="Email" disabled></div>` : ''}
             <div class="form-group detail-address-field"><label class="form-label">Địa Chỉ Giao Nhận</label><input type="text" class="form-input" value="${escapeHtml(customerAddressVal)}" data-field="Địa Chỉ Giao Nhận" id="detailDeliveryAddress" disabled></div>
@@ -15312,6 +15528,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         ...order,
         chiTietSanPham: Array.isArray(order.chiTietSanPham) ? JSON.parse(JSON.stringify(order.chiTietSanPham)) : order.chiTietSanPham
       };
+      await Promise.all([
+        allEmployees.length ? Promise.resolve() : loadEmployees(),
+        allCustomers.length ? Promise.resolve() : loadCustomers()
+      ]);
       if (!currentOrder) return;
       banSaoChiTietDonGoc = JSON.parse(JSON.stringify(currentOrder));
       tepChiTietDaSua = new Set();
