@@ -44,8 +44,8 @@
 .order-check-body .oc-package-list { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.35; white-space: normal; }
 .order-check-body .oc-paid { width: 104px; min-height: 34px; padding: .3rem .45rem; text-align: right; font-size: .88rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .order-check-body th:nth-child(7), .order-check-body td:nth-child(7) { width: 118px; min-width: 118px; max-width: 118px; }
-.order-check-body td:nth-child(7), .order-check-body td:nth-child(8) { vertical-align: top; }
-.order-check-body .oc-payment-cell { display: flex; min-height: 34px; align-items: flex-start; }
+.order-check-body td:nth-child(7), .order-check-body td:nth-child(8) { vertical-align: middle; }
+.order-check-body .oc-payment-cell { display: flex; min-height: 34px; align-items: center; }
 .order-check-body .oc-customer-paid { color: #047857 !important; }
 .order-check-body .oc-payment-date { width: 145px; min-height: 34px; padding: .3rem .5rem; }
 .order-check-body .oc-amount-shortcuts { display: flex; width: 104px; flex-direction: column; align-items: flex-start; gap: .22rem; margin-top: .28rem; }

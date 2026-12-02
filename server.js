@@ -67,6 +67,7 @@ const { ngayHienTaiVietNam } = require('./services/ngayThongKe');
 const { batLichDongBoLenGoogleSheet, dongBoTatCaLenGoogleSheet, layTrangThaiDongBoLenSheet } = require('./services/dongBoLenGoogleSheet');
 const { ghiSauCapNhat } = require('./services/nhatKyCongCu');
 const { luuTepNang, docTepNang, laThamChieuTep } = require('./services/fileStorageService');
+const { truTokenChoDon, hoanTokenDon, dongTokenChoDon } = require('./services/tokenKho');
 
 const TRUONG_TEP_DON_HANG = ['Hợp Đồng / GDK', 'Xác Nhận/ BBBG', 'GPKD', 'CCCD', 'File tong', 'FILE ĐÍNH KÈM'];
 
@@ -174,6 +175,7 @@ app.use('/api/nhap-so-lieu', requireAuth, require('./routes/expense-rates'));
 app.use('/api/cong-no-kl-cu', requireAuth, require('./routes/cong-no-kl-cu'));
 app.use('/api/nhat-ky-cong-cu', requireAuth, require('./routes/nhat-ky-cong-cu'));
 app.use('/api/ai/huan-luyen', requireAuth, requireAdmin, aiHuanLuyenRoutes);
+app.use('/api/tokens', requireAuth, require('./routes/tokens'));
 
 app.post('/api/ai/chat', requireAuth, async (req, res) => {
   try {
@@ -1994,8 +1996,8 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
     } else {
       pipeline.push(
         { $match: { daBaoThanhToan: false, ...dieuKienDonCoSanPhamKichHoat() } },
-        { $addFields: { debtValue: orderDebtExpression(), actualReceiptValue: orderMoneyExpression('Thực Thu') } },
-        { $match: { $or: [{ debtValue: { $gt: 0 } }, { actualReceiptValue: 0 }] } }
+        { $addFields: { debtValue: orderDebtExpression() } },
+        { $match: { debtValue: { $gt: 0 } } }
       );
     }
     if (req.query.excludeCancelled === '1') pipeline.push({ $match: { 'TÌNH TRẠNG': { $not: /hủy|huỷ/i } } });
@@ -2542,6 +2544,9 @@ app.patch('/api/orders/unc/:id/status', requireAuth, async (req, res) => {
     const changes = [{ field: 'Trạng Thái UNC', from: order['Trạng Thái UNC'] || 'Chờ Duyệt', to: status }];
     if (status === 'Đã Duyệt') {
       changes.push(
+        ...(order['Thực Thu'] !== updatedOrder['Thực Thu']
+          ? [{ field: 'Thực Thu', from: order['Thực Thu'] ?? '', to: updatedOrder['Thực Thu'] ?? '' }]
+          : []),
         { field: 'KH Thanh Toán', from: order['KH Thanh Toán'] ?? 0, to: updatedOrder['KH Thanh Toán'] },
         { field: 'Còn lại', from: order['Còn lại'] ?? 0, to: updatedOrder['Còn lại'] },
         ...(order['Ngày KH thanh toán'] !== updatedOrder['Ngày KH thanh toán']
@@ -3142,6 +3147,9 @@ app.post('/api/orders/khach-hang-moi', requireAuth, requirePermission('manage_or
 });
 
 const xuLyTaoDon = async (req, res) => {
+  let daTruToken = false;
+  let maDonHangToken = '';
+  let donHangDaTao = false;
   try {
     const accessUser = await getAccessUser(req);
     if (!accessUser || !accessUser.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
@@ -3280,10 +3288,33 @@ const xuLyTaoDon = async (req, res) => {
     delete data.__v;
     if (typeof nenVaLuuCacTepDonHang === 'function') await nenVaLuuCacTepDonHang(data, data['Mã Đơn Hàng']);
     if (req.path !== '/api/orders/create-voi-khach-hang') await luuKhachHangTuDonHang(data, customerId);
+    if (dongTokenChoDon(data).length) {
+      const tenNhanVienDangKy = String(data['Nhân Viên Đăng Ký'] || '').trim();
+      let nhanVienTokenId = accessUser.employeeId?._id || null;
+      if (!tenNhanVienDangKy) throw new Error('Vui lòng chọn nhân viên đăng ký để sử dụng token chữ ký số.');
+      if (!accessUser.employeeId?.name || accessUser.employeeId.name.trim() !== tenNhanVienDangKy) {
+        const nhanVienDangKy = await Employee.findOne({
+          name: tenNhanVienDangKy,
+          isActive: { $ne: false }
+        }).select('_id').lean();
+        nhanVienTokenId = nhanVienDangKy?._id || null;
+      }
+      await truTokenChoDon(data, nhanVienTokenId, data['Mã Đơn Hàng']);
+      daTruToken = true;
+      maDonHangToken = data['Mã Đơn Hàng'];
+    }
     const order = await DonHang.create(data);
+    donHangDaTao = true;
     await writeOrderAudit(order._id, req, 'CREATE', [{ field: '*', from: '', to: 'Đơn hàng được tạo' }]);
     res.status(201).json({ success: true, data: sanitizeOrderForUser(order.toObject(), accessUser) });
   } catch (error) {
+    if (daTruToken && maDonHangToken && !donHangDaTao) {
+      try {
+        await hoanTokenDon(maDonHangToken);
+      } catch (hoanLoi) {
+        console.error('Không thể hoàn token sau khi tạo đơn thất bại:', hoanLoi.message);
+      }
+    }
     res.status(error.statusCode || 400).json({ success: false, message: error.message });
   }
 };

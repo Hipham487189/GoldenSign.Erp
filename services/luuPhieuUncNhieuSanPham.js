@@ -15,7 +15,8 @@ function xuLyDuLieu(ham) {
 
 async function docDon(Order, boLoc) {
   const don = await Order.findOne(boLoc).select({
-    chiTietSanPham: 1, phieuUnc: 1, 'Số Tiền UNC': 1, 'KH Thanh Toán': 1, 'Còn lại': 1
+    chiTietSanPham: 1, phieuUnc: 1, 'Số Tiền UNC': 1, 'Thực Thu': 1,
+    'KH Thanh Toán': 1, 'Còn lại': 1, 'Ngày KH thanh toán': 1
   }).lean();
   if (!don) throw loiTrangThai('Không tìm thấy đơn hàng.', 404);
   if (!Array.isArray(don.chiTietSanPham) || !don.chiTietSanPham.length) {
@@ -34,7 +35,7 @@ function dieuKienPhienBan(boLoc, don) {
       { chiTietSanPham: don.chiTietSanPham },
       don.phieuUnc === undefined ? { phieuUnc: { $exists: false } } : { phieuUnc: don.phieuUnc },
       don['Số Tiền UNC'] === undefined ? { 'Số Tiền UNC': { $exists: false } } : { 'Số Tiền UNC': don['Số Tiền UNC'] },
-      ...['KH Thanh Toán', 'Còn lại'].map(truong => don[truong] === undefined
+      ...['Thực Thu', 'KH Thanh Toán', 'Còn lại', 'Ngày KH thanh toán'].map(truong => don[truong] === undefined
         ? { [truong]: { $exists: false } } : { [truong]: don[truong] })
     ]
   };
@@ -133,7 +134,13 @@ async function luuKetQuaDuyetUnc(Order, boLoc, maPhieu, trangThai, lyDoTuChoi, n
     ketQua['Còn lại'] = Math.max(0, tong.phaiThuKhach - tong.khachDaThanhToan);
     ketQua['TÌNH TRẠNG'] = 'Đã Thanh Toán';
     ketQua['Hình Thức Thanh Toán'] = 'Chuyển Khoản';
-    if (phieuDaDuyet?.ngay) ketQua['Ngày KH thanh toán'] = phieuDaDuyet.ngay;
+    if (don['Thực Thu'] === undefined || don['Thực Thu'] === null || String(don['Thực Thu']).trim() === '') {
+      ketQua['Thực Thu'] = phieuDaDuyet.soTien;
+    }
+    if ((don['Ngày KH thanh toán'] === undefined || don['Ngày KH thanh toán'] === null || String(don['Ngày KH thanh toán']).trim() === '')
+        && phieuDaDuyet?.ngay) {
+      ketQua['Ngày KH thanh toán'] = phieuDaDuyet.ngay;
+    }
   }
   await ghiDon(Order, boLoc, don, ketQua);
   const phieu = ketQua.phieuUnc.find(item => item.maPhieu === maPhieu);

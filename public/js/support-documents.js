@@ -2,7 +2,7 @@
   const api = `${window.API_BASE_URL}/api/support-documents`;
   const allowed = new Set(['P','DIV','BR','SPAN','B','STRONG','I','EM','U','S','STRIKE','SUB','SUP','H1','H2','H3','H4','UL','OL','LI','A','TABLE','THEAD','TBODY','TR','TD','TH','HR','BLOCKQUOTE','IMG']);
   const styles = ['color','background-color','font-family','font-size','font-weight','font-style','text-decoration','text-align','margin','margin-top','margin-bottom','margin-left','line-height','border','border-left','border-radius','border-collapse','width','padding','vertical-align','max-width','display'];
-  let host, canManage = false, page = 1, totalPages = 1, query = '', items = [], topics = [], selected = null, dirty = false;
+  let host, canManage = false, page = 1, totalPages = 1, query = '', items = [], topics = [], selected = null, dirty = false, selectedTopic = '', searchTimer = null;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
   async function request(path, options) {
@@ -26,8 +26,10 @@
       const src = el.tagName === 'IMG' ? el.getAttribute('src') || '' : '';
       if (el.tagName === 'IMG' && !/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(src)) { el.remove(); return; }
       const attrs = ['colspan','rowspan'].map(name => [name, el.getAttribute(name)]).filter(([,v]) => /^\d{1,2}$/.test(v || ''));
+      const processClass = [...el.classList].filter(name => /^tl-process(?:-|$)/.test(name));
       [...el.attributes].forEach(attr => el.removeAttribute(attr.name));
       if (style.length) el.setAttribute('style', style.join(';'));
+      if (processClass.length) el.setAttribute('class', processClass.join(' '));
       if (el.tagName === 'A' && /^(https?:|mailto:)/i.test(href)) { el.setAttribute('href', href); el.target='_blank'; el.rel='noopener noreferrer'; }
       if (el.tagName === 'IMG') el.setAttribute('src', src);
       attrs.forEach(([name,value]) => el.setAttribute(name,value));
@@ -35,7 +37,33 @@
     return doc.body.innerHTML;
   }
 
-  function empty(message) { return `<div class="support-document-empty"><div><i class="fa-solid fa-book-open"></i><div>${esc(message)}</div></div></div>`; }
+  function empty(message) { return `<div class="support-document-empty"><div><i class="fa-regular fa-folder-open"></i><div>${esc(message)}</div></div></div>`; }
+
+  function summaryText(source) {
+    const doc = new DOMParser().parseFromString(String(source || ''), 'text/html');
+    return ((doc.body.querySelector('p')?.textContent || doc.body.textContent) || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function shortId(id) {
+    return String(id || '--').slice(-8).toUpperCase();
+  }
+
+  function iconForTopic(name) {
+    const value = String(name || '').toLowerCase();
+    if (/bhxh|bảo hiểm/.test(value)) return 'fa-shield-halved';
+    if (/đơn vị|chủ động|quy trình/.test(value)) return 'fa-briefcase';
+    if (/hóa đơn|công nợ|tài chính/.test(value)) return 'fa-file-invoice-dollar';
+    if (/nhân sự|nhân viên/.test(value)) return 'fa-user-group';
+    if (/khách hàng/.test(value)) return 'fa-address-card';
+    return 'fa-folder';
+  }
+
+  function articleOutline(doc) {
+    const parsed = new DOMParser().parseFromString(cleanHtml(doc.noiDung), 'text/html');
+    const headings = [...parsed.body.querySelectorAll('h1,h2,h3,h4')].map(node => node.textContent.trim()).filter(Boolean).slice(0, 6);
+    if (!headings.length) return '<span class="tl-outline-empty">Tài liệu đang hiển thị</span>';
+    return headings.map((heading, index) => `<button type="button" class="tl-outline-item" onclick="SupportDocuments.focusSection(${index})"><i class="fa-solid fa-angle-right"></i><span>${esc(heading)}</span></button>`).join('');
+  }
 
   async function render() {
     host.innerHTML = '<div class="loading-state"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải tài liệu...</div>';
@@ -44,6 +72,12 @@
       if (query) params.set('q',query);
       const [docs, cats] = await Promise.all([request(`/documents?${params}`),request('/topics')]);
       items=docs.data.items; page=docs.data.page; totalPages=docs.data.totalPages; topics=cats.data;
+      if (selectedTopic && !items.some(item => item.chuDe === selectedTopic)) selectedTopic = '';
+      if (!selected || !items.some(item => item._id === selected._id)) {
+        const first = items.find(item => !selectedTopic || item.chuDe === selectedTopic);
+        selected = first ? (await request(`/documents/${encodeURIComponent(first._id)}`)).data : null;
+        if (selected && !selectedTopic) selectedTopic = selected.chuDe || '';
+      }
       draw();
     } catch (error) {
       host.innerHTML=`<div class="loading-state" style="color:#dc2626;">${esc(error.message)} <button class="btn btn-secondary" onclick="window.SupportDocuments.render(document.getElementById('mainContainerBox'),window.SupportDocuments.options)">Thử lại</button></div>`;
@@ -54,18 +88,134 @@
     const groups=new Map();
     topics.forEach(topic=>groups.set(topic.ten,[]));
     items.forEach(item=>{const name=(item.chuDe||'Chung').trim()||'Chung';if(!groups.has(name))groups.set(name,[]);groups.get(name).push(item);});
-    const selectedTopic=selected?.chuDe;
-    const list=[...groups].map(([name,docs])=>`<details class="support-document-group" ${query||name===selectedTopic?'open':''}><summary><span><i class="fa-solid fa-folder"></i> ${esc(name)}</span><em>${docs.length}${canManage&&!docs.length&&topics.some(t=>t.ten===name)?` <button class="support-document-row-delete support-topic-delete" title="Xóa chủ đề" onclick="event.preventDefault();SupportDocuments.deleteTopic('${topics.find(t=>t.ten===name)._id}')"><i class="fa-solid fa-trash"></i></button>`:''}</em></summary>${docs.map(doc=>`<div class="support-document-row"><button class="support-document-card ${selected?._id===doc._id?'active':''}" onclick="SupportDocuments.open('${doc._id}')"><strong><i class="fa-regular fa-file-lines"></i> ${esc(doc.tieuDe)}</strong><small>Cập nhật ${doc.updatedAt?new Date(doc.updatedAt).toLocaleDateString('vi-VN'):'--'}</small></button>${canManage?`<button class="support-document-row-delete" title="Xóa tài liệu" onclick="SupportDocuments.deleteDoc('${doc._id}')"><i class="fa-solid fa-trash"></i></button>`:''}</div>`).join('')||'<div class="support-document-meta" style="padding:.7rem;">Chưa có tài liệu trong chủ đề này.</div>'}</details>`).join('');
-    host.innerHTML=`<div class="support-documents"><section class="support-documents-list"><form class="support-documents-search" onsubmit="event.preventDefault();SupportDocuments.search()"><input class="form-input" id="supportDocSearch" value="${esc(query)}" placeholder="Tìm tài liệu..." aria-label="Tìm tài liệu"><button class="btn btn-secondary"><i class="fa-solid fa-magnifying-glass"></i></button></form>${list||empty('Chưa có chủ đề hoặc tài liệu.') }<div class="support-documents-pagination"><button class="btn btn-secondary" ${page<=1?'disabled':''} onclick="SupportDocuments.page(-1)">Trước</button><span class="support-document-meta">Trang ${page}/${totalPages}</span><button class="btn btn-secondary" ${page>=totalPages?'disabled':''} onclick="SupportDocuments.page(1)">Sau</button></div></section><section class="support-document-detail">${selected?detailHtml(selected):empty('Chọn một tài liệu để xem nội dung.')}</section></div>`;
+    const activeTopic = selectedTopic;
+    const visibleItems = activeTopic ? items.filter(item => item.chuDe === activeTopic) : items;
+    const topicList = [...groups].map(([name,docs]) => `
+      <button type="button" class="tl-topic-item ${name===activeTopic?'active':''}" data-topic="${esc(name)}" onclick="SupportDocuments.selectTopic(this.dataset.topic)">
+        <i class="fa-solid ${iconForTopic(name)}"></i>
+        <span>${esc(name || 'Chung')}</span>
+        <em>${docs.length}</em>
+        ${canManage&&!docs.length&&topics.some(t=>t.ten===name)?`<i class="tl-topic-delete fa-solid fa-trash" title="Xóa chủ đề" onclick="event.stopPropagation();SupportDocuments.deleteTopic('${topics.find(t=>t.ten===name)._id}')"></i>`:''}
+      </button>`).join('');
+    const documentList = visibleItems.map(doc => `
+      <button type="button" class="tl-document-link ${selected?._id===doc._id?'active':''}" onclick="SupportDocuments.open('${doc._id}')">
+        <i class="fa-regular fa-file-lines"></i>
+        <span>${esc(doc.tieuDe)}</span>
+      </button>`).join('');
+    host.innerHTML=`
+      <div class="tl-hub">
+        <footer class="tl-hub-header">
+          <div class="tl-hub-brand">
+            <span class="tl-hub-logo"><i class="fa-solid fa-book-open"></i></span>
+            <span><strong>Tài liệu hỗ trợ</strong><small>GoldenSign ERP</small></span>
+          </div>
+          <form class="support-documents-search" onsubmit="event.preventDefault();SupportDocuments.search()">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input class="form-input" id="supportDocSearch" value="${esc(query)}" oninput="SupportDocuments.queueSearch(this.value)" placeholder="Tìm tài liệu, mã đơn vị, nghiệp vụ..." aria-label="Tìm tài liệu">
+            <kbd>⌘K</kbd>
+          </form>
+          <div class="tl-hub-actions">
+            ${canManage?`<button class="btn btn-secondary" onclick="SupportDocuments.createTopic()"><i class="fa-solid fa-folder-plus"></i> Tạo chủ đề</button><button class="btn btn-primary" onclick="SupportDocuments.edit()"><i class="fa-solid fa-plus"></i> Tạo tài liệu</button>`:`<button class="btn btn-primary" onclick="document.getElementById('supportDocSearch').focus()"><i class="fa-solid fa-magnifying-glass"></i> Tìm nhanh</button>`}
+          </div>
+        </footer>
+        <div class="tl-hub-grid">
+          <aside class="tl-sidebar">
+            <div class="tl-sidebar-heading"><span>Chủ đề</span>${canManage?`<button type="button" title="Tạo chủ đề" onclick="SupportDocuments.createTopic()"><i class="fa-solid fa-plus"></i></button>`:''}</div>
+            <button type="button" class="tl-topic-item ${!activeTopic?'active':''}" onclick="SupportDocuments.selectTopic('')"><i class="fa-solid fa-table-list"></i><span>Tất cả tài liệu</span><em>${items.length}</em></button>
+            <div class="tl-topic-list">${topicList||'<div class="tl-sidebar-empty">Chưa có chủ đề.</div>'}</div>
+            <div class="tl-document-list">${activeTopic?`<div class="tl-document-list-title">${esc(activeTopic)}</div>${documentList||'<div class="tl-sidebar-empty">Chưa có tài liệu.</div>'}`:''}</div>
+            <div class="tl-sidebar-footer"><span>Trang ${page}/${totalPages}</span><div><button ${page<=1?'disabled':''} onclick="SupportDocuments.page(-1)" title="Trang trước"><i class="fa-solid fa-chevron-left"></i></button><button ${page>=totalPages?'disabled':''} onclick="SupportDocuments.page(1)" title="Trang sau"><i class="fa-solid fa-chevron-right"></i></button></div></div>
+          </aside>
+          <main class="tl-reader">${selected?detailHtml(selected):empty('Chọn một tài liệu để xem nội dung.')}</main>
+          <aside class="tl-document-aside">${selected?asideHtml(selected):''}</aside>
+        </div>
+      </div>`;
   }
 
   function detailHtml(doc) {
-    return `<div class="support-document-meta">${esc(doc.chuDe||'Chung')} · Cập nhật ${doc.updatedAt?new Date(doc.updatedAt).toLocaleString('vi-VN'):'--'}</div><h2>${esc(doc.tieuDe)}</h2><div class="support-document-content tl-doc-rich">${cleanHtml(doc.noiDung)}</div>${canManage?`<div class="support-documents-header-actions" style="margin-top:1rem;"><button class="btn btn-secondary" onclick="SupportDocuments.edit('${doc._id}')"><i class="fa-solid fa-pen"></i> Chỉnh sửa</button><button class="btn btn-danger" onclick="SupportDocuments.deleteDoc('${doc._id}')"><i class="fa-solid fa-trash"></i> Xóa</button></div>`:''}`;
+    const description = summaryText(doc.noiDung).slice(0, 170);
+    const content = cleanHtml(doc.noiDung);
+    return `<article class="tl-article">
+      <div class="tl-article-topline">
+        <span class="tl-article-badge"><i class="fa-regular fa-circle-check"></i> Đã xác nhận</span>
+        <span class="tl-article-meta"><i class="fa-regular fa-clock"></i> ${doc.updatedAt?new Date(doc.updatedAt).toLocaleString('vi-VN'):'--'}</span>
+        ${canManage?`<div class="tl-reader-actions">
+          <button class="tl-reader-action" onclick="SupportDocuments.edit('${doc._id}')"><i class="fa-solid fa-pen"></i> Chỉnh sửa</button>
+          <button class="tl-reader-action is-danger" onclick="SupportDocuments.deleteDoc('${doc._id}')"><i class="fa-solid fa-trash"></i> Xóa</button>
+        </div>`:''}
+      </div>
+      <p class="tl-article-breadcrumb">${esc(doc.chuDe||'Chung')} <i class="fa-solid fa-chevron-right"></i> ${esc(doc.tieuDe)}</p>
+      <h1>${esc(doc.tieuDe)}</h1>
+      ${description?`<p class="tl-article-intro">${esc(description)}${summaryText(doc.noiDung).length>170?'…':''}</p>`:''}
+      <div class="tl-article-content tl-doc-rich">${content}</div>
+      <footer class="tl-article-footer">
+        <span><i class="fa-regular fa-circle-check"></i> Nội dung được lưu trong hệ thống</span>
+      </footer>
+    </article>`;
+  }
+
+  function asideHtml(doc) {
+    const lichSuCapNhat = Array.isArray(doc.lichSuCapNhat) ? doc.lichSuCapNhat : [];
+    const luotXem = Array.isArray(doc.luotXem) ? [...doc.luotXem].sort((a, b) => new Date(b.xemLanCuoi) - new Date(a.xemLanCuoi)) : [];
+    const historyHtml = lichSuCapNhat.length
+      ? [...lichSuCapNhat].reverse().map((entry, index) => `
+        <div class="tl-history-row ${index === 0 ? 'is-latest' : ''}">
+          <span class="tl-history-dot"></span>
+          <div>
+            <strong>${entry.thoiGian ? new Date(entry.thoiGian).toLocaleString('vi-VN') : '--'}</strong>
+            <small><i class="fa-regular fa-user"></i> ${esc(entry.nguoiCapNhat || 'Hệ thống')}</small>
+          </div>
+        </div>`).join('')
+      : `<div class="tl-history-row is-latest"><span class="tl-history-dot"></span><div><strong>${doc.updatedAt ? new Date(doc.updatedAt).toLocaleString('vi-VN') : '--'}</strong><small><i class="fa-regular fa-user"></i> ${esc(doc.nguoiCapNhat || 'Hệ thống')}</small></div></div>`;
+    return `<section class="tl-aside-card">
+      <div class="tl-aside-title"><i class="fa-solid fa-bars-staggered"></i> Trong tài liệu này</div>
+      <div class="tl-outline">${articleOutline(doc)}</div>
+    </section>
+    <section class="tl-aside-card">
+      <div class="tl-aside-title"><i class="fa-solid fa-file-circle-check"></i> Thông tin</div>
+      <dl class="tl-document-info">
+        <div><dt>Chủ đề</dt><dd>${esc(doc.chuDe||'Chung')}</dd></div>
+        <div><dt>Mã tài liệu</dt><dd>#${shortId(doc._id)}</dd></div>
+        <div><dt>Người cập nhật</dt><dd>${esc(doc.nguoiCapNhat||'Hệ thống')}</dd></div>
+        <div><dt>Cập nhật</dt><dd>${doc.updatedAt?new Date(doc.updatedAt).toLocaleDateString('vi-VN'):'--'}</dd></div>
+        <div><dt>Số lần cập nhật</dt><dd>${lichSuCapNhat.length || 1} lần</dd></div>
+        <div><dt>Lượt xem</dt><dd>${Number(doc.tongLuotXem || 0).toLocaleString('vi-VN')} lượt</dd></div>
+      </dl>
+    </section>
+    <section class="tl-aside-card tl-view-card">
+      <div class="tl-aside-title"><i class="fa-solid fa-eye"></i> Người đã xem</div>
+      <div class="tl-view-summary"><strong>${luotXem.length}</strong><span>người truy cập tài liệu</span></div>
+      <div class="tl-view-list">${luotXem.length ? luotXem.slice(0, 10).map(item => `
+        <div class="tl-view-row">
+          <span class="tl-view-avatar">${esc(String(item.tenNguoiXem || '?').trim().charAt(0).toUpperCase())}</span>
+          <div><strong>${esc(item.tenNguoiXem || 'Người dùng')}</strong><small>${Number(item.soLuotXem || 0)} lượt · ${item.xemLanCuoi ? new Date(item.xemLanCuoi).toLocaleString('vi-VN') : '--'}</small></div>
+        </div>`).join('') : '<div class="tl-outline-empty">Chưa có lượt xem.</div>'}</div>
+    </section>
+    <section class="tl-aside-card tl-history-card">
+      <div class="tl-aside-title"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử cập nhật</div>
+      <div class="tl-history-list">${historyHtml}</div>
+    </section>`;
   }
 
   async function open(id) {
-    try { const result=await request(`/documents/${encodeURIComponent(id)}`);selected=result.data;draw(); }
+    try { const result=await request(`/documents/${encodeURIComponent(id)}`);selected=result.data;selectedTopic=selected.chuDe||'';draw(); }
     catch(error) { alert(error.message); }
+  }
+
+  async function selectTopic(name) {
+    selectedTopic = String(name || '');
+    const item = selectedTopic ? items.find(doc => doc.chuDe === selectedTopic) : items[0];
+    if (item && item._id !== selected?._id) {
+      try { selected = (await request(`/documents/${encodeURIComponent(item._id)}`)).data; }
+      catch (error) { alert(error.message); return; }
+    }
+    if (!item) selected = null;
+    draw();
+  }
+
+  function focusSection(index) {
+    const headings = [...host.querySelectorAll('.tl-article-content h1,.tl-article-content h2,.tl-article-content h3,.tl-article-content h4')];
+    headings[index]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   async function createTopic() {
@@ -215,6 +365,7 @@
             <button type="button" data-pop="link" title="Chèn liên kết"><i class="fa-solid fa-link"></i> Link</button>
           </div>
           <button type="button" data-callout title="Chèn hộp lưu ý"><i class="fa-regular fa-lightbulb"></i> Lưu ý</button>
+          <div class="tl-tb-color-wrap"><button type="button" class="tl-process-menu-btn" data-pop="process" title="Chèn sơ đồ quy trình"><i class="fa-solid fa-diagram-project"></i> Quy trình <i class="fa-solid fa-chevron-down"></i></button></div>
           <button type="button" data-hr title="Chèn đường kẻ ngang"><i class="fa-solid fa-minus"></i></button>
         </div>
       </div>
@@ -472,6 +623,64 @@
             sw.onclick = () => applyColor(sw.dataset.color);
           });
           pop.querySelector('input[type=color]').onchange = ev => applyColor(ev.target.value);
+        } else if (type === 'process') {
+          pop.innerHTML = `
+            <div class="tl-popover-form tl-process-form">
+              <label>Tên quy trình <input type="text" id="tlProcessTitle" maxlength="120" placeholder="VD: Quy trình tiếp nhận hồ sơ"></label>
+              <label>Chọn mẫu quy trình
+                <div class="tl-process-template-grid">
+                  <button type="button" class="tl-process-template active" data-layout="vertical"><i class="fa-solid fa-arrow-down-long"></i><span>Quy trình dọc</span></button>
+                  <button type="button" class="tl-process-template" data-layout="horizontal"><i class="fa-solid fa-arrow-right-long"></i><span>Quy trình ngang</span></button>
+                  <button type="button" class="tl-process-template" data-layout="cards"><i class="fa-solid fa-table-cells-large"></i><span>Thẻ nhiều cột</span></button>
+                  <button type="button" class="tl-process-template" data-layout="timeline"><i class="fa-solid fa-timeline"></i><span>Dòng thời gian</span></button>
+                  <button type="button" class="tl-process-template" data-layout="checklist"><i class="fa-solid fa-list-check"></i><span>Checklist</span></button>
+                  <button type="button" class="tl-process-template" data-layout="branch"><i class="fa-solid fa-code-branch"></i><span>Phân nhánh</span></button>
+                </div>
+                <input type="hidden" id="tlProcessLayout" value="vertical">
+              </label>
+              <label>Các bước <textarea id="tlProcessSteps" rows="7" maxlength="3000" placeholder="Mỗi dòng là một bước&#10;1. Tiếp nhận hồ sơ&#10;2. Kiểm tra giấy tờ&#10;3. Xử lý và phản hồi"></textarea></label>
+              <div class="tl-popover-actions">
+                <button type="button" class="tl-popover-btn" data-close>Đóng</button>
+                <button type="button" class="tl-popover-btn primary" data-insert>Chèn quy trình</button>
+              </div>
+            </div>
+          `;
+          pop.querySelectorAll('[data-layout]').forEach(button => {
+            button.onclick = () => {
+              pop.querySelectorAll('[data-layout]').forEach(item => item.classList.remove('active'));
+              button.classList.add('active');
+              pop.querySelector('#tlProcessLayout').value = button.dataset.layout;
+            };
+          });
+          pop.querySelector('[data-close]').onclick = closePopovers;
+          pop.querySelector('[data-insert]').onclick = () => {
+            const title = pop.querySelector('#tlProcessTitle').value.trim();
+            const layout = pop.querySelector('#tlProcessLayout').value;
+            const steps = pop.querySelector('#tlProcessSteps').value.split(/\r?\n/).map(item => item.replace(/^\s*\d+[.)-]\s*/, '').trim()).filter(Boolean).slice(0, 20);
+            if (!title || !steps.length) {
+              alert('Vui lòng nhập tên quy trình và ít nhất một bước.');
+              return;
+            }
+            const stepHtml = steps.map((step, index) => {
+              if (['vertical', 'horizontal'].includes(layout)) {
+                return `${index ? `<div class="tl-process-arrow">${layout === 'horizontal' ? '→' : '↓'}</div>` : ''}<div class="tl-process-step"><span class="tl-process-number">${index + 1}</span><span class="tl-process-text">${esc(step)}</span></div>`;
+              }
+              if (layout === 'timeline') {
+                return `<div class="tl-process-step"><span class="tl-process-number">${index + 1}</span><span class="tl-process-text"><b>Bước ${index + 1}</b>${esc(step)}</span></div>`;
+              }
+              if (layout === 'checklist') {
+                return `<div class="tl-process-step"><span class="tl-process-number">✓</span><span class="tl-process-text">${esc(step)}</span></div>`;
+              }
+              if (layout === 'branch') {
+                return `<div class="tl-process-step"><span class="tl-process-number">${index + 1}</span><span class="tl-process-text">${esc(step)}</span></div>`;
+              }
+              return `<div class="tl-process-step"><span class="tl-process-number">${String(index + 1).padStart(2, '0')}</span><span class="tl-process-text"><b>Bước ${index + 1}</b>${esc(step)}</span></div>`;
+            }).join('');
+            restoreSelection();
+            document.execCommand('insertHTML', false, `<div class="tl-process-flow tl-process-flow-${layout}"><div class="tl-process-title">◆ ${esc(title)}</div><div class="tl-process-steps">${stepHtml}</div><div class="tl-process-end">✓ Hoàn thành quy trình</div></div><p><br></p>`);
+            markDirty();
+            closePopovers();
+          };
         } else if (type === 'table') {
           pop.innerHTML = `
             <div class="tl-popover-form">
@@ -594,13 +803,23 @@
     };
   }
 
-  function search(){query=document.getElementById('supportDocSearch').value.trim();page=1;render();}
+  function search(){
+    clearTimeout(searchTimer);
+    query=document.getElementById('supportDocSearch').value.trim();
+    page=1;
+    selectedTopic='';
+    selected=null;
+    render();
+  }
+  function queueSearch(value){
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(()=>{query=String(value||'').trim();page=1;selectedTopic='';selected=null;render();},350);
+  }
   function changePage(delta){page=Math.max(1,Math.min(totalPages,page+delta));render();}
   function init(container, options={}) {
     host=container;canManage=Boolean(options.canManage);window.SupportDocuments.options=options;
     document.getElementById('supportDocumentsHeaderAction')?.remove();
-    if (canManage) document.querySelector('.page-heading-copy')?.insertAdjacentHTML('beforeend','<div id="supportDocumentsHeaderAction" class="support-documents-header-actions"><button class="btn btn-secondary" onclick="SupportDocuments.createTopic()"><i class="fa-solid fa-folder-plus"></i> Tạo chủ đề</button><button class="btn btn-primary" onclick="SupportDocuments.edit()"><i class="fa-solid fa-plus"></i> Tạo tài liệu</button></div>');
     render();
   }
-  window.SupportDocuments={render:init,open,edit,deleteTopic,deleteDoc,createTopic,search,page:changePage,options:{}};
+  window.SupportDocuments={render:init,open,edit,deleteTopic,deleteDoc,createTopic,search,queueSearch,selectTopic,focusSection,page:changePage,options:{}};
 })();
