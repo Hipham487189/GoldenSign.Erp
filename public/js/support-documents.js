@@ -26,7 +26,7 @@
       const src = el.tagName === 'IMG' ? el.getAttribute('src') || '' : '';
       if (el.tagName === 'IMG' && !/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(src)) { el.remove(); return; }
       const attrs = ['colspan','rowspan'].map(name => [name, el.getAttribute(name)]).filter(([,v]) => /^\d{1,2}$/.test(v || ''));
-      const processClass = [...el.classList].filter(name => /^tl-process(?:-|$)/.test(name));
+      const processClass = [...el.classList].filter(name => /^tl-(?:process|text-box)(?:-|$)/.test(name) || /^fa(?:-|$)/.test(name) || /^(?:fas|far|fab)$/.test(name));
       [...el.attributes].forEach(attr => el.removeAttribute(attr.name));
       if (style.length) el.setAttribute('style', style.join(';'));
       if (processClass.length) el.setAttribute('class', processClass.join(' '));
@@ -364,7 +364,7 @@
           <div class="tl-tb-color-wrap">
             <button type="button" data-pop="link" title="Chèn liên kết"><i class="fa-solid fa-link"></i> Link</button>
           </div>
-          <button type="button" data-callout title="Chèn hộp lưu ý"><i class="fa-regular fa-lightbulb"></i> Lưu ý</button>
+          <div class="tl-tb-color-wrap"><button type="button" data-pop="textBox" title="Chèn khung văn bản"><i class="fa-regular fa-square-plus"></i> Khung chữ <i class="fa-solid fa-chevron-down"></i></button></div>
           <div class="tl-tb-color-wrap"><button type="button" class="tl-process-menu-btn" data-pop="process" title="Chèn sơ đồ quy trình"><i class="fa-solid fa-diagram-project"></i> Quy trình <i class="fa-solid fa-chevron-down"></i></button></div>
           <button type="button" data-hr title="Chèn đường kẻ ngang"><i class="fa-solid fa-minus"></i></button>
         </div>
@@ -573,13 +573,6 @@
       input.click();
     };
 
-    toolbarEl.querySelector('[data-callout]').onclick = () => {
-      closePopovers();
-      pageEl.focus();
-      document.execCommand('insertHTML', false, '<blockquote style="border-left:4px solid #0d9488;background-color:#f0fdfa;padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0;"><b>Lưu ý:</b> Nhập nội dung ghi chú quan trọng tại đây...</blockquote><p><br></p>');
-      markDirty();
-    };
-
     toolbarEl.querySelector('[data-hr]').onclick = () => {
       closePopovers();
       pageEl.focus();
@@ -601,7 +594,29 @@
         pop.className = 'tl-tb-popover';
         pop.onclick = ev => ev.stopPropagation();
 
-        if (type === 'foreColor' || type === 'hiliteColor') {
+        if (type === 'textBox') {
+          const boxes = [
+            { key: 'info', icon: 'circle-info', title: 'Thông tin', sub: 'Nền xanh, phù hợp hướng dẫn' },
+            { key: 'success', icon: 'circle-check', title: 'Thành công', sub: 'Nền xanh lá, kết quả đạt' },
+            { key: 'warning', icon: 'triangle-exclamation', title: 'Cảnh báo', sub: 'Nền vàng, cần chú ý' },
+            { key: 'danger', icon: 'circle-exclamation', title: 'Quan trọng', sub: 'Nền đỏ, không được bỏ sót' },
+            { key: 'purple', icon: 'lightbulb', title: 'Mẹo sử dụng', sub: 'Nền tím, ghi chú hỗ trợ' },
+            { key: 'neutral', icon: 'note-sticky', title: 'Ghi chú', sub: 'Nền xám, thông tin phụ' }
+          ];
+          pop.classList.add('tl-text-box-popover');
+          pop.innerHTML = `<div class="tl-text-box-grid">${boxes.map(box => `<button type="button" class="tl-text-box-choice ${box.key}" data-box="${box.key}"><span class="tl-text-box-choice-icon"><i class="fa-solid fa-${box.icon}"></i></span><span><b>${box.title}</b><small>${box.sub}</small></span></button>`).join('')}</div>`;
+          pop.querySelectorAll('[data-box]').forEach(choice => {
+            choice.onmousedown = ev => ev.preventDefault();
+            choice.onclick = () => {
+              const key = choice.dataset.box;
+              const selected = boxes.find(item => item.key === key);
+              restoreSelection();
+              document.execCommand('insertHTML', false, `<div class="tl-text-box tl-text-box-${key}"><div class="tl-text-box-icon"><i class="fa-solid fa-${selected.icon}"></i></div><div class="tl-text-box-body"><b>${selected.title}</b><p>Nhập nội dung tại đây...</p></div></div><p><br></p>`);
+              markDirty();
+              closePopovers();
+            };
+          });
+        } else if (type === 'foreColor' || type === 'hiliteColor') {
           pop.innerHTML = `
             <div class="tl-color-grid">
               ${palette.map(c => `<button type="button" class="tl-color-swatch" data-color="${c}" style="background:${c};"></button>`).join('')}

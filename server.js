@@ -176,6 +176,7 @@ app.use('/api/cong-no-kl-cu', requireAuth, require('./routes/cong-no-kl-cu'));
 app.use('/api/nhat-ky-cong-cu', requireAuth, require('./routes/nhat-ky-cong-cu'));
 app.use('/api/ai/huan-luyen', requireAuth, requireAdmin, aiHuanLuyenRoutes);
 app.use('/api/tokens', requireAuth, require('./routes/tokens'));
+app.use('/api/contracts', requireAuth, require('./routes/contracts'));
 
 app.post('/api/ai/chat', requireAuth, async (req, res) => {
   try {

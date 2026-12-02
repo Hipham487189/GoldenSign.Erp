@@ -162,6 +162,9 @@ const API_RESOURCES = [
   ['/api/payments', 'internalFinance'],
   ['/api/orders/unc', 'orders'],
   ['/api/tokens', 'internalFinance'],
+  ['/api/contracts/templates', 'orders'],
+  ['/api/contracts/customers', 'customers'],
+  ['/api/contracts/products', 'orders'],
   ['/api/orders', 'orders'],
   ['/api/sanpham', 'products'],
   ['/api/customers', 'customers'],
@@ -217,6 +220,7 @@ const MODEL_RESOURCES = {
   SupplierDebtSnapshot: 'internalFinance',
   TokenKho: 'internalFinance',
   TokenGiaoDich: 'internalFinance',
+  MauTaiLieu: 'orders',
   ThietLapLuongNhanVien: 'internalFinance',
   ExpenseRate: 'internalFinance',
   SoGhiChu: 'tasks'
