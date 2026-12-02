@@ -112,9 +112,26 @@
         ? '<span class="token-received-badge"><i class="fa-solid fa-check"></i> Đã nhập</span>'
         : '';
     const unc = item.loai === 'NHAP'
-      ? `<button class="token-link-btn compact ${coUnc ? 'has-unc' : 'no-unc'}" onclick="moCapNhatUnc('${item._id}')">${coUnc ? 'UNC' : 'Chưa UNC'}</button>`
+      ? `<button class="token-link-btn compact ${coUnc ? 'has-unc' : 'no-unc'}" onclick="moCapNhatUnc('${item._id}')"><i class="fa-solid fa-file-invoice"></i> ${coUnc ? 'Xem UNC' : 'Thêm UNC'}</button>`
       : '';
-    return `<div class="token-recent-row ${choNhan ? 'is-pending' : ''}"><span class="token-activity-icon ${item.loai.toLowerCase()}"><i class="fa-solid ${item.loai === 'NHAP' ? 'fa-arrow-down' : item.loai === 'SU_DUNG' ? 'fa-bolt' : 'fa-arrow-right'}"></i></span><div><strong>${nhanLoai[item.loai]}${choNhan ? ' · <span class="token-receive-badge">Chờ Nhận</span>' : ''}</strong><span>${escapeHtml(item.nhaCungCap)} · ${escapeHtml(item.tenNhanVien || item.maDonHang || item.soPhieuUnc || 'Công ty')}</span></div><div class="token-recent-amount"><b>${choNhan ? 'Chờ ' : dau}${so(item.soLuong)}</b>${item.loai === 'NHAP' ? `<small>${tien(item.thanhTien)}</small>` : ''}</div><div class="token-recent-actions"><time>${ngay(item.createdAt)}</time>${hanhDong}${unc}</div></div>`;
+    const doiTuong = item.tenNhanVien || item.maDonHang || 'Công ty';
+    return `<article class="token-activity-item ${choNhan ? 'is-pending' : ''}">
+      <div class="token-activity-top">
+        <span class="token-activity-icon ${item.loai.toLowerCase()}"><i class="fa-solid ${item.loai === 'NHAP' ? 'fa-arrow-down' : item.loai === 'SU_DUNG' ? 'fa-bolt' : 'fa-arrow-right'}"></i></span>
+        <div class="token-activity-copy">
+          <div class="token-activity-title"><strong>${nhanLoai[item.loai]}</strong>${choNhan ? '<span class="token-receive-badge">Chờ nhận</span>' : ''}</div>
+          <span>${escapeHtml(item.nhaCungCap)} · ${escapeHtml(doiTuong)}</span>
+        </div>
+        <div class="token-activity-value">
+          <b>${dau}${so(item.soLuong)} token</b>
+          ${item.loai === 'NHAP' ? `<small>${tien(item.thanhTien)}</small>` : ''}
+        </div>
+      </div>
+      <div class="token-activity-bottom">
+        <span class="token-activity-date"><i class="fa-regular fa-clock"></i> ${ngay(item.createdAt)}${item.soPhieuUnc ? ` · UNC ${escapeHtml(item.soPhieuUnc)}` : ''}</span>
+        <div class="token-activity-actions">${hanhDong}${unc}</div>
+      </div>
+    </article>`;
   }
 
   function veTrong(title, subtitle) {

@@ -3987,9 +3987,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 @media (max-width: 1100px) { .customer-management { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } .customer-stats-panel { grid-column: 1 / -1; } }
 @media (max-width: 720px) { .customer-management { grid-template-columns: minmax(0, 1fr); } .customer-management > .customer-list-panel, .customer-stats-panel { grid-column: 1; } .hoso-toolbar { grid-template-columns: minmax(0, 1fr); } .hoso-pagination { align-items: flex-start; flex-direction: column; } .hoso-detail-fields, .hoso-submit-fields, .hoso-checklist, .hoso-stepper, .hoso-doc-grid, .hoso-summary-grid, .hoso-flow-track { grid-template-columns: minmax(0, 1fr); } .hoso-submit-modal-header { flex-wrap: wrap; gap: .6rem; } .hoso-submit-header-right { width: 100%; justify-content: space-between; } .hoso-id-box { flex: 1; min-width: 0; } .dashboard-chart-canvas { min-height: 220px; } }</style>
   <link rel="stylesheet" href="public/css/tokens.css">
-  <link rel="stylesheet" href="public/css/token-management.css?v=token-10">
+  <link rel="stylesheet" href="public/css/token-management.css?v=token-12">
   <link rel="stylesheet" href="public/css/layout.css">
-  <link rel="stylesheet" href="public/css/components.css">
+  <link rel="stylesheet" href="public/css/components.css?v=goku-quick-2">
   <link rel="stylesheet" href="public/css/forms.css">
   <link rel="stylesheet" href="public/css/cards.css">
   <link rel="stylesheet" href="public/css/tables.css">
@@ -4003,7 +4003,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/giao-nhan.css">
 <link rel="stylesheet" href="public/css/cap-nhat-tt-khach-hang.css">
 <link rel="stylesheet" href="public/css/tools-menu.css">
-<link rel="stylesheet" href="public/css/ai-agent-chat.css?v=goku-train-6">
+<link rel="stylesheet" href="public/css/ai-agent-chat.css?v=goku-brand-12">
 </head>
 <body>
 
@@ -4192,7 +4192,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.59</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.60</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4240,9 +4240,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       <li class="sidebar-item" id="menu-tools" onclick="switchTab('tools')"><i class="fa-solid fa-screwdriver-wrench"></i> <span>Công Cụ</span></li>
     </ul>
     <div class="sidebar-footer">
-      <button class="chat-float-btn" onclick="toggleAiChat()" title="AI Trợ Lý"><i class="fa-solid fa-wand-magic-sparkles"></i><span class="chat-btn-label">AI Trợ Lý</span></button>
+      <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.59</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.60</span></div>
     </div>
   </div>
 
@@ -16877,7 +16877,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   </script>
   <script src="public/js/file-compressor.js"></script>
   <script src="public/js/unc-management.js?v=unc-admin-edit-1"></script>
-  <script src="public/js/token-management.js?v=token-7"></script>
+  <script src="public/js/token-management.js?v=token-8"></script>
   <script src="public/js/unc-upload.js?v=unc-period-1"></script>
   <script src="public/js/order-check.js?v=order-check-debt-2"></script>
   <script src="public/js/payment-date.js"></script>
@@ -16889,28 +16889,38 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/support-hub.js"></script>
   <script src="public/js/employee-profile.js?v=profile-self-edit-2"></script>
   <script src="public/js/add-order-full-page.js"></script>
-  <script src="public/js/ai-agent-chat.js?v=goku-train-5"></script>
+  <script src="public/js/ai-agent-chat.js?v=goku-brand-3"></script>
   <button class="quick-create-order-float" id="btnQuickCreateOrder" onclick="handleQuickCreateClick(event)" onpointerdown="startQuickCreateDrag(event)" title="Kéo để di chuyển hoặc bấm để tạo đơn"><i class="fa-solid fa-bolt"></i><span>Tạo Đơn Hàng Nhanh</span></button>
   <div class="ai-chat-popup" id="aiChatPopup">
     <div class="chat-header">
       <div class="chat-header-main">
-        <h4><i class="fa-solid fa-wand-magic-sparkles"></i> AI Trợ Lý Nghiệp Vụ</h4>
-        <span class="chat-presence">Nhập đơn · Sửa đơn · Up UNC · Hồ sơ · Giao nhận · Xuất HĐ</span>
+        <span class="goku-avatar" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
+        <div class="goku-heading">
+          <div class="goku-title-line"><h4>Goku AI</h4><span class="goku-live-badge">TRỰC TUYẾN</span></div>
+          <span class="chat-presence">Trợ lý nghiệp vụ GoldenSign · sẵn sàng hỗ trợ</span>
+        </div>
       </div>
       <div class="ai-chat-header-actions">
         <button type="button" class="ai-chat-icon-btn" onclick="AiAgentChat.resetChat()" title="Cuộc trò chuyện mới"><i class="fa-solid fa-rotate-right"></i></button>
         <button type="button" class="ai-chat-icon-btn" onclick="toggleAiChat()" title="Đóng"><i class="fa-solid fa-xmark"></i></button>
       </div>
     </div>
-    <div class="ai-chat-quick-bar">
-      <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_order')"><i class="fa-solid fa-cart-plus"></i> Nhập đơn</button>
-      <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('update_order')"><i class="fa-solid fa-pen"></i> Sửa đơn</button>
-      <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('upload_unc')"><i class="fa-solid fa-file-invoice-dollar"></i> Up UNC</button>
-      <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_hoso')"><i class="fa-solid fa-folder-plus"></i> Nộp HS</button>
-      <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_giao_nhan')"><i class="fa-solid fa-truck-fast"></i> Giao nhận</button>
-      <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_invoice')"><i class="fa-solid fa-file-invoice"></i> Xuất HĐ</button>
+    <div class="ai-chat-body" id="aiChatBody">
+      <div class="goku-welcome-panel">
+        <span class="goku-welcome-avatar"><i class="fa-solid fa-bolt"></i></span>
+        <div class="goku-welcome-card">
+          <p>Xin chào! Tôi là <b>Goku AI</b>. Bạn muốn xử lý nhanh tác vụ nào hôm nay?</p>
+          <div class="ai-chat-quick-bar">
+            <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_order')"><i class="fa-solid fa-cart-plus"></i><span>Nhập đơn</span></button>
+            <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('update_order')"><i class="fa-solid fa-pen-to-square"></i><span>Sửa đơn</span></button>
+            <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('upload_unc')"><i class="fa-solid fa-file-invoice-dollar"></i><span>Up UNC</span></button>
+            <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_hoso')"><i class="fa-solid fa-folder-plus"></i><span>Nộp hồ sơ</span></button>
+            <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_giao_nhan')"><i class="fa-solid fa-truck-fast"></i><span>Giao nhận</span></button>
+            <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_invoice')"><i class="fa-solid fa-file-invoice"></i><span>Xuất hóa đơn</span></button>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="ai-chat-body" id="aiChatBody"><div class="ai-chat-message bot">Xin chào! Tôi là AI Trợ Lý Nghiệp Vụ DATAGS. Bạn có thể yêu cầu tôi: <b>Nhập đơn hàng</b>, <b>Sửa đơn sai</b>, <b>Up UNC</b> (đính kèm hoặc Ctrl+V ảnh), <b>Nộp hồ sơ</b>, <b>Giao nhận</b> hoặc <b>Xuất hóa đơn</b>.</div></div>
     <div class="ai-chat-attach-bar" id="aiChatAttachBar" hidden>
       <span class="ai-chat-attach-name"><i class="fa-solid fa-paperclip"></i> <span id="aiChatAttachName"></span></span>
       <button type="button" class="ai-chat-attach-remove" onclick="AiAgentChat.clearAttachment()" title="Gỡ tệp">&times;</button>

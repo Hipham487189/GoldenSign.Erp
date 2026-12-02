@@ -602,7 +602,7 @@
     clearAttachment();
     const body = document.getElementById('aiChatBody');
     if (body) {
-      body.innerHTML = '<div class="ai-chat-message bot">Xin chào! Tôi là AI Trợ Lý Nghiệp Vụ DATAGS. Bạn có thể yêu cầu tôi: <b>Nhập đơn hàng</b>, <b>Sửa đơn sai</b>, <b>Up UNC</b> (kèm ảnh/PDF), <b>Nộp hồ sơ</b>, <b>Giao nhận</b> hoặc <b>Xuất hóa đơn</b>.</div>';
+      body.innerHTML = `<div class="goku-welcome-panel"><span class="goku-welcome-avatar"><i class="fa-solid fa-bolt"></i></span><div class="goku-welcome-card"><p>Xin chào! Tôi là <b>Goku AI</b>. Bạn muốn xử lý nhanh tác vụ nào hôm nay?</p><div class="ai-chat-quick-bar"><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_order')"><i class="fa-solid fa-cart-plus"></i><span>Nhập đơn</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('update_order')"><i class="fa-solid fa-pen-to-square"></i><span>Sửa đơn</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('upload_unc')"><i class="fa-solid fa-file-invoice-dollar"></i><span>Up UNC</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_hoso')"><i class="fa-solid fa-folder-plus"></i><span>Nộp hồ sơ</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_giao_nhan')"><i class="fa-solid fa-truck-fast"></i><span>Giao nhận</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_invoice')"><i class="fa-solid fa-file-invoice"></i><span>Xuất hóa đơn</span></button></div></div></div>`;
     }
   }
 
