@@ -34,9 +34,24 @@ module.exports = function registerEmployeeSettlement(router, h) {
   const orderBase = name => ({ ...(hoTroNhieuSanPham ? dieuKienDonKhach() : ACTIVE_ORDER), ...(name ? { [EMPLOYEE_NAME]: nameCondition(name) } : {}) });
   const paymentBase = name => (name ? { employee: nameCondition(name) } : {});
   const uncPaidAt = { $ifNull: [dateExpression('Ngày Thanh Toán UNC'), { $ifNull: [dateExpression('Ngày Upload UNC'), `$${ORDER_DATE}`] }] };
+  const chuoiKy = expr => ({ $trim: { input: { $convert: { input: expr, to: 'string', onError: '', onNull: '' } } } });
+  const kyHopLe = expr => ({ $cond: [{ $regexMatch: { input: chuoiKy(expr), regex: '^\\d{4}-(0[1-9]|1[0-2])$' } }, chuoiKy(expr), null] });
+  const ngayTheoKyHoacNgay = (kyExpr, ngayFallbackExpr) => ({
+    $cond: [
+      { $regexMatch: { input: chuoiKy(kyExpr), regex: '^\\d{4}-(0[1-9]|1[0-2])$' } },
+      { $dateFromString: { dateString: { $concat: [chuoiKy(kyExpr), '-01'] }, format: '%Y-%m-%d', onError: null, onNull: null } },
+      ngayFallbackExpr
+    ]
+  });
   const uncCu = {
     $cond: [{ $eq: ['$Trạng Thái UNC', UNC_APPROVED] },
-      [{ amount: money('Số Tiền UNC'), date: uncPaidAt, fileName: '$Tên File UNC', content: '$Nội Dung UNC', status: '$Trạng Thái UNC' }],
+      [{
+        amount: money('Số Tiền UNC'),
+        date: uncPaidAt,
+        periodDate: ngayTheoKyHoacNgay('$Kỳ Thanh Toán UNC', uncPaidAt),
+        paymentPeriod: kyHopLe('$Kỳ Thanh Toán UNC'),
+        fileName: '$Tên File UNC', content: '$Nội Dung UNC', status: '$Trạng Thái UNC'
+      }],
       []]
   };
   const phieuDaDuyet = {
@@ -45,10 +60,13 @@ module.exports = function registerEmployeeSettlement(router, h) {
       as: 'phieu', cond: { $eq: ['$$phieu.trangThai', UNC_APPROVED] }
     }
   };
+  const uncMoiDate = { $dateFromString: { dateString: '$$phieu.ngay', format: '%Y-%m-%d', onError: null, onNull: null } };
   const uncMoi = {
     $map: { input: phieuDaDuyet, as: 'phieu', in: {
       amount: '$$phieu.soTien',
-      date: { $dateFromString: { dateString: '$$phieu.ngay', format: '%Y-%m-%d', onError: null, onNull: null } },
+      date: uncMoiDate,
+      periodDate: ngayTheoKyHoacNgay('$$phieu.kyThanhToan', uncMoiDate),
+      paymentPeriod: kyHopLe('$$phieu.kyThanhToan'),
       fileName: '$$phieu.tep.ten', content: '$$phieu.ghiChu', status: '$$phieu.trangThai',
       maPhieu: '$$phieu.maPhieu'
     } }
@@ -63,8 +81,20 @@ module.exports = function registerEmployeeSettlement(router, h) {
       laNhieuSanPham: { $isArray: '$chiTietSanPham' }
     } },
     { $unwind: '$phieu' },
-    { $addFields: { uncAmount: '$phieu.amount', paidAt: '$phieu.date' } }
-  ] : [{ $addFields: { uncAmount: money('Số Tiền UNC'), paidAt: uncPaidAt } }];
+    { $addFields: {
+      uncAmount: '$phieu.amount',
+      paidAt: '$phieu.periodDate',
+      uncDate: '$phieu.date',
+      uncPaymentPeriod: '$phieu.paymentPeriod'
+    } }
+  ] : [{
+    $addFields: {
+      uncAmount: money('Số Tiền UNC'),
+      paidAt: ngayTheoKyHoacNgay('$Kỳ Thanh Toán UNC', uncPaidAt),
+      uncDate: uncPaidAt,
+      uncPaymentPeriod: kyHopLe('$Kỳ Thanh Toán UNC')
+    }
+  }];
   const dieuKienUnc = name => hoTroNhieuSanPham
     ? orderBase(name) : { ...orderBase(name), 'Trạng Thái UNC': UNC_APPROVED };
   const coApDungThanhToanDon = name => !name || String(name).trim().toLocaleLowerCase('vi-VN') === 'hi';
@@ -472,9 +502,9 @@ module.exports = function registerEmployeeSettlement(router, h) {
           { $match: { uncAmount: { $gt: 0 }, paidAt: { $gte: range.start, $lt: range.end } } },
           { $facet: {
             items: [
-              { $sort: { paidAt: -1, _id: 1, 'phieu.maPhieu': 1 } },
+              { $sort: { uncDate: -1, paidAt: -1, _id: 1, 'phieu.maPhieu': 1 } },
               { $skip: (trangUnc - 1) * limit }, { $limit: limit },
-              { $project: { _id: 1, code: '$Mã Đơn Hàng', date: '$paidAt', amount: '$uncAmount',
+              { $project: { _id: 1, code: '$Mã Đơn Hàng', date: '$uncDate', paymentPeriod: { $ifNull: ['$uncPaymentPeriod', { $dateToString: { date: '$paidAt', format: '%Y-%m' } }] }, amount: '$uncAmount',
                 ncc: hoTroNhieuSanPham ? { $cond: ['$laNhieuSanPham', null, '$NCC'] } : '$NCC', employee: `$${EMPLOYEE_NAME}`,
                 ...(hoTroNhieuSanPham ? { fileName: '$phieu.fileName', content: '$phieu.content', status: '$phieu.status', maPhieu: '$phieu.maPhieu' }
                   : { fileName: '$Tên File UNC', content: '$Nội Dung UNC', status: '$Trạng Thái UNC' }) } }

@@ -136,9 +136,9 @@ async function kiemTra() {
       assert.equal(pipelines[1].some(stage => stage.$unwind === '$phieu'), true);
       const bieuThuc = pipelines[1][1].$project.phieu;
       const donUnc = {
-        'Trạng Thái UNC': 'Đã Duyệt', 'Số Tiền UNC': 150000, 'Ngày Thanh Toán UNC': '2026-01-01',
+        'Trạng Thái UNC': 'Đã Duyệt', 'Số Tiền UNC': 150000, 'Ngày Thanh Toán UNC': '2026-01-01', 'Kỳ Thanh Toán UNC': '2025-12',
         phieuUnc: [
-          { maPhieu: 'a', trangThai: 'Đã Duyệt', soTien: 300000, ngay: '2026-01-10' },
+          { maPhieu: 'a', trangThai: 'Đã Duyệt', soTien: 300000, ngay: '2026-11-19', kyThanhToan: '2026-10' },
           { maPhieu: 'b', trangThai: 'Đã Duyệt', soTien: 200000, ngay: '2026-02-01' },
           { maPhieu: 'c', trangThai: 'Từ Chối', soTien: 900000, ngay: '2026-01-15' },
           { maPhieu: 'd', trangThai: 'Chờ Duyệt', soTien: 900000, ngay: '2026-01-16' }
@@ -147,12 +147,22 @@ async function kiemTra() {
       const phieu = tinhBieuThuc(bieuThuc, donUnc);
       assert.equal(phieu.length, 3);
       assert.deepEqual(Array.from(phieu, item => item.amount), [150000, 300000, 200000]);
-      assert.equal(phieu[1].date.toISOString().slice(0, 10), '2026-01-10');
+      assert.equal(phieu[0].periodDate.toISOString().slice(0, 10), '2025-12-01');
+      assert.equal(phieu[0].paymentPeriod, '2025-12');
+      assert.equal(phieu[1].date.toISOString().slice(0, 10), '2026-11-19');
+      assert.equal(phieu[1].periodDate.toISOString().slice(0, 10), '2026-10-01');
+      assert.equal(phieu[1].paymentPeriod, '2026-10');
       assert.equal(phieu[2].date.toISOString().slice(0, 10), '2026-02-01');
+      assert.equal(phieu[2].periodDate.toISOString().slice(0, 10), '2026-02-01');
+      assert.equal(phieu[2].paymentPeriod, null);
       assert.equal(tinhBieuThuc(bieuThuc, { ...donUnc, phieuUnc: [] }).length, 1);
     } else {
       assert.equal(pipelines[1][0].$match['Trạng Thái UNC'], 'Đã Duyệt');
       assert.equal(pipelines[1].some(stage => stage.$unwind), false);
+      const buocCongTruong = pipelines[1][1].$addFields;
+      assert.equal(tinhBieuThuc(buocCongTruong.paidAt, { 'Ngày Thanh Toán UNC': new Date('2026-11-19T00:00:00.000Z'), 'Kỳ Thanh Toán UNC': '2026-10' }).toISOString().slice(0, 10), '2026-10-01');
+      assert.equal(tinhBieuThuc(buocCongTruong.uncPaymentPeriod, { 'Kỳ Thanh Toán UNC': '2026-10' }), '2026-10');
+      assert.equal(tinhBieuThuc(buocCongTruong.paidAt, { 'Ngày Thanh Toán UNC': new Date('2026-11-19T00:00:00.000Z') }).toISOString().slice(0, 10), '2026-11-19');
     }
     if (bat) {
       assert.equal(pipelines[0][0].$match.$or[1].chiTietSanPham.$elemMatch.trangThai.test('Chưa Kích Hoạt'), false);

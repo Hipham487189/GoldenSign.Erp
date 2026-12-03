@@ -152,8 +152,8 @@
       body.querySelector('.edb-card').innerHTML = `<button type="button" class="edb-close" aria-label="Đóng">&times;</button>
         <h3>Chi tiết thanh toán • ${periodText(month)}</h3>
         <h4>UNC trên đơn hàng đã duyệt — ${money(d.uncTotal)}</h4>
-        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Mã đơn</th><th>Ngày</th><th>Số tiền UNC</th><th>NCC</th><th>Thông tin UNC</th></tr></thead>
-        <tbody>${d.unc.length ? d.unc.map(u => `<tr><td>${esc(u.code)}</td><td>${esc(u.date ? new Date(u.date).toLocaleDateString('vi-VN') : '—')}</td><td class="cd-positive">${money(u.amount)}</td><td>${esc(u.ncc || '—')}</td><td>${esc([u.fileName, u.content].filter(Boolean).join(' • ') || '—')}</td></tr>`).join('') : '<tr><td colspan="5" class="cd-empty">Không có UNC đã duyệt.</td></tr>'}</tbody></table></div>
+        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Mã đơn</th><th>Ngày</th><th>Kỳ thanh toán</th><th>Số tiền UNC</th><th>NCC</th><th>Thông tin UNC</th></tr></thead>
+        <tbody>${d.unc.length ? d.unc.map(u => `<tr><td>${esc(u.code)}</td><td>${esc(u.date ? new Date(u.date).toLocaleDateString('vi-VN') : '—')}</td><td>${esc(u.paymentPeriod || '—')}</td><td class="cd-positive">${money(u.amount)}</td><td>${esc(u.ncc || '—')}</td><td>${esc([u.fileName, u.content].filter(Boolean).join(' • ') || '—')}</td></tr>`).join('') : '<tr><td colspan="6" class="cd-empty">Không có UNC đã duyệt.</td></tr>'}</tbody></table></div>
         <div class="edb-pager"><span>${d.uncCount} phiếu • Trang ${d.uncPage}/${d.uncTotalPages}</span><span><button type="button" data-trang-unc="${d.uncPage - 1}" ${d.uncPage <= 1 ? 'disabled' : ''}>Trước</button> <button type="button" data-trang-unc="${d.uncPage + 1}" ${d.uncPage >= d.uncTotalPages ? 'disabled' : ''}>Sau</button></span></div>
         ${hienThiThanhToanDon ? `<h4>Thanh Toán từ cột Đơn hàng (chỉ NV Hi, đơn không có UNC) — ${money(d.thanhToanDonTotal)}</h4>
         <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Mã đơn</th><th>Ngày thanh toán</th><th>Nhân viên</th><th>Số tiền</th></tr></thead>
