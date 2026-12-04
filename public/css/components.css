@@ -121,6 +121,10 @@ body.light-mode .overview-period-bar { background: linear-gradient(135deg, #e5f9
 .status-badge.order-status-default::before { background: #0f172a !important; box-shadow: 0 0 6px rgba(15,23,42,.35) !important; }
 html[data-theme="dark"] body .status-badge.order-status-default { background: rgba(248,250,252,.12) !important; color: #f8fafc !important; border: 1px solid rgba(248,250,252,.28) !important; }
 html[data-theme="dark"] body .status-badge.order-status-default::before { background: #f8fafc !important; box-shadow: 0 0 6px rgba(248,250,252,.35) !important; }
+.status-badge.status-muted-dashed { background: rgba(100,116,139,.08); color: #64748b; border: 1px dashed rgba(100,116,139,.55); }
+.status-badge.status-muted-dashed::before { background: #94a3b8; box-shadow: none; }
+html[data-theme="dark"] body .status-badge.status-muted-dashed { background: rgba(148,163,184,.12); color: #94a3b8; border: 1px dashed rgba(148,163,184,.48); }
+html[data-theme="dark"] body .status-badge.status-muted-dashed::before { background: #94a3b8; box-shadow: none; }
 .order-status-select,
 .order-status-select option,
 html[data-theme] body .order-status-select,

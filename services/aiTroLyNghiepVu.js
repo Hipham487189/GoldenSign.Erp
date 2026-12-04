@@ -397,12 +397,237 @@ async function traCuuMstVietQr(mst, fetchImpl = fetch) {
   }
 }
 
+function dinhDangNgayVnTuUtc(date) {
+  const dd = String(date.getUTCDate()).padStart(2, '0');
+  const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = date.getUTCFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function laCauHoiThongKeDonHang(message) {
+  const norm = chuanHoaKhongDau(message);
+  if (!norm) return false;
+  if (/^(nhap|tao|len|sua|chinh|up|xuat|nop)\s+/.test(norm)) return false;
+  if (/(bao nhieu don|may don|so don|tong don|tong so don|thong ke don|don hang hom nay|don hom nay|don hom qua|don tuan nay|don thang nay|don nam nay|danh sach don)/.test(norm)) {
+    return true;
+  }
+  return /\b(co bao nhieu|co may|thong ke|bao cao|tong hop|doanh thu)\b/.test(norm)
+    && /\b(don|don hang)\b/.test(norm);
+}
+
+function phanTichKhoangThoiGianDonHang(message, ngayHienTai = layThongTinNgayHienTaiVn()) {
+  const [namStr, thangStr, ngayStr] = String(ngayHienTai?.ngayIso || '').split('-');
+  const nam = Number.parseInt(namStr, 10) || new Date().getUTCFullYear();
+  const thang = Number.parseInt(thangStr, 10) || (new Date().getUTCMonth() + 1);
+  const ngay = Number.parseInt(ngayStr, 10) || new Date().getUTCDate();
+  const homNayStart = new Date(Date.UTC(nam, thang - 1, ngay));
+  const homNayEnd = new Date(Date.UTC(nam, thang - 1, ngay + 1));
+
+  const raw = String(message || '').trim();
+  const norm = chuanHoaKhongDau(raw);
+
+  const isoMatch = raw.match(/\b(\d{4})[/-](\d{1,2})[/-](\d{1,2})\b/);
+  if (isoMatch) {
+    const y = Number(isoMatch[1]);
+    const m = Number(isoMatch[2]);
+    const d = Number(isoMatch[3]);
+    const start = new Date(Date.UTC(y, m - 1, d));
+    if (!Number.isNaN(start.getTime())) {
+      const end = new Date(Date.UTC(y, m - 1, d + 1));
+      return { nhan: `ngày ${dinhDangNgayVnTuUtc(start)}`, start, end };
+    }
+  }
+
+  const vnMatch = raw.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b/);
+  if (vnMatch) {
+    const d = Number(vnMatch[1]);
+    const m = Number(vnMatch[2]);
+    const yRaw = vnMatch[3] ? Number(vnMatch[3]) : nam;
+    const y = yRaw < 100 ? 2000 + yRaw : yRaw;
+    if (d >= 1 && d <= 31 && m >= 1 && m <= 12) {
+      const start = new Date(Date.UTC(y, m - 1, d));
+      const end = new Date(Date.UTC(y, m - 1, d + 1));
+      return { nhan: `ngày ${dinhDangNgayVnTuUtc(start)}`, start, end };
+    }
+  }
+
+  if (/\bhom qua\b/.test(norm)) {
+    const start = new Date(Date.UTC(nam, thang - 1, ngay - 1));
+    return { nhan: `hôm qua (${dinhDangNgayVnTuUtc(start)})`, start, end: homNayStart };
+  }
+
+  if (/\btuan nay\b/.test(norm)) {
+    const dayOfWeek = homNayStart.getUTCDay();
+    const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const start = new Date(Date.UTC(nam, thang - 1, ngay - diffToMonday));
+    return {
+      nhan: `tuần này (từ ${dinhDangNgayVnTuUtc(start)} đến ${dinhDangNgayVnTuUtc(homNayStart)})`,
+      start,
+      end: homNayEnd
+    };
+  }
+
+  if (/\bthang truoc\b/.test(norm)) {
+    const start = new Date(Date.UTC(nam, thang - 2, 1));
+    const end = new Date(Date.UTC(nam, thang - 1, 1));
+    return {
+      nhan: `tháng ${String(start.getUTCMonth() + 1).padStart(2, '0')}/${start.getUTCFullYear()}`,
+      start,
+      end
+    };
+  }
+
+  const thangCuThe = norm.match(/\bthang\s+(\d{1,2})(?:\s*[/-]\s*(\d{4})|\s+nam\s+(\d{4}))?\b/);
+  if (thangCuThe) {
+    const m = Number(thangCuThe[1]);
+    const y = Number(thangCuThe[2] || thangCuThe[3] || nam);
+    if (m >= 1 && m <= 12) {
+      const start = new Date(Date.UTC(y, m - 1, 1));
+      const end = new Date(Date.UTC(y, m, 1));
+      return { nhan: `tháng ${String(m).padStart(2, '0')}/${y}`, start, end };
+    }
+  }
+
+  if (/\bthang nay\b/.test(norm)) {
+    const start = new Date(Date.UTC(nam, thang - 1, 1));
+    const end = new Date(Date.UTC(nam, thang, 1));
+    return { nhan: `tháng ${String(thang).padStart(2, '0')}/${nam}`, start, end };
+  }
+
+  if (/\bnam nay\b/.test(norm)) {
+    const start = new Date(Date.UTC(nam, 0, 1));
+    const end = new Date(Date.UTC(nam + 1, 0, 1));
+    return { nhan: `năm ${nam}`, start, end };
+  }
+
+  return {
+    nhan: `hôm nay (${dinhDangNgayVnTuUtc(homNayStart)})`,
+    start: homNayStart,
+    end: homNayEnd
+  };
+}
+
+async function thongKeDonHangChoGoku({
+  DonHang,
+  orderScopeFilter,
+  message,
+  ngayHienTai = layThongTinNgayHienTaiVn(),
+  canViewOrders = false,
+  canViewFinancials = false
+} = {}) {
+  if (!canViewOrders || !DonHang || typeof DonHang.aggregate !== 'function') return null;
+  if (!laCauHoiThongKeDonHang(message)) return null;
+
+  const khoang = phanTichKhoangThoiGianDonHang(message, ngayHienTai);
+  const baseFilter = orderScopeFilter && typeof orderScopeFilter === 'object'
+    ? { ...orderScopeFilter }
+    : { archivedAt: null };
+  const matchStage = {
+    ...baseFilter,
+    registeredAtDate: { $gte: khoang.start, $lt: khoang.end }
+  };
+
+  const bieuThucThanhTien = {
+    $convert: {
+      input: {
+        $replaceAll: {
+          input: {
+            $replaceAll: {
+              input: { $convert: { input: { $ifNull: ['$Thành Tiền', 0] }, to: 'string', onError: '0', onNull: '0' } },
+              find: ',',
+              replacement: ''
+            }
+          },
+          find: '.',
+          replacement: ''
+        }
+      },
+      to: 'double',
+      onError: 0,
+      onNull: 0
+    }
+  };
+
+  const pipeline = [
+    { $match: matchStage },
+    {
+      $facet: {
+        tongQuan: [
+          {
+            $group: {
+              _id: null,
+              tongSoDon: { $sum: 1 },
+              ...(canViewFinancials ? { tongThanhTien: { $sum: bieuThucThanhTien } } : {})
+            }
+          }
+        ],
+        theoTinhTrang: [
+          { $group: { _id: { $ifNull: ['$TÌNH TRẠNG', 'Chưa rõ'] }, soLuong: { $sum: 1 } } },
+          { $sort: { soLuong: -1, _id: 1 } },
+          { $limit: 15 }
+        ],
+        theoNhanVien: [
+          { $group: { _id: { $ifNull: ['$Nhân Viên Đăng Ký', 'Chưa rõ'] }, soLuong: { $sum: 1 } } },
+          { $sort: { soLuong: -1, _id: 1 } },
+          { $limit: 15 }
+        ],
+        donMoiNhat: [
+          { $sort: { registeredAtDate: -1, _id: -1 } },
+          { $limit: 10 },
+          {
+            $project: {
+              _id: 0,
+              ma: '$Mã Đơn Hàng',
+              ngay: '$Ngày Đăng Ký',
+              khachHang: '$Tên Khách Hàng',
+              congTy: '$Tên Công Ty ',
+              ncc: '$NCC',
+              goi: '$Gói ',
+              tinhTrang: '$TÌNH TRẠNG',
+              nhanVien: '$Nhân Viên Đăng Ký',
+              ...(canViewFinancials ? { thanhTien: '$Thành Tiền' } : {})
+            }
+          }
+        ]
+      }
+    }
+  ];
+
+  const agg = DonHang.aggregate(pipeline);
+  const rows = typeof agg?.option === 'function'
+    ? await agg.option({ maxTimeMS: 5000 }).catch(() => [])
+    : await agg.catch(() => []);
+  const ketQua = rows?.[0] || {};
+  const tongQuan = ketQua.tongQuan?.[0] || {};
+
+  return {
+    khoangThoiGian: khoang.nhan,
+    tuNgayIso: khoang.start.toISOString().slice(0, 10),
+    denNgayIso: new Date(khoang.end.getTime() - 1).toISOString().slice(0, 10),
+    tongSoDon: Number(tongQuan.tongSoDon || 0),
+    ...(canViewFinancials ? { tongThanhTien: Math.round(Number(tongQuan.tongThanhTien || 0)) } : {}),
+    theoTinhTrang: (ketQua.theoTinhTrang || []).map(item => ({
+      tinhTrang: item._id || 'Chưa rõ',
+      soLuong: Number(item.soLuong || 0)
+    })),
+    theoNhanVien: (ketQua.theoNhanVien || []).map(item => ({
+      nhanVien: item._id || 'Chưa rõ',
+      soLuong: Number(item.soLuong || 0)
+    })),
+    donMoiNhat: ketQua.donMoiNhat || []
+  };
+}
+
 async function boSungNguCanhThongMinh({
   message,
   history = [],
   huanLuyen = null,
   Customer,
   SanPham,
+  DonHang,
+  orderScopeFilter,
+  ngayHienTai = layThongTinNgayHienTaiVn(),
+  canViewOrders = false,
   canViewCustomers = false,
   canViewFinancials = false,
   fetchImpl = fetch
@@ -518,7 +743,19 @@ async function boSungNguCanhThongMinh({
     tasks.push(Promise.resolve([]));
   }
 
-  const [mstLookup, rawCustomers, rawProducts] = await Promise.all(tasks);
+  // 4. Thống kê đơn hàng trực tiếp bằng MongoDB Aggregation khi câu hỏi hỏi về số lượng/thống kê đơn hàng
+  tasks.push(
+    thongKeDonHangChoGoku({
+      DonHang,
+      orderScopeFilter,
+      message,
+      ngayHienTai,
+      canViewOrders,
+      canViewFinancials
+    }).catch(() => null)
+  );
+
+  const [mstLookup, rawCustomers, rawProducts, orderStats] = await Promise.all(tasks);
 
   const queryKeywords = tokens.join(' ') || combinedNorm;
 
@@ -586,7 +823,7 @@ async function boSungNguCanhThongMinh({
     .slice(0, 12)
     .map(({ score, ...rest }) => rest);
 
-  return { mstLookup, matchedCustomers, matchedPackages };
+  return { mstLookup, matchedCustomers, matchedPackages, ...(orderStats ? { orderStats } : {}) };
 }
 
 function chuanHoaLichSu(history) {
@@ -663,6 +900,7 @@ function xayDungPromptTroLy({
     'Bạn là Goku — AI Trợ Lý Nghiệp Vụ nội bộ của hệ thống DATAGS (GoldenSign ERP).',
     'Luôn trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thân thiện, chính xác.',
     'TUYỆT ĐỐI chỉ sử dụng dữ liệu được cung cấp trong ngữ cảnh; không tự bịa mã đơn, MST, số tiền, ngày tháng hoặc ID.',
+    '- Khi context có "orderStats", BẮT BUỘC dùng số liệu trong "orderStats" (khoangThoiGian, tongSoDon, theoTinhTrang, theoNhanVien, donMoiNhat) để trả lời câu hỏi thống kê/số lượng đơn hàng; không đếm theo mảng "orders" rỗng hoặc danh sách cục bộ.',
     '',
     `THỜI GIAN HIỆN TẠI (MÚI GIỜ VIỆT NAM UTC+7): ${ngayHienTai.thu}, ngày ${ngayHienTai.ngayVn} (ISO: ${ngayHienTai.ngayIso}).`,
     `- Khi tạo đơn hàng ("ngayDangKy"), phiếu giao nhận ("ngayGui") hoặc UNC ("ngayThanhToan") mà người dùng KHÔNG nêu ngày cụ thể, BẮT BUỘC dùng đúng ngày hiện tại ở trên (${ngayHienTai.ngayVn} hoặc ${ngayHienTai.ngayIso} cho UNC).`,
@@ -906,6 +1144,9 @@ module.exports = {
   tachDoanTaiLieu,
   timDoanTaiLieuLienQuan,
   boSungNguCanhThongMinh,
+  laCauHoiThongKeDonHang,
+  phanTichKhoangThoiGianDonHang,
+  thongKeDonHangChoGoku,
   xayDungPromptTroLy,
   chuanHoaActionTuNguCanh,
   tachHanhDongTuPhanHoi

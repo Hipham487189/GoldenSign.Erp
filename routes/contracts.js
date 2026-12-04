@@ -1,26 +1,160 @@
 const express = require('express');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
 const MauTaiLieu = require('../models/MauTaiLieu');
+const HoSoHopDong = require('../models/HoSoHopDong');
 const Customer = require('../models/Customer');
 const SanPham = require('../models/SanPham');
 const { requirePermission } = require('../middleware/auth');
-const { lamSachMau, damBaoMauMacDinh } = require('../services/mauTaiLieu');
+const { phamViDuLieu } = require('../services/permissionRegistry');
+const { BIEN_MAU_TAI_LIEU, lamSachMau, damBaoMauMacDinh } = require('../services/mauTaiLieu');
 const { taoBoLocSanPhamConApDung } = require('../services/sanPhamHetHan');
 const { docDocxSangHtml } = require('../services/docWordMau');
 
 const router = express.Router();
+const BAY_NGAY_MS = 7 * 24 * 60 * 60 * 1000;
 const escapeRegex = value => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const trimText = (value, max = 500) => String(value ?? '').trim().slice(0, max);
+
+function xacDinhPhamViHoSo(req) {
+  const user = req.auth?.userRecord;
+  if (!user) return 'none';
+  if (req.auth?.isSuperAdmin || user.roleId?.name === 'Admin') return 'all';
+  if (user.roleId?.permissions?.includes('view_all_orders')) return 'all';
+  const phamVi = phamViDuLieu(user.roleId, 'orders');
+  if (user.roleId?.accessControl?.version === 1 || phamVi !== 'none') return phamVi;
+  return ['Nhân Viên', 'Chỉ Xem'].includes(user.roleId?.name) ? 'own' : 'all';
+}
+
+function boLocQuyenHoSo(req) {
+  const scope = xacDinhPhamViHoSo(req);
+  if (scope === 'all') return {};
+  if (scope === 'own' && req.auth?.userId) return { nguoiTaoId: req.auth.userId };
+  return { _id: null };
+}
+
+function chuanHoaThongTinCongTy(raw = {}) {
+  return {
+    congTy: trimText(raw.congTy, 250),
+    mst: trimText(raw.mst, 40),
+    diaChi: trimText(raw.diaChi, 500),
+    khachHang: trimText(raw.khachHang, 150),
+    chucVu: trimText(raw.chucVu, 120),
+    cccd: trimText(raw.cccd, 40),
+    dienThoai: trimText(raw.dienThoai, 40),
+    email: trimText(raw.email, 150),
+    soTaiKhoan: trimText(raw.soTaiKhoan, 80),
+    nganHang: trimText(raw.nganHang, 180),
+    ngayLap: trimText(raw.ngayLap, 30),
+    nguoiLap: trimText(raw.nguoiLap, 150),
+    noiDung: trimText(raw.noiDung, 4000)
+  };
+}
+
+function chuanHoaSanPhamHoSo(items = []) {
+  if (!Array.isArray(items)) return [];
+  return items.slice(0, 100).map(item => {
+    const soLuong = Math.max(0, Number(item?.soLuong || 0)) || 0;
+    const donGia = Math.max(0, Number(item?.donGia || 0)) || 0;
+    return {
+      ten: trimText(item?.ten, 300),
+      ncc: trimText(item?.ncc, 100),
+      thoiHan: trimText(item?.thoiHan, 100),
+      soLuong,
+      donViTinh: trimText(item?.donViTinh || 'Gói', 50) || 'Gói',
+      donGia,
+      thanhTien: Math.round(soLuong * donGia)
+    };
+  });
+}
+
+function chuanHoaDanhSachPhieu(phieuList = []) {
+  if (!Array.isArray(phieuList)) return [];
+  return phieuList.slice(0, 15).map(phieu => ({
+    mauId: mongoose.isValidObjectId(phieu?.mauId) ? phieu.mauId : null,
+    tenMau: trimText(phieu?.tenMau, 180),
+    loai: phieu?.loai === 'BANG_GIA' ? 'BANG_GIA' : 'HOP_DONG',
+    nhomPhieu: trimText(phieu?.nhomPhieu || 'Hợp đồng', 80) || 'Hợp đồng',
+    noiDungTuyChinh: lamSachMau(phieu?.noiDungTuyChinh || ''),
+    noiDungDaDien: lamSachMau(phieu?.noiDungDaDien || '')
+  })).filter(phieu => phieu.tenMau);
+}
+
+function taoMaHoSo(loai = 'HOP_DONG') {
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const prefix = loai === 'BANG_GIA' ? 'BG' : 'HS';
+  return `${prefix}-${yy}${mm}${dd}-${rand}`;
+}
+
+router.get('/nccs', requirePermission('view_orders'), async (req, res) => {
+  try {
+    await damBaoMauMacDinh();
+    const matchMau = { archivedAt: null };
+    if (['HOP_DONG', 'BANG_GIA'].includes(req.query.loai)) {
+      matchMau.loai = req.query.loai;
+    }
+    const [mauTheoNcc, nccTuSanPham] = await Promise.all([
+      MauTaiLieu.aggregate([
+        { $match: matchMau },
+        { $group: { _id: { $ifNull: ['$ncc', ''] }, soMau: { $sum: 1 } } },
+        { $sort: { _id: 1 } }
+      ]),
+      SanPham.distinct('NCC', taoBoLocSanPhamConApDung())
+    ]);
+    const items = mauTheoNcc.map(row => ({
+      ncc: String(row._id || '').trim(),
+      soMau: row.soMau
+    }));
+    const tatCaNccSanPham = [...new Set(
+      (nccTuSanPham || [])
+        .map(item => String(item || '').trim())
+        .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b, 'vi')).slice(0, 100);
+    res.json({ success: true, data: { items, tatCaNccSanPham, bienMau: BIEN_MAU_TAI_LIEU } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Không thể tải danh sách nhà cung cấp.' });
+  }
+});
 
 router.get('/templates', requirePermission('view_orders'), async (req, res) => {
   try {
     await damBaoMauMacDinh();
     const page = Math.min(10000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
-    const limit = [20, 50, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 20;
+    const limit = [20, 50, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 50;
     const filter = { archivedAt: null };
     if (['HOP_DONG', 'BANG_GIA'].includes(req.query.loai)) filter.loai = req.query.loai;
+    const nccParam = String(req.query.ncc || '').trim();
+    if (nccParam === '__CHUNG__') {
+      filter.$or = [{ ncc: '' }, { ncc: { $exists: false } }];
+    } else if (nccParam) {
+      filter.ncc = new RegExp(`^${escapeRegex(nccParam)}$`, 'i');
+    }
     const q = String(req.query.q || '').trim().slice(0, 100);
-    if (q) filter.$or = [{ ten: new RegExp(escapeRegex(q), 'i') }, { moTa: new RegExp(escapeRegex(q), 'i') }];
+    if (q) {
+      const qFilter = [
+        { ten: new RegExp(escapeRegex(q), 'i') },
+        { moTa: new RegExp(escapeRegex(q), 'i') },
+        { ncc: new RegExp(escapeRegex(q), 'i') },
+        { nhomPhieu: new RegExp(escapeRegex(q), 'i') }
+      ];
+      if (filter.$or) {
+        filter.$and = [{ $or: filter.$or }, { $or: qFilter }];
+        delete filter.$or;
+      } else {
+        filter.$or = qFilter;
+      }
+    }
     const [items, total] = await Promise.all([
-      MauTaiLieu.find(filter).select('ten loai moTa macDinh updatedAt').sort({ macDinh: -1, ten: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+      MauTaiLieu.find(filter)
+        .select('ten loai ncc nhomPhieu thuTu macDinhChon moTa macDinh updatedAt')
+        .sort({ ncc: 1, thuTu: 1, macDinh: -1, ten: 1, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
       MauTaiLieu.countDocuments(filter)
     ]);
     res.json({ success: true, data: { items, page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } });
@@ -29,8 +163,20 @@ router.get('/templates', requirePermission('view_orders'), async (req, res) => {
   }
 });
 
+router.post('/templates/import-word', requirePermission('manage_orders'), async (req, res) => {
+  try {
+    const noiDung = lamSachMau(await docDocxSangHtml(req.body.dataUrl, req.body.tenTep));
+    res.json({ success: true, data: { noiDung } });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
 router.get('/templates/:id', requirePermission('view_orders'), async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã mẫu tài liệu không hợp lệ.' });
+    }
     const mau = await MauTaiLieu.findOne({ _id: req.params.id, archivedAt: null }).lean();
     if (!mau) return res.status(404).json({ success: false, message: 'Không tìm thấy mẫu tài liệu.' });
     mau.noiDung = lamSachMau(mau.noiDung);
@@ -42,27 +188,23 @@ router.get('/templates/:id', requirePermission('view_orders'), async (req, res) 
 
 router.post('/templates', requirePermission('manage_orders'), async (req, res) => {
   try {
-    const ten = String(req.body.ten || '').trim();
-    const loai = String(req.body.loai || '').trim();
+    const ten = trimText(req.body.ten, 150);
+    const loai = trimText(req.body.loai, 30);
     const noiDung = lamSachMau(req.body.noiDung);
-    if (!ten || ten.length > 150 || !noiDung || !['HOP_DONG', 'BANG_GIA'].includes(loai)) {
+    if (!ten || !noiDung || !['HOP_DONG', 'BANG_GIA'].includes(loai)) {
       return res.status(400).json({ success: false, message: 'Tên, loại hoặc nội dung mẫu không hợp lệ.' });
     }
+    const thuTuParsed = Number.parseInt(req.body.thuTu, 10);
     const mau = await MauTaiLieu.create({
       ten,
       loai,
-      moTa: String(req.body.moTa || '').trim().slice(0, 500),
+      ncc: trimText(req.body.ncc, 100),
+      nhomPhieu: trimText(req.body.nhomPhieu || (loai === 'BANG_GIA' ? 'Bảng giá' : 'Hợp đồng'), 80),
+      thuTu: Number.isInteger(thuTuParsed) ? Math.min(999, Math.max(0, thuTuParsed)) : 0,
+      macDinhChon: req.body.macDinhChon !== false && req.body.macDinhChon !== 'false',
+      moTa: trimText(req.body.moTa, 500),
       noiDung,
       nguoiTao: req.auth?.username || ''
-    });
-
-    router.post('/templates/import-word', requirePermission('manage_orders'), async (req, res) => {
-      try {
-        const noiDung = lamSachMau(await docDocxSangHtml(req.body.dataUrl, req.body.tenTep));
-        res.json({ success: true, data: { noiDung } });
-      } catch (error) {
-        res.status(400).json({ success: false, message: error.message });
-      }
     });
     res.status(201).json({ success: true, data: mau });
   } catch (error) {
@@ -72,16 +214,28 @@ router.post('/templates', requirePermission('manage_orders'), async (req, res) =
 
 router.put('/templates/:id', requirePermission('manage_orders'), async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã mẫu tài liệu không hợp lệ.' });
+    }
+    const thuTuParsed = Number.parseInt(req.body.thuTu, 10);
     const capNhat = {
-      ten: String(req.body.ten || '').trim(),
-      loai: String(req.body.loai || '').trim(),
-      moTa: String(req.body.moTa || '').trim().slice(0, 500),
+      ten: trimText(req.body.ten, 150),
+      loai: trimText(req.body.loai, 30),
+      ncc: trimText(req.body.ncc, 100),
+      nhomPhieu: trimText(req.body.nhomPhieu || 'Hợp đồng', 80),
+      thuTu: Number.isInteger(thuTuParsed) ? Math.min(999, Math.max(0, thuTuParsed)) : 0,
+      macDinhChon: req.body.macDinhChon !== false && req.body.macDinhChon !== 'false',
+      moTa: trimText(req.body.moTa, 500),
       noiDung: lamSachMau(req.body.noiDung)
     };
-    if (!capNhat.ten || capNhat.ten.length > 150 || !capNhat.noiDung || !['HOP_DONG', 'BANG_GIA'].includes(capNhat.loai)) {
+    if (!capNhat.ten || !capNhat.noiDung || !['HOP_DONG', 'BANG_GIA'].includes(capNhat.loai)) {
       return res.status(400).json({ success: false, message: 'Thông tin mẫu không hợp lệ.' });
     }
-    const mau = await MauTaiLieu.findOneAndUpdate({ _id: req.params.id, archivedAt: null }, { $set: capNhat }, { returnDocument: 'after' });
+    const mau = await MauTaiLieu.findOneAndUpdate(
+      { _id: req.params.id, archivedAt: null },
+      { $set: capNhat },
+      { returnDocument: 'after' }
+    );
     if (!mau) return res.status(404).json({ success: false, message: 'Không tìm thấy mẫu tài liệu.' });
     res.json({ success: true, data: mau });
   } catch (error) {
@@ -91,7 +245,13 @@ router.put('/templates/:id', requirePermission('manage_orders'), async (req, res
 
 router.delete('/templates/:id', requirePermission('manage_orders'), async (req, res) => {
   try {
-    const mau = await MauTaiLieu.findOneAndUpdate({ _id: req.params.id, archivedAt: null, macDinh: { $ne: true } }, { $set: { archivedAt: new Date() } });
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã mẫu tài liệu không hợp lệ.' });
+    }
+    const mau = await MauTaiLieu.findOneAndUpdate(
+      { _id: req.params.id, archivedAt: null, macDinh: { $ne: true } },
+      { $set: { archivedAt: new Date() } }
+    );
     if (!mau) return res.status(400).json({ success: false, message: 'Mẫu mặc định hoặc mẫu không tồn tại không thể xóa.' });
     res.json({ success: true });
   } catch (error) {
@@ -101,13 +261,17 @@ router.delete('/templates/:id', requirePermission('manage_orders'), async (req, 
 
 router.get('/customers', requirePermission('view_customers'), async (req, res) => {
   try {
-    const q = String(req.query.q || '').trim().slice(0, 100);
+    const q = trimText(req.query.q, 100);
     const filter = { isActive: { $ne: false } };
     if (q) {
       const regex = new RegExp(escapeRegex(q), 'i');
       filter.$or = [{ name: regex }, { company: regex }, { mst: regex }, { phone: regex }];
     }
-    const data = await Customer.find(filter).select('name company mst phone email deliveryAddress').sort({ company: 1, name: 1 }).limit(20).lean();
+    const data = await Customer.find(filter)
+      .select('name company mst phone email deliveryAddress bankAccount')
+      .sort({ company: 1, name: 1 })
+      .limit(20)
+      .lean();
     res.json({ success: true, data });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Không thể tìm khách hàng.' });
@@ -116,21 +280,194 @@ router.get('/customers', requirePermission('view_customers'), async (req, res) =
 
 router.get('/products', requirePermission('view_orders'), async (req, res) => {
   try {
-    const q = String(req.query.q || '').trim().slice(0, 100);
-    if (q.length < 2) return res.json({ success: true, data: [] });
-    const regex = new RegExp(escapeRegex(q), 'i');
-    const data = await SanPham.find({ $and: [
-      taoBoLocSanPhamConApDung(),
-      { $or: [
-        { 'TÊN SẢN PHẨM': regex }, { 'Tên Sản Phẩm': regex }, { 'Gói ': regex }, { Gói: regex }, { NCC: regex }
-      ] }
-    ] }).select({
+    const q = trimText(req.query.q, 100);
+    const ncc = trimText(req.query.ncc, 100);
+    if (q.length < 2 && !ncc) return res.json({ success: true, data: [] });
+    const conditions = [taoBoLocSanPhamConApDung()];
+    if (ncc) {
+      conditions.push({ NCC: new RegExp(`^${escapeRegex(ncc)}$`, 'i') });
+    }
+    if (q.length >= 2) {
+      const regex = new RegExp(escapeRegex(q), 'i');
+      conditions.push({
+        $or: [{ 'TÊN SẢN PHẨM': regex }, { 'Tên Sản Phẩm': regex }, { 'Gói ': regex }, { Gói: regex }, { NCC: regex }]
+      });
+    }
+    const data = await SanPham.find({ $and: conditions }).select({
       'TÊN SẢN PHẨM': 1, 'Tên Sản Phẩm': 1, 'Gói ': 1, Gói: 1, NCC: 1,
+      'THỜI HẠN': 1, 'Thời Hạn': 1, 'ĐVT': 1, 'Đơn Vị Tính': 1,
       'GIÁ SAU THUẾ': 1, 'SAU THUẾ': 1, 'Giá Sau Thuế': 1, 'Gia Sau Thue': 1, 'GIÁ': 1, 'Giá': 1
     }).sort({ 'TÊN SẢN PHẨM': 1, _id: 1 }).limit(20).lean();
     res.json({ success: true, data });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Không thể tìm sản phẩm.' });
+  }
+});
+
+router.get('/archives', requirePermission('view_orders'), async (req, res) => {
+  try {
+    const page = Math.min(10000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
+    const limit = [20, 50, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 20;
+    const now = new Date();
+    const filter = {
+      ...boLocQuyenHoSo(req),
+      hetHanLuc: { $gt: now }
+    };
+    const ncc = trimText(req.query.ncc, 100);
+    if (ncc) filter.ncc = new RegExp(`^${escapeRegex(ncc)}$`, 'i');
+    const andConditions = [];
+    if (req.query.loai === 'BANG_GIA') {
+      andConditions.push({ loai: 'BANG_GIA' });
+    } else if (req.query.loai === 'HOP_DONG') {
+      andConditions.push({ $or: [{ loai: 'HOP_DONG' }, { loai: { $exists: false } }] });
+    }
+    const q = trimText(req.query.q, 100);
+    if (q) {
+      const regex = new RegExp(escapeRegex(q), 'i');
+      andConditions.push({
+        $or: [
+          { maHoSo: regex },
+          { soTaiLieu: regex },
+          { 'thongTinCongTy.congTy': regex },
+          { 'thongTinCongTy.mst': regex },
+          { 'thongTinCongTy.khachHang': regex }
+        ]
+      });
+    }
+    if (andConditions.length) filter.$and = andConditions;
+    const [items, total] = await Promise.all([
+      HoSoHopDong.find(filter)
+        .select('maHoSo loai soTaiLieu ncc thongTinCongTy.congTy thongTinCongTy.mst thongTinCongTy.khachHang tongTien danhSachPhieu.tenMau danhSachPhieu.nhomPhieu danhSachPhieu.loai dinhDangXuatCuoi soLanXuat nguoiTao hetHanLuc createdAt updatedAt')
+        .sort({ updatedAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      HoSoHopDong.countDocuments(filter)
+    ]);
+    res.json({ success: true, data: { items, page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Không thể tải kho lưu trữ hồ sơ.' });
+  }
+});
+
+router.get('/archives/:id', requirePermission('view_orders'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã hồ sơ không hợp lệ.' });
+    }
+    const item = await HoSoHopDong.findOne({
+      _id: req.params.id,
+      ...boLocQuyenHoSo(req),
+      hetHanLuc: { $gt: new Date() }
+    }).lean();
+    if (!item) return res.status(404).json({ success: false, message: 'Hồ sơ không tồn tại hoặc đã hết hạn lưu trữ 7 ngày.' });
+    res.json({ success: true, data: item });
+  } catch (error) {
+    res.status(400).json({ success: false, message: 'Không thể mở hồ sơ lưu trữ.' });
+  }
+});
+
+router.post('/archives', requirePermission('manage_orders'), async (req, res) => {
+  try {
+    const danhSachPhieu = chuanHoaDanhSachPhieu(req.body.danhSachPhieu);
+    if (!danhSachPhieu.length) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất 1 phiếu hợp đồng để lưu.' });
+    }
+    const sanPham = chuanHoaSanPhamHoSo(req.body.sanPham);
+    const tongTien = sanPham.reduce((sum, item) => sum + Number(item.thanhTien || 0), 0);
+    const dinhDang = ['PDF', 'WORD'].includes(req.body.dinhDangXuatCuoi) ? req.body.dinhDangXuatCuoi : 'CHUA_XUAT';
+    const loai = req.body.loai === 'BANG_GIA' ? 'BANG_GIA' : 'HOP_DONG';
+    const doc = await HoSoHopDong.create({
+      maHoSo: taoMaHoSo(loai),
+      loai,
+      soTaiLieu: trimText(req.body.soTaiLieu, 100),
+      ncc: trimText(req.body.ncc, 100),
+      thongTinCongTy: chuanHoaThongTinCongTy(req.body.thongTinCongTy),
+      sanPham,
+      tongTien,
+      danhSachPhieu,
+      dinhDangXuatCuoi: dinhDang,
+      soLanXuat: dinhDang === 'CHUA_XUAT' ? 0 : 1,
+      nguoiTao: req.auth?.userRecord?.employeeId?.name || req.auth?.username || '',
+      nguoiTaoId: req.auth?.userId || null,
+      hetHanLuc: new Date(Date.now() + BAY_NGAY_MS)
+    });
+    res.status(201).json({ success: true, data: doc });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message || 'Không thể lưu hồ sơ hợp đồng.' });
+  }
+});
+
+router.put('/archives/:id', requirePermission('manage_orders'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã hồ sơ không hợp lệ.' });
+    }
+    const danhSachPhieu = chuanHoaDanhSachPhieu(req.body.danhSachPhieu);
+    if (!danhSachPhieu.length) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn ít nhất 1 phiếu hợp đồng.' });
+    }
+    const sanPham = chuanHoaSanPhamHoSo(req.body.sanPham);
+    const tongTien = sanPham.reduce((sum, item) => sum + Number(item.thanhTien || 0), 0);
+    const updateDoc = {
+      loai: req.body.loai === 'BANG_GIA' ? 'BANG_GIA' : 'HOP_DONG',
+      soTaiLieu: trimText(req.body.soTaiLieu, 100),
+      ncc: trimText(req.body.ncc, 100),
+      thongTinCongTy: chuanHoaThongTinCongTy(req.body.thongTinCongTy),
+      sanPham,
+      tongTien,
+      danhSachPhieu
+    };
+    if (['PDF', 'WORD'].includes(req.body.dinhDangXuatCuoi)) {
+      updateDoc.dinhDangXuatCuoi = req.body.dinhDangXuatCuoi;
+    }
+    if (req.body.giaHan7Ngay !== false) {
+      updateDoc.hetHanLuc = new Date(Date.now() + BAY_NGAY_MS);
+    }
+    const incOp = ['PDF', 'WORD'].includes(req.body.dinhDangXuatCuoi) ? { $inc: { soLanXuat: 1 } } : {};
+    const doc = await HoSoHopDong.findOneAndUpdate(
+      { _id: req.params.id, ...boLocQuyenHoSo(req) },
+      { $set: updateDoc, ...incOp },
+      { returnDocument: 'after' }
+    );
+    if (!doc) return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ để cập nhật.' });
+    res.json({ success: true, data: doc });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message || 'Không thể cập nhật hồ sơ.' });
+  }
+});
+
+router.post('/archives/:id/export-log', requirePermission('view_orders'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã hồ sơ không hợp lệ.' });
+    }
+    const dinhDang = ['PDF', 'WORD'].includes(req.body.dinhDang) ? req.body.dinhDang : 'PDF';
+    const doc = await HoSoHopDong.findOneAndUpdate(
+      { _id: req.params.id, ...boLocQuyenHoSo(req), hetHanLuc: { $gt: new Date() } },
+      { $set: { dinhDangXuatCuoi: dinhDang }, $inc: { soLanXuat: 1 } },
+      { returnDocument: 'after' }
+    ).select('dinhDangXuatCuoi soLanXuat hetHanLuc');
+    if (!doc) return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ.' });
+    res.json({ success: true, data: doc });
+  } catch (error) {
+    res.status(400).json({ success: false, message: 'Không thể ghi nhận lượt xuất.' });
+  }
+});
+
+router.delete('/archives/:id', requirePermission('manage_orders'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã hồ sơ không hợp lệ.' });
+    }
+    const deleted = await HoSoHopDong.findOneAndDelete({
+      _id: req.params.id,
+      ...boLocQuyenHoSo(req)
+    });
+    if (!deleted) return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ để xóa.' });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(400).json({ success: false, message: 'Không thể xóa hồ sơ.' });
   }
 });
 

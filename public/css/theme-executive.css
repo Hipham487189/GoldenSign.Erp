@@ -217,6 +217,10 @@ html[data-theme] body .status-no::before { background: var(--danger); }
 html[data-theme] body .status-processing { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--badge-info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
 html[data-theme] body .status-badge.order-status-default { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); font-weight: 700; }
 html[data-theme] body .status-badge.order-status-default::before { background: var(--text); }
+html[data-theme] body .status-badge.status-muted-dashed { background: rgba(100,116,139,.08); color: #64748b; border: 1px dashed rgba(100,116,139,.55); }
+html[data-theme] body .status-badge.status-muted-dashed::before { background: #94a3b8; }
+html[data-theme="dark"] body .status-badge.status-muted-dashed { background: rgba(148,163,184,.12); color: #94a3b8; border: 1px dashed rgba(148,163,184,.48); }
+html[data-theme="dark"] body .status-badge.status-muted-dashed::before { background: #94a3b8; }
 html[data-theme] body .order-status-select, html[data-theme] body .order-status-select option, html[data-theme] body .quick-status-menu button { font-weight: 700 !important; }
 html[data-theme] body .order-status-select.status-pending, html[data-theme] body .order-status-select option.status-pending, html[data-theme] body .quick-status-menu button.status-pending { color: #f59e0b !important; }
 html[data-theme] body .order-status-select.status-active, html[data-theme] body .order-status-select option.status-active, html[data-theme] body .quick-status-menu button.status-active { color: #10b981 !important; }

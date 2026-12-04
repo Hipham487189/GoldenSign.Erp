@@ -163,6 +163,8 @@ const API_RESOURCES = [
   ['/api/orders/unc', 'orders'],
   ['/api/tokens', 'internalFinance'],
   ['/api/contracts/templates', 'orders'],
+  ['/api/contracts/nccs', 'orders'],
+  ['/api/contracts/archives', 'orders'],
   ['/api/contracts/customers', 'customers'],
   ['/api/contracts/products', 'orders'],
   ['/api/orders', 'orders'],
@@ -184,6 +186,8 @@ const API_RESOURCES = [
   ['/api/support-logs', 'support'],
   ['/api/invoice', 'orders'],
   ['/api/mst-lookup', 'orders'],
+  ['/api/cau-hinh/cong-khai', 'dashboard'],
+  ['/api/cau-hinh', 'configuration'],
   ['/api/ai/huan-luyen', 'configuration'],
   ['/api/ai/chat', 'dashboard'],
   ['/api/sync', 'orders']

@@ -174,7 +174,9 @@ app.use('/api/cong-no', requireAuth, customerDebtRoutes);
 app.use('/api/nhap-so-lieu', requireAuth, require('./routes/expense-rates'));
 app.use('/api/cong-no-kl-cu', requireAuth, require('./routes/cong-no-kl-cu'));
 app.use('/api/nhat-ky-cong-cu', requireAuth, require('./routes/nhat-ky-cong-cu'));
+const cauHinhRoutes = require('./routes/cau-hinh');
 app.use('/api/ai/huan-luyen', requireAuth, requireAdmin, aiHuanLuyenRoutes);
+app.use('/api/cau-hinh', requireAuth, cauHinhRoutes);
 app.use('/api/tokens', requireAuth, require('./routes/tokens'));
 app.use('/api/contracts', requireAuth, require('./routes/contracts'));
 
@@ -234,6 +236,9 @@ app.post('/api/ai/chat', requireAuth, async (req, res) => {
 
     const canViewCustomers = isAdmin || quyenMa(role, 'view_customers') || quyenMa(role, 'customers:view');
     const canViewFinancials = isAdmin || quyenMa(role, 'manage_financials') || quyenMa(role, 'view_internal_finance');
+    const accessUser = await getAccessUser(req);
+    const canViewOrders = orderScope(accessUser) !== 'none';
+    const orderScopeFilter = canViewOrders ? buildOrderFilter({}, { scopeUser: accessUser }) : { _id: null };
     const huanLuyen = await taiDuLieuHuanLuyenDangBat(AiHuanLuyenGoku);
     const smartContext = await boSungNguCanhThongMinh({
       message,
@@ -241,6 +246,10 @@ app.post('/api/ai/chat', requireAuth, async (req, res) => {
       huanLuyen,
       Customer,
       SanPham: mongoose.models.SANPHAM || SanPham,
+      DonHang: mongoose.models['GS-DONHANG'] || DonHang,
+      orderScopeFilter,
+      ngayHienTai,
+      canViewOrders,
       canViewCustomers,
       canViewFinancials
     });
@@ -1965,9 +1974,15 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
   try {
     const accessUser = await getAccessUser(req);
     const type = ['unpaid', 'reported'].includes(req.query.type) ? req.query.type : 'inactive';
-    const filter = buildOrderFilter({ year: req.query.year, month: req.query.month, employee: req.query.employee }, { scopeUser: accessUser });
+    const baseFilter = buildOrderFilter({ year: req.query.year, month: req.query.month, employee: req.query.employee }, { scopeUser: accessUser });
     const customer = String(req.query.customer || '').trim().slice(0, 120);
-    if (customer) { const rx = new RegExp(escapeRegex(customer), 'i'); filter.$and = [...(filter.$and || []), { $or: [{ 'Tên Khách Hàng': rx }, { 'Tên Công Ty ': rx }] }]; }
+    if (customer) { const rx = new RegExp(escapeRegex(customer), 'i'); baseFilter.$and = [...(baseFilter.$and || []), { $or: [{ 'Tên Khách Hàng': rx }, { 'Tên Công Ty ': rx }] }]; }
+    const filter = { ...baseFilter, ...(baseFilter.$and ? { $and: [...baseFilter.$and] } : {}) };
+    const ncc = String(req.query.ncc || '').trim().slice(0, 80);
+    if (ncc && ncc !== 'ALL') {
+      const nccRx = new RegExp(`^\\s*${escapeRegex(ncc)}\\s*$`, 'i');
+      filter.$and = [...(filter.$and || []), { $or: [{ NCC: nccRx }, { 'chiTietSanPham.ncc': nccRx }] }];
+    }
     const pipeline = [
       { $match: filter },
       { $lookup: {
@@ -2003,11 +2018,15 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
     }
     if (req.query.excludeCancelled === '1') pipeline.push({ $match: { 'TÌNH TRẠNG': { $not: /hủy|huỷ/i } } });
     const projection = { 'Mã Đơn Hàng': 1, 'Ngày Đăng Ký': 1, 'MST': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, 'Nhân Viên Đăng Ký': 1, 'NCC': 1, 'Gói ': 1, 'LOẠI SẢN PHẨM': 1, 'Thành Tiền': 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Ngày KH thanh toán': 1, 'Còn lại': 1, 'TÌNH TRẠNG': 1, 'Hình Thức Thanh Toán': 1, 'Ghi Chú': 1, chiTietSanPham: 1, daBaoThanhToan: 1, ngayBaoThanhToan: 1, debtValue: 1, laDonNhieuSanPham: { $isArray: '$chiTietSanPham' } };
-    const [items, counts] = await Promise.all([
+    const [items, counts, rawNccDon, rawNccChiTiet] = await Promise.all([
       DonHang.aggregate([...pipeline, { $sort: { registeredAtDate: -1, _id: -1 } }, { $limit: 500 }, { $project: projection }]).option({ maxTimeMS: 20000 }),
-      DonHang.aggregate([...pipeline, { $count: 'total' }]).option({ maxTimeMS: 20000 })
+      DonHang.aggregate([...pipeline, { $count: 'total' }]).option({ maxTimeMS: 20000 }),
+      DonHang.distinct('NCC', { ...baseFilter, NCC: { $exists: true, $nin: ['', null] } }).maxTimeMS(10000),
+      DonHang.distinct('chiTietSanPham.ncc', { ...baseFilter, 'chiTietSanPham.0': { $exists: true } }).maxTimeMS(10000)
     ]);
-    res.json({ success: true, data: { type, total: counts[0]?.total || 0, items: items.map(order => sanitizeOrderForUser(order, accessUser)) } });
+    const suppliers = [...new Set([...(rawNccDon || []), ...(rawNccChiTiet || [])].map(s => String(s || '').trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'vi'));
+    res.json({ success: true, data: { type, total: counts[0]?.total || 0, suppliers, items: items.map(order => sanitizeOrderForUser(order, accessUser)) } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -3197,7 +3216,10 @@ const xuLyTaoDon = async (req, res) => {
       data['Tên Khách Hàng'] = khach.name;
     }
     if (coChiTiet) {
-      const { chiTietSanPham, tong } = await chuanBiDonNhieuSanPham(SanPham, data.chiTietSanPham);
+      const chiTietDauVao = data['TÌNH TRẠNG'] === 'Đã Kích Hoạt' && Array.isArray(data.chiTietSanPham)
+        ? data.chiTietSanPham.map(dong => (dong && typeof dong === 'object' ? { ...dong, trangThai: 'Đã Kích Hoạt' } : dong))
+        : data.chiTietSanPham;
+      const { chiTietSanPham, tong } = await chuanBiDonNhieuSanPham(SanPham, chiTietDauVao);
       data.chiTietSanPham = chiTietSanPham;
       data['Thành Tiền'] = tong.tatCa.thanhTien;
       data['Thực Thu'] = tong.tatCa.phaiThuKhach;
@@ -3289,7 +3311,8 @@ const xuLyTaoDon = async (req, res) => {
     delete data.__v;
     if (typeof nenVaLuuCacTepDonHang === 'function') await nenVaLuuCacTepDonHang(data, data['Mã Đơn Hàng']);
     if (req.path !== '/api/orders/create-voi-khach-hang') await luuKhachHangTuDonHang(data, customerId);
-    if (dongTokenChoDon(data).length) {
+    const batKiemTraToken = await cauHinhRoutes.layTrangThaiCauHinh('bat_kiem_tra_token_khi_tao_don', false);
+    if (batKiemTraToken && dongTokenChoDon(data).length) {
       const tenNhanVienDangKy = String(data['Nhân Viên Đăng Ký'] || '').trim();
       let nhanVienTokenId = accessUser.employeeId?._id || null;
       if (!tenNhanVienDangKy) throw new Error('Vui lòng chọn nhân viên đăng ký để sử dụng token chữ ký số.');
@@ -3379,7 +3402,11 @@ app.put('/api/orders/update/:id', requireAuth, requirePermission('manage_orders'
         updateData['Còn lại'] = Math.max(0, thucThu - daThanhToan);
       }
     }
-    if (doiTrangThai && Array.isArray(existingOrder.chiTietSanPham)) {
+    const coSanPhamChuaKichHoat = coTrangThai && Array.isArray(existingOrder.chiTietSanPham)
+      && req.body['TÌNH TRẠNG'] === 'Đã Kích Hoạt'
+      && existingOrder.chiTietSanPham.some(dong => dong?.trangThai !== 'Đã Kích Hoạt');
+    const dongBoTrangThai = (doiTrangThai || coSanPhamChuaKichHoat) && Array.isArray(existingOrder.chiTietSanPham);
+    if (dongBoTrangThai) {
       if (!hoTroNhieuSanPham) return res.status(503).json({ success: false, message: 'Chức năng đơn nhiều sản phẩm chưa được kích hoạt.' });
       if (!cacTrangThai.includes(req.body['TÌNH TRẠNG'])) return res.status(400).json({ success: false, message: 'Trạng thái sản phẩm không hợp lệ.' });
       const xem = locChiTietSanPhamTheoQuyen(existingOrder, accessUser).chiTietSanPham;
@@ -3403,7 +3430,6 @@ app.put('/api/orders/update/:id', requireAuth, requirePermission('manage_orders'
     ['priceSnapshot', 'lockedAt', 'lockedReason', 'archivedAt', 'archivedBy', 'nguonTaoDon'].forEach(field => delete updateData[field]);
     if (typeof nenVaLuuCacTepDonHang === 'function') await nenVaLuuCacTepDonHang(updateData, existingOrder['Mã Đơn Hàng']);
     const updateOperation = { $set: updateData };
-    const dongBoTrangThai = doiTrangThai && Array.isArray(existingOrder.chiTietSanPham);
     const ghiLichSuSauKhiLuu = dongBoTrangThai || capNhatConLaiTheoThanhToan;
     if (historyEntry && !ghiLichSuSauKhiLuu) await OrderHistory.create(historyEntry);
     const updatedOrder = dongBoTrangThai

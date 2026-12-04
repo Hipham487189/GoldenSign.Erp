@@ -11,6 +11,8 @@ const {
   tachDoanTaiLieu,
   timDoanTaiLieuLienQuan,
   boSungNguCanhThongMinh,
+  laCauHoiThongKeDonHang,
+  phanTichKhoangThoiGianDonHang,
   xayDungPromptTroLy,
   chuanHoaActionTuNguCanh,
   tachHanhDongTuPhanHoi
@@ -353,6 +355,86 @@ async function run() {
   assert.ok(promptTrained.includes('Gói KN3 luôn chọn Hình thức = Cấp mới'));
   assert.ok(promptTrained.includes('"kn3" = "Chữ Ký Số Khởi Nghiệp 3 Năm"'));
   assert.ok(promptTrained.includes('Lên đơn KN3 cho chị Ngọc'));
+
+  // 7. Thống kê đơn hàng cho Goku: nhận diện đúng câu hỏi, phân tích khoảng thời gian & không chạy khi không cần
+  const ngayTestStats = { ngayVn: '03/12/2026', ngayIso: '2026-12-03', thu: 'Thứ Năm' };
+  assert.strictEqual(laCauHoiThongKeDonHang('vậy hôm nay trong đơn hàng có bao nhiêu đơn'), true);
+  assert.strictEqual(laCauHoiThongKeDonHang('thống kê đơn hàng tháng này'), true);
+  assert.strictEqual(laCauHoiThongKeDonHang('nhập đơn mới cho công ty ABC'), false);
+
+  const khoangHomNay = phanTichKhoangThoiGianDonHang('hôm nay có bao nhiêu đơn', ngayTestStats);
+  assert.strictEqual(khoangHomNay.start.toISOString(), '2026-12-03T00:00:00.000Z');
+  assert.strictEqual(khoangHomNay.end.toISOString(), '2026-12-04T00:00:00.000Z');
+
+  const khoangHomQua = phanTichKhoangThoiGianDonHang('hôm qua có mấy đơn', ngayTestStats);
+  assert.strictEqual(khoangHomQua.start.toISOString(), '2026-12-02T00:00:00.000Z');
+  assert.strictEqual(khoangHomQua.end.toISOString(), '2026-12-03T00:00:00.000Z');
+
+  const khoangThangNay = phanTichKhoangThoiGianDonHang('tháng này có bao nhiêu đơn', ngayTestStats);
+  assert.strictEqual(khoangThangNay.start.toISOString(), '2026-12-01T00:00:00.000Z');
+  assert.strictEqual(khoangThangNay.end.toISOString(), '2027-01-01T00:00:00.000Z');
+
+  const khoangNgayCuThe = phanTichKhoangThoiGianDonHang('ngày 02/12/2026 có bao nhiêu đơn', ngayTestStats);
+  assert.strictEqual(khoangNgayCuThe.start.toISOString(), '2026-12-02T00:00:00.000Z');
+  assert.strictEqual(khoangNgayCuThe.end.toISOString(), '2026-12-03T00:00:00.000Z');
+
+  const aggCalls = [];
+  const DonHangMock = {
+    aggregate(pipeline) {
+      aggCalls.push(pipeline);
+      return {
+        option() {
+          return Promise.resolve([{
+            tongQuan: [{ _id: null, tongSoDon: 5, tongThanhTien: 7500000 }],
+            theoTinhTrang: [{ _id: 'Đã Kích Hoạt', soLuong: 3 }, { _id: 'Soạn Hồ Sơ', soLuong: 2 }],
+            theoNhanVien: [{ _id: 'Hi', soLuong: 5 }],
+            donMoiNhat: [{ ma: 'DH2026-0001', tinhTrang: 'Đã Kích Hoạt', nhanVien: 'Hi' }]
+          }]);
+        }
+      };
+    }
+  };
+
+  const smartStats = await boSungNguCanhThongMinh({
+    message: 'vậy hôm nay trong đơn hàng có bao nhiêu đơn',
+    Customer: CustomerMock,
+    SanPham: SanPhamMock,
+    DonHang: DonHangMock,
+    orderScopeFilter: { archivedAt: null, 'Nhân Viên Đăng Ký': 'Hi' },
+    ngayHienTai: ngayTestStats,
+    canViewOrders: true,
+    canViewCustomers: true,
+    canViewFinancials: true,
+    fetchImpl: mockVietQrFetch
+  });
+  assert.strictEqual(aggCalls.length, 1);
+  assert.strictEqual(aggCalls[0][0].$match['Nhân Viên Đăng Ký'], 'Hi');
+  assert.strictEqual(aggCalls[0][0].$match.registeredAtDate.$gte.toISOString(), '2026-12-03T00:00:00.000Z');
+  assert.strictEqual(smartStats.orderStats.tongSoDon, 5);
+  assert.strictEqual(smartStats.orderStats.tongThanhTien, 7500000);
+
+  // Không chạy aggregate khi hỏi nhập đơn bình thường hoặc không có quyền xem đơn
+  await boSungNguCanhThongMinh({
+    message: 'nhập đơn CKS 3 năm cho công ty ABC',
+    Customer: CustomerMock,
+    SanPham: SanPhamMock,
+    DonHang: DonHangMock,
+    orderScopeFilter: { archivedAt: null },
+    ngayHienTai: ngayTestStats,
+    canViewOrders: true,
+    fetchImpl: mockVietQrFetch
+  });
+  await boSungNguCanhThongMinh({
+    message: 'hôm nay có bao nhiêu đơn',
+    Customer: CustomerMock,
+    SanPham: SanPhamMock,
+    DonHang: DonHangMock,
+    orderScopeFilter: { archivedAt: null },
+    ngayHienTai: ngayTestStats,
+    canViewOrders: false,
+    fetchImpl: mockVietQrFetch
+  });
+  assert.strictEqual(aggCalls.length, 1);
 
   console.log('✅ Tất cả kiểm thử AI Goku (ngày VN, tìm kiếm có dấu, đủ thông tin sản phẩm, đa lượt, huấn luyện & /day) đã đạt!');
 }

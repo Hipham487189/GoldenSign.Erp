@@ -4,12 +4,42 @@
 
   var DIR = 'public/img/login/';
   var PHOTOS = [
-    ['hai-van.webp', 'Đèo Hải Vân'],
-    ['ha-giang.webp', 'Hà Giang'],
-    ['dien-bien.webp', 'Mường Thanh, Điện Biên'],
-    ['cat-ba.webp', 'Cát Bà, Hải Phòng'],
-    ['bai-chay.webp', 'Bãi Cháy, Hạ Long'],
-    ['ha-long.webp', 'Vịnh Hạ Long']
+    {
+      file: 'hai-van.webp',
+      label: 'Đèo Hải Vân',
+      headline: 'Đệ nhất hùng quan giữa biển trời miền Trung',
+      intro: 'Cung đường đèo uốn lượn quanh sườn núi Trường Sơn, nối liền Thừa Thiên Huế và Đà Nẵng với tầm nhìn hướng ra vịnh Lăng Cô.'
+    },
+    {
+      file: 'ha-giang.webp',
+      label: 'Hà Giang',
+      headline: 'Cung đèo hùng vĩ giữa núi đá chạm mây',
+      intro: 'Miền đá nở hoa nơi địa đầu Tổ quốc với những thửa ruộng bậc thang xanh mướt và dãy núi trùng điệp.'
+    },
+    {
+      file: 'dien-bien.webp',
+      label: 'Mường Thanh, Điện Biên',
+      headline: 'Cánh đồng lịch sử giữa lòng chảo Tây Bắc',
+      intro: 'Thung lũng Mường Thanh rộng lớn và trù phú, bao quanh bởi núi rừng Tây Bắc hùng vĩ.'
+    },
+    {
+      file: 'cat-ba.webp',
+      label: 'Cát Bà, Hải Phòng',
+      headline: 'Đảo ngọc xanh mát giữa vịnh Lan Hạ',
+      intro: 'Quần đảo Cát Bà nổi bật với những dãy núi đá vôi phủ rừng xanh, bãi biển yên bình và làn nước trong vắt.'
+    },
+    {
+      file: 'bai-chay.webp',
+      label: 'Bãi Cháy, Hạ Long',
+      headline: 'Bờ biển sôi động bên vịnh di sản',
+      intro: 'Bãi biển trải dài bên vịnh Hạ Long, nơi giao hòa giữa không gian nghỉ dưỡng hiện đại và cảnh sắc thiên nhiên kỳ vĩ.'
+    },
+    {
+      file: 'ha-long.webp',
+      label: 'Vịnh Hạ Long',
+      headline: 'Kỳ quan thiên nhiên giữa làn nước xanh ngọc',
+      intro: 'Hàng nghìn đảo đá vôi muôn hình vạn trạng nhô lên giữa làn nước xanh biếc tạo nên bức tranh thủy mặc trác tuyệt.'
+    }
   ];
   var HISTORY_KEY = 'gs_login_img_history';
   var SLOT_KEY = 'gs_login_img_slot';
@@ -17,8 +47,9 @@
   var VN_OFFSET_MS = 7 * 3600 * 1000;
   var REQUEST_TIMEOUT_MS = 5000;
   var refreshTimer = null;
+  var renderToken = 0;
 
-  function urlOf(i) { return DIR + PHOTOS[i][0]; }
+  function urlOf(i) { return DIR + PHOTOS[i].file; }
 
   function readJson(key, fallback) {
     try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
@@ -58,15 +89,16 @@
   }
 
   function showLocal(visual, index) {
+    var item = PHOTOS[index] || PHOTOS[0];
     return show(visual, {
       url: urlOf(index),
-      label: PHOTOS[index][1],
-      intro: 'Khám phá những cảnh sắc và miền đất đặc trưng trên khắp Việt Nam.',
-      headline: 'Vẻ đẹp Việt Nam qua từng miền đất'
+      label: item.label,
+      headline: item.headline,
+      intro: item.intro
     });
   }
 
-  function show(visual, photo) {
+  function applyCaption(photo) {
     var caption = document.getElementById('lgVisualCaption');
     if (caption) caption.textContent = photo.label || '';
     var intro = document.getElementById('lgVisualIntro');
@@ -79,11 +111,17 @@
       credit.textContent = photo.author ? 'Ảnh: ' + photo.author + ' / Unsplash' : '';
       if (photo.authorUrl) credit.href = photo.authorUrl;
     }
+  }
+
+  function show(visual, photo) {
+    var token = ++renderToken;
     return new Promise(function (resolve, reject) {
       var image = new Image();
       image.onload = function () {
+        if (token !== renderToken) return resolve();
         visual.style.backgroundImage = 'linear-gradient(180deg, rgba(4,20,30,.35) 0%, rgba(4,20,30,.55) 100%), url("' + photo.url.replace(/"/g, '\\"') + '")';
         visual.classList.add('is-loaded');
+        applyCaption(photo);
         resolve();
       };
       image.onerror = reject;

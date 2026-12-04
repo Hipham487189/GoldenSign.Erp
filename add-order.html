@@ -1271,6 +1271,14 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
     function capNhatMauTinhTrang() {
       const trangThai = document.getElementById('new_tinhTrang');
       trangThai.classList.toggle('status-soan-ho-so', trangThai.value === 'Soạn Hồ Sơ');
+      if (trangThai.value === 'Đã Kích Hoạt') {
+        const trangThaiDong = document.getElementById('moi_trangThaiDong');
+        if (trangThaiDong) trangThaiDong.value = 'Đã Kích Hoạt';
+        if (Array.isArray(sanPhamTam) && sanPhamTam.length) {
+          sanPhamTam.forEach(dong => { dong.trangThai = 'Đã Kích Hoạt'; });
+          hienThiSanPhamTam();
+        }
+      }
     }
 
     function capNhatMauHinhThucThanhToan() {
@@ -1808,7 +1816,7 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
       if (!xemThuNhieuSanPham) {
         setFormStatus('productLoading', '');
         document.getElementById('moi_soLuong').value = '1';
-        document.getElementById('moi_trangThaiDong').value = 'Soạn Hồ Sơ';
+        document.getElementById('moi_trangThaiDong').value = document.getElementById('new_tinhTrang')?.value === 'Đã Kích Hoạt' ? 'Đã Kích Hoạt' : 'Soạn Hồ Sơ';
         ['moi_phaiThuKhach', 'moi_ngayKhachTra', 'moi_tienKhachTra'].forEach(id => { document.getElementById(id).value = ''; });
         setFormStatus('trangThaiSanPhamTam', '');
       }
@@ -2255,7 +2263,7 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
       sanPhamTam = [];
       hienThiSanPhamTam();
       document.getElementById('moi_soLuong').value = '1';
-      document.getElementById('moi_trangThaiDong').value = 'Soạn Hồ Sơ';
+      document.getElementById('moi_trangThaiDong').value = document.getElementById('new_tinhTrang')?.value === 'Đã Kích Hoạt' ? 'Đã Kích Hoạt' : 'Soạn Hồ Sơ';
       ['moi_phaiThuKhach', 'moi_ngayKhachTra', 'moi_tienKhachTra'].forEach(id => { document.getElementById(id).value = ''; });
       setFormStatus('trangThaiSanPhamTam', '');
       ['new_nhanVien', 'new_customerId', 'new_tenKH', 'new_sdt', 'new_mst', 'new_congTy', 'new_diaChiCongTy', 'new_diaChiGiaoNhan', 'new_email', 'new_ghiChu'].forEach(id => {
@@ -2377,7 +2385,11 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
           CCCD: attachments[3],
           'File tong': attachments[4]
         };
-        if (xemThuNhieuSanPham) donHang.chiTietSanPham = sanPhamTam;
+        if (xemThuNhieuSanPham) {
+          donHang.chiTietSanPham = donHang['TÌNH TRẠNG'] === 'Đã Kích Hoạt'
+            ? sanPhamTam.map(dong => ({ ...dong, trangThai: 'Đã Kích Hoạt' }))
+            : sanPhamTam;
+        }
         const response = await authenticatedFetch('/api/orders/create-voi-khach-hang', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

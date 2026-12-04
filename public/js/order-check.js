@@ -76,6 +76,7 @@
         <select id="ocYear" class="form-select"><option value="ALL">Tất cả năm</option>${years.map(y => `<option value="${y}" ${String(y) === String(initial.year) ? 'selected' : ''}>Năm ${y}</option>`).join('')}</select>
         <select id="ocMonth" class="form-select"><option value="ALL">Tất cả tháng</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${String(i + 1) === String(initial.month) ? 'selected' : ''}>Tháng ${i + 1}</option>`).join('')}</select>
         <select id="ocEmployee" class="form-select"><option value="ALL">Tất cả nhân viên</option>${employeeOptions()}</select>
+        <select id="ocSupplier" class="form-select"><option value="ALL">Tất cả NCC</option></select>
         <label class="order-check-toggle"><input type="checkbox" id="ocHideCancelled" checked> Bỏ hủy</label>
         <input id="ocCustomer" class="form-input" placeholder="Khách hàng..." value="${esc(initial.customer)}">
         <input id="ocSearch" class="form-input" placeholder="Lọc theo mã/khách/NV...">
@@ -92,7 +93,7 @@
       state.type === 'notes' ? renderQuickNotes() : run();
     }));
     el('ocRun').addEventListener('click', run);
-    ['ocYear', 'ocMonth', 'ocEmployee', 'ocHideCancelled'].forEach(id => el(id).addEventListener('change', run));
+    ['ocYear', 'ocMonth', 'ocEmployee', 'ocSupplier', 'ocHideCancelled'].forEach(id => el(id).addEventListener('change', run));
     el('ocSearch').addEventListener('input', render);
     el('ocCustomer').addEventListener('keydown', event => { if (event.key === 'Enter') run(); });
     el('ocCustomer').addEventListener('change', run);
@@ -103,6 +104,16 @@
   };
   window.closeOrderCheck = () => el('orderCheckModal')?.remove();
 
+  function syncSupplierOptions(suppliers) {
+    const select = el('ocSupplier');
+    if (!select) return;
+    const current = select.value || 'ALL';
+    const list = Array.isArray(suppliers) ? [...suppliers] : [];
+    if (current !== 'ALL' && !list.includes(current)) list.unshift(current);
+    select.innerHTML = `<option value="ALL">Tất cả NCC</option>${list.map(ncc => `<option value="${esc(ncc)}">${esc(ncc)}</option>`).join('')}`;
+    select.value = current;
+  }
+
   async function run() {
     el('ocSummary').textContent = '';
     document.querySelector('.order-check-bar').hidden = false;
@@ -110,10 +121,19 @@
     const body = el('ocBody');
     body.innerHTML = '<div class="order-check-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang kiểm tra...</div>';
     try {
-      const params = new URLSearchParams({ type: state.type, year: el('ocYear').value, month: el('ocMonth').value, employee: el('ocEmployee').value, customer: el('ocCustomer').value.trim(), excludeCancelled: el('ocHideCancelled').checked ? '1' : '0' });
+      const params = new URLSearchParams({
+        type: state.type,
+        year: el('ocYear').value,
+        month: el('ocMonth').value,
+        employee: el('ocEmployee').value,
+        ncc: el('ocSupplier')?.value || 'ALL',
+        customer: el('ocCustomer').value.trim(),
+        excludeCancelled: el('ocHideCancelled').checked ? '1' : '0'
+      });
       const response = await fetch(`${API_URL}/check?${params}`);
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể kiểm tra.');
+      syncSupplierOptions(result.data.suppliers);
       state.items = result.data.items;
       state.total = result.data.total;
       render();
@@ -171,7 +191,7 @@
   function visibleItems() {
     const q = (el('ocSearch')?.value || '').trim().toLowerCase();
     if (!q) return state.items;
-    return state.items.filter(o => [o['Mã Đơn Hàng'], o['Tên Khách Hàng'], o['Tên Công Ty '], o['Nhân Viên Đăng Ký']].some(v => String(v || '').toLowerCase().includes(q)));
+    return state.items.filter(o => [o['Mã Đơn Hàng'], o['Tên Khách Hàng'], o['Tên Công Ty '], o['Nhân Viên Đăng Ký'], o.NCC].some(v => String(v || '').toLowerCase().includes(q)));
   }
 
   function debtOf(order) {

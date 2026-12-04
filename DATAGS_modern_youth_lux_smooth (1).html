@@ -3988,7 +3988,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 @media (max-width: 720px) { .customer-management { grid-template-columns: minmax(0, 1fr); } .customer-management > .customer-list-panel, .customer-stats-panel { grid-column: 1; } .hoso-toolbar { grid-template-columns: minmax(0, 1fr); } .hoso-pagination { align-items: flex-start; flex-direction: column; } .hoso-detail-fields, .hoso-submit-fields, .hoso-checklist, .hoso-stepper, .hoso-doc-grid, .hoso-summary-grid, .hoso-flow-track { grid-template-columns: minmax(0, 1fr); } .hoso-submit-modal-header { flex-wrap: wrap; gap: .6rem; } .hoso-submit-header-right { width: 100%; justify-content: space-between; } .hoso-id-box { flex: 1; min-width: 0; } .dashboard-chart-canvas { min-height: 220px; } }</style>
   <link rel="stylesheet" href="public/css/tokens.css">
   <link rel="stylesheet" href="public/css/token-management.css?v=token-12">
-  <link rel="stylesheet" href="public/css/contracts.css?v=contract-4">
+  <link rel="stylesheet" href="public/css/contracts.css?v=contract-6">
   <link rel="stylesheet" href="public/css/layout.css">
   <link rel="stylesheet" href="public/css/components.css?v=goku-quick-2">
   <link rel="stylesheet" href="public/css/forms.css">
@@ -4005,6 +4005,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/cap-nhat-tt-khach-hang.css">
 <link rel="stylesheet" href="public/css/tools-menu.css">
 <link rel="stylesheet" href="public/css/ai-agent-chat.css?v=goku-brand-12">
+<link rel="stylesheet" href="public/css/system-config.css?v=1">
 </head>
 <body>
 
@@ -4193,7 +4194,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.62</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.63</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4223,7 +4224,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       <li class="sidebar-section-label" role="button" tabindex="0">Quản Lý Chung</li>
       <li class="sidebar-item" id="menu-giao-nhan" onclick="switchTab('giao-nhan')"><i class="fa-solid fa-truck-fast"></i> <span>Giao Nhận</span></li>
       <li class="sidebar-item" id="menu-products" onclick="switchTab('products')"><i class="fa-solid fa-box-open"></i> <span>Sản Phẩm</span></li>
-      <li class="sidebar-item" id="menu-contracts" onclick="switchTab('contracts')"><i class="fa-solid fa-file-signature"></i> <span>Hợp Đồng & Bảng Giá</span></li>
+      <li class="sidebar-item" id="menu-contracts" onclick="switchTab('contracts')"><i class="fa-solid fa-file-signature"></i> <span>Hợp Đồng</span></li>
+      <li class="sidebar-item" id="menu-quotes" onclick="switchTab('quotes')"><i class="fa-solid fa-file-invoice-dollar"></i> <span>Bảng Giá</span></li>
       <li class="sidebar-item" id="menu-customers" onclick="switchTab('customers')"><i class="fa-solid fa-address-book"></i> <span>Khách Hàng</span></li>
       <li class="sidebar-item" id="menu-hoso" onclick="switchTab('hoso')"><i class="fa-solid fa-folder-open"></i> <span>Hồ Sơ</span></li>
       <li class="sidebar-item" id="menu-notifications" onclick="switchTab('notifications')"><i class="fa-solid fa-bell"></i> <span>Thông Báo</span></li>
@@ -4236,6 +4238,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       <li class="sidebar-item" id="menu-ncc-debts" onclick="switchTab('ncc-debts')"><i class="fa-solid fa-building-circle-exclamation"></i> <span>Công Nợ NCC</span></li>
       <li class="sidebar-section-label" role="button" tabindex="0">Hệ Thống</li>
       <li class="sidebar-item" id="menu-access" onclick="switchTab('access')"><i class="fa-solid fa-user-shield"></i> <span>Tài Khoản & Phân Quyền</span></li>
+      <li class="sidebar-item" id="menu-system-config" onclick="switchTab('system-config')"><i class="fa-solid fa-sliders"></i> <span>Cấu Hình</span></li>
       <li class="sidebar-section-label" role="button" tabindex="0">Tiện Ích</li>
       <li class="sidebar-item" id="menu-support" onclick="switchTab('support')"><i class="fa-solid fa-life-ring"></i> <span>Hỗ Trợ</span></li>
       <li class="sidebar-item" id="menu-support-documents" onclick="switchTab('support-documents')"><i class="fa-solid fa-book-open"></i> <span>Tài liệu hỗ trợ</span></li>
@@ -4244,7 +4247,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.62</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.63</span></div>
     </div>
   </div>
 
@@ -6002,7 +6005,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     function duocXemMenuCongCu() { const vaiTro = currentUser?.role; return Boolean(vaiTro && (vaiTro.name === 'Admin' || vaiTro.quyenCongCu?.menu !== false)); }
     function choPhepCongCu(ma) { const vaiTro = currentUser?.role; return duocXemMenuCongCu() && (vaiTro.name === 'Admin' || vaiTro.quyenCongCu?.[ma] !== false); }
-    function applyMenuPermissions() { const permissions = currentUser?.role?.permissions || []; const menuRules = { 'menu-orders': 'view_orders', 'menu-giao-nhan': 'view_orders', 'menu-contracts': 'view_orders', 'menu-debts': 'view_debts', 'menu-ncc-debts': 'view_debts', 'menu-tokens': 'view_internal_finance', 'menu-unc-management': 'view_debts', 'menu-employees': 'view_employees', 'menu-customers': 'view_customers', 'menu-notifications': 'view_notifications', 'menu-access': 'manage_users' }; Object.entries(menuRules).forEach(([menuId, permission]) => { const menu = document.getElementById(menuId); if (menu) menu.style.display = permissions.includes(permission) ? '' : 'none'; }); const menuCongCu = document.getElementById('menu-tools'); if (menuCongCu) menuCongCu.style.display = duocXemMenuCongCu() ? '' : 'none'; const customerDebtMenu = document.getElementById('menu-customer-debts'); const role = currentUser?.role; const tokenActions = role?.accessControl?.resources?.internalFinance?.actions || []; const tokenMenu = document.getElementById('menu-tokens'); if (tokenMenu) tokenMenu.style.display = role?.name === 'Admin' || permissions.includes('view_internal_finance') || permissions.includes('manage_internal_finance') || tokenActions.includes('view') || tokenActions.includes('edit') ? '' : 'none'; const canViewOwnDebt = Boolean(currentUser?.employee?.name && (role?.dataScopes?.orders === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(role?.name))); const uncMenu = document.getElementById('menu-unc-management'); if (uncMenu && canViewOwnDebt && permissions.includes('view_orders')) uncMenu.style.display = ''; if (customerDebtMenu) customerDebtMenu.style.display = permissions.includes('view_debts') || canViewOwnDebt ? '' : 'none'; const nccMenu = document.getElementById('menu-ncc-debts'); if (nccMenu && role?.name !== 'Admin') nccMenu.style.display = 'none'; capNhatSidebarAccordion(); }
+    function applyMenuPermissions() { const permissions = currentUser?.role?.permissions || []; const menuRules = { 'menu-orders': 'view_orders', 'menu-giao-nhan': 'view_orders', 'menu-contracts': 'view_orders', 'menu-quotes': 'view_orders', 'menu-debts': 'view_debts', 'menu-ncc-debts': 'view_debts', 'menu-tokens': 'view_internal_finance', 'menu-unc-management': 'view_debts', 'menu-employees': 'view_employees', 'menu-customers': 'view_customers', 'menu-notifications': 'view_notifications', 'menu-access': 'manage_users' }; Object.entries(menuRules).forEach(([menuId, permission]) => { const menu = document.getElementById(menuId); if (menu) menu.style.display = permissions.includes(permission) ? '' : 'none'; }); const menuCongCu = document.getElementById('menu-tools'); if (menuCongCu) menuCongCu.style.display = duocXemMenuCongCu() ? '' : 'none'; const customerDebtMenu = document.getElementById('menu-customer-debts'); const role = currentUser?.role; const tokenActions = role?.accessControl?.resources?.internalFinance?.actions || []; const tokenMenu = document.getElementById('menu-tokens'); if (tokenMenu) tokenMenu.style.display = role?.name === 'Admin' || permissions.includes('view_internal_finance') || permissions.includes('manage_internal_finance') || tokenActions.includes('view') || tokenActions.includes('edit') ? '' : 'none'; const canViewOwnDebt = Boolean(currentUser?.employee?.name && (role?.dataScopes?.orders === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(role?.name))); const uncMenu = document.getElementById('menu-unc-management'); if (uncMenu && canViewOwnDebt && permissions.includes('view_orders')) uncMenu.style.display = ''; if (customerDebtMenu) customerDebtMenu.style.display = permissions.includes('view_debts') || canViewOwnDebt ? '' : 'none'; const nccMenu = document.getElementById('menu-ncc-debts'); if (nccMenu && role?.name !== 'Admin') nccMenu.style.display = 'none'; const sysCfgMenu = document.getElementById('menu-system-config'); if (sysCfgMenu) sysCfgMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; capNhatSidebarAccordion(); }
     function canViewColumn(table, column) { if (currentUser?.role?.name === 'Admin') return true; const roleHidden = currentUser?.role?.hiddenColumns?.[table] || []; const userHidden = currentUser?.hiddenColumns?.[table] || []; return ![...roleHidden, ...userHidden].includes(column); }
     const columnPermissionOptions = { orders: [['order','Mã đơn / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['company','Công ty / MST'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['finalCost','THỰC CÔNG NỢ CÔNG TY'],['status','Trạng thái'],['unc','UNC'],['invoice','Hóa đơn'],['qr','QR'],['actions','Hành động']], debts: [['order','Đơn hàng / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['mst','MST'],['company','Tên công ty'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['paid','Đã thanh toán'],['debt','Còn nợ'],['status','Trạng thái']] };
 
@@ -6016,7 +6019,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           if (phieu?.trangThai) trangThai.push(phieu.trangThai);
         });
       }
-      if (!trangThai.length) return { nhan: 'Chưa gửi', lop: 'status-no', chiTiet: '', soLuong: 0 };
+      if (!trangThai.length) return { nhan: 'Chưa gửi', lop: 'status-muted-dashed', chiTiet: '', soLuong: 0 };
       const dem = trangThai.reduce((ketQua, item) => {
         ketQua[item] = (ketQua[item] || 0) + 1;
         return ketQua;
@@ -6679,7 +6682,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         'ncc-debts': 'Công Nợ Nhà Cung Cấp',
         'unc-management': 'Quản Lý UNC',
         'supplier-payments': 'Thanh Toán Nhà Cung Cấp',
-        contracts: 'Hợp Đồng & Bảng Giá',
+        contracts: 'Hợp Đồng',
+        quotes: 'Bảng Giá',
         tokens: 'Quản Lý Token',
         notifications: 'Thông Báo',
         chat: 'Chat Nhóm',
@@ -6687,6 +6691,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         customers: 'Khách Hàng',
         hoso: 'Hồ Sơ',
         access: 'Tài Khoản & Phân Quyền',
+        'system-config': 'Cấu Hình Hệ Thống',
         support: 'Hỗ Trợ',
         'support-documents': 'Tài liệu hỗ trợ',
         tools: 'Công Cụ'
@@ -6713,6 +6718,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         showAppToast('Chỉ Admin được truy cập công nợ nhà cung cấp.', 'Không có quyền');
         return;
       }
+      if (tab === 'system-config' && currentUser?.role?.name !== 'Admin' && !currentUser?.isSuperAdmin) {
+        showAppToast('Chỉ Admin được truy cập Cấu Hình Hệ Thống.', 'Không có quyền');
+        return;
+      }
       closeMobileSidebar();
       if (currentTab === 'chat') window.restoreChatPage?.();
       if (tab === 'tasks' && document.body.classList.contains('task-kanban-docked')) dongGhimDanhSachCongViec(false);
@@ -6728,7 +6737,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.querySelector('.main-content')?.classList.toggle('task-kanban-page', tab === 'tasks');
       document.querySelector('.main-content')?.classList.toggle('trang-chat', tab === 'chat');
       document.querySelector('.main-content')?.classList.toggle('trang-token', tab === 'tokens');
-      document.querySelector('.main-content')?.classList.toggle('trang-hop-dong', tab === 'contracts');
+      document.querySelector('.main-content')?.classList.toggle('trang-hop-dong', tab === 'contracts' || tab === 'quotes');
       document.querySelector('.main-content')?.classList.toggle('trang-ho-tro', tab === 'support');
       document.querySelector('.main-content')?.classList.toggle('trang-tai-lieu', tab === 'support-documents');
       if (tab !== 'dashboard') {
@@ -6753,7 +6762,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.querySelector('body > .task-create-modal')?.remove();
       updateBreadcrumb(tab);
       const headerStats = document.querySelector('.page-header-stats');
-      if (headerStats) headerStats.style.display = ['products', 'tasks', 'giao-nhan', 'tools', 'customer-debts', 'support', 'support-documents', 'supplier-payments', 'dashboard', 'chat'].includes(tab) ? 'none' : '';
+      if (headerStats) headerStats.style.display = ['products', 'tasks', 'giao-nhan', 'tools', 'customer-debts', 'support', 'support-documents', 'supplier-payments', 'dashboard', 'chat', 'system-config'].includes(tab) ? 'none' : '';
       document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
       const mucChon = document.getElementById(`menu-${tab}`);
       mucChon?.classList.add('active');
@@ -6944,13 +6953,22 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         renderNccDebtFilterControls();
         renderNccDebtManagement();
       } else if (tab === 'contracts') {
-        document.getElementById('pageTitle').innerText = 'Hợp Đồng & Bảng Giá';
+        document.getElementById('pageTitle').innerText = 'Hợp Đồng';
         btnAdd.style.display = 'none';
         btnExport.style.display = 'none';
         btnDownloadTemplate.style.display = 'none';
         toolbarSection.style.display = 'none';
         paginationSection.style.display = 'none';
-        await renderContractBuilder();
+        await renderContractBuilder('HOP_DONG');
+        if (navigationId !== tabNavigationId || currentTab !== tab) return;
+      } else if (tab === 'quotes') {
+        document.getElementById('pageTitle').innerText = 'Bảng Giá';
+        btnAdd.style.display = 'none';
+        btnExport.style.display = 'none';
+        btnDownloadTemplate.style.display = 'none';
+        toolbarSection.style.display = 'none';
+        paginationSection.style.display = 'none';
+        await renderContractBuilder('BANG_GIA');
         if (navigationId !== tabNavigationId || currentTab !== tab) return;
       } else if (tab === 'tokens') {
         document.getElementById('pageTitle').innerText = 'Quản Lý Token';
@@ -7092,6 +7110,18 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         } catch (error) {
           if (navigationId !== tabNavigationId || currentTab !== tab) return;
           mainContainerBox.innerHTML = `<div class="loading-state" style="color:#dc2626;">${escapeHtml(error.message || 'Không thể tải dữ liệu phân quyền.')}</div>`;
+        }
+      } else if (tab === 'system-config') {
+        document.getElementById('pageTitle').innerText = 'Cấu Hình Hệ Thống';
+        document.getElementById('monthLabel').innerText = 'Cờ Tính Năng';
+        document.getElementById('countLabel').innerText = 'Trạng Thái';
+        btnAdd.style.display = 'none';
+        btnExport.style.display = 'none';
+        btnDownloadTemplate.style.display = 'none';
+        toolbarSection.style.display = 'none';
+        paginationSection.style.display = 'none';
+        if (window.SystemConfig) {
+          await window.SystemConfig.render(mainContainerBox);
         }
       } else if (tab === 'support') {
         document.getElementById('pageTitle').innerText = 'Hỗ Trợ';
@@ -12514,16 +12544,18 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const isInvoiceIssued = order['Xuất Hóa Đơn'] === true || order['Xuất Hóa Đơn'] === 'Đã xuất' || order['Trạng Thái Hóa Đơn'] === 'Đã xuất' || order['DaXuatHoaDon'] === true || Number(order['SmartSign TTHDon']) >= 1;
         const invoiceStatusLabel = order['Trạng Thái Hóa Đơn'] || (isInvoiceIssued ? 'Đã xuất' : 'Chưa xuất');
         const hasSmartSignInvoice = isInvoiceIssued || order['SmartSign InvoiceCreated'] === true || Boolean(order['SmartSign MBMat']) || Boolean(order['Trạng Thái Hóa Đơn']);
-        const invoiceStatusClass = ['Chưa xuất', 'Không hợp lệ'].includes(invoiceStatusLabel)
-          ? 'status-no'
-          : invoiceStatusLabel === 'Chưa ký'
-            ? 'status-pending'
-            : isInvoiceIssued || ['Đã xuất', 'Đã ký', 'Đã gửi', 'Đã cấp mã', 'Đã tạo trên SmartSign'].includes(invoiceStatusLabel)
-              ? 'status-yes'
-              : 'status-pending';
+        const invoiceStatusClass = invoiceStatusLabel === 'Chưa xuất'
+          ? 'status-muted-dashed'
+          : invoiceStatusLabel === 'Không hợp lệ'
+            ? 'status-no'
+            : invoiceStatusLabel === 'Chưa ký'
+              ? 'status-pending'
+              : isInvoiceIssued || ['Đã xuất', 'Đã ký', 'Đã gửi', 'Đã cấp mã', 'Đã tạo trên SmartSign'].includes(invoiceStatusLabel)
+                ? 'status-yes'
+                : 'status-pending';
         const invoiceBadge = hasSmartSignInvoice
           ? `<span class="status-badge ${invoiceStatusClass}">${escapeHtml(invoiceStatusLabel)}</span>`
-          : '<span class="status-badge status-no">Chưa xuất</span>';
+          : '<span class="status-badge status-muted-dashed">Chưa xuất</span>';
 
         const laNhieuSp = Boolean(order.laDonNhieuSanPham || (Array.isArray(order.chiTietSanPham) && order.chiTietSanPham.length > 0));
         const productCellHtml = laNhieuSp
@@ -13688,16 +13720,18 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const isInvoiceIssued = order['Xuất Hóa Đơn'] === true || order['Xuất Hóa Đơn'] === 'Đã xuất' || order['Trạng Thái Hóa Đơn'] === 'Đã xuất' || order['DaXuatHoaDon'] === true || Number(order['SmartSign TTHDon']) >= 1;
         const invoiceStatusLabel = order['Trạng Thái Hóa Đơn'] || (isInvoiceIssued ? 'Đã xuất' : 'Chưa xuất');
         const hasSmartSignInvoice = isInvoiceIssued || order['SmartSign InvoiceCreated'] === true || Boolean(order['SmartSign MBMat']) || Boolean(order['Trạng Thái Hóa Đơn']);
-        const invoiceStatusClass = ['Chưa xuất', 'Không hợp lệ'].includes(invoiceStatusLabel)
-          ? 'status-no'
-          : invoiceStatusLabel === 'Chưa ký'
-            ? 'status-pending'
-            : isInvoiceIssued || ['Đã xuất', 'Đã ký', 'Đã gửi', 'Đã cấp mã', 'Đã tạo trên SmartSign'].includes(invoiceStatusLabel)
-              ? 'status-yes'
-              : 'status-pending';
+        const invoiceStatusClass = invoiceStatusLabel === 'Chưa xuất'
+          ? 'status-muted-dashed'
+          : invoiceStatusLabel === 'Không hợp lệ'
+            ? 'status-no'
+            : invoiceStatusLabel === 'Chưa ký'
+              ? 'status-pending'
+              : isInvoiceIssued || ['Đã xuất', 'Đã ký', 'Đã gửi', 'Đã cấp mã', 'Đã tạo trên SmartSign'].includes(invoiceStatusLabel)
+                ? 'status-yes'
+                : 'status-pending';
         const invoiceBadge = hasSmartSignInvoice
           ? `<span class="status-badge ${invoiceStatusClass}">${escapeHtml(invoiceStatusLabel)}</span>`
-          : '<span class="status-badge status-no">Chưa xuất</span>';
+          : '<span class="status-badge status-muted-dashed">Chưa xuất</span>';
 
         const laNhieuSp = Boolean(order.laDonNhieuSanPham || (Array.isArray(order.chiTietSanPham) && order.chiTietSanPham.length > 0));
         const productCellHtml = laNhieuSp
@@ -16891,9 +16925,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/file-compressor.js"></script>
   <script src="public/js/unc-management.js?v=unc-admin-edit-1"></script>
   <script src="public/js/token-management.js?v=token-8"></script>
-  <script src="public/js/contracts.js?v=contract-4"></script>
+  <script src="public/js/contracts.js?v=contract-6"></script>
   <script src="public/js/unc-upload.js?v=unc-period-1"></script>
-  <script src="public/js/order-check.js?v=order-check-debt-2"></script>
+  <script src="public/js/order-check.js?v=order-check-ncc-3"></script>
   <script src="public/js/payment-date.js"></script>
   <script src="public/js/employee-debts.js"></script>
   <script src="public/js/salary-setup.js"></script>
@@ -16904,6 +16938,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/employee-profile.js?v=profile-self-edit-2"></script>
   <script src="public/js/add-order-full-page.js"></script>
   <script src="public/js/ai-agent-chat.js?v=goku-brand-3"></script>
+  <script src="public/js/system-config.js?v=1"></script>
   <button class="quick-create-order-float" id="btnQuickCreateOrder" onclick="handleQuickCreateClick(event)" onpointerdown="startQuickCreateDrag(event)" title="Kéo để di chuyển hoặc bấm để tạo đơn"><i class="fa-solid fa-bolt"></i><span>Tạo Đơn Hàng Nhanh</span></button>
   <div class="ai-chat-popup" id="aiChatPopup">
     <div class="chat-header">
