@@ -45,7 +45,7 @@
   var SLOT_KEY = 'gs_login_img_slot';
   var SLOT_DURATION_MS = 2 * 60 * 60 * 1000;
   var VN_OFFSET_MS = 7 * 3600 * 1000;
-  var REQUEST_TIMEOUT_MS = 5000;
+  var REQUEST_TIMEOUT_MS = 8000;
   var refreshTimer = null;
   var renderToken = 0;
 

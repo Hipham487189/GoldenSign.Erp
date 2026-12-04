@@ -46,7 +46,13 @@
       loading: false,
       error: ''
     },
-    modalNccFilter: ''
+    modalNccFilter: '',
+    customNccs: [],
+    mgrNccFilter: '',
+    mgrSearch: '',
+    mgrEditingId: null,
+    mgrDraftTemplate: null,
+    mgrNewNccInput: false
   };
 
   let customerReqSeq = 0;
@@ -108,6 +114,10 @@
   const ngayText = value => {
     const [year, month, day] = String(value || '').split('-');
     return year && month && day ? `ngày ${day} tháng ${month} năm ${year}` : 'ngày .... tháng .... năm ....';
+  };
+  const ngaySo = value => {
+    const [year, month, day] = String(value || '').split('-');
+    return year && month && day ? `${day}/${month}/${year}` : '.../.../....';
   };
 
   function docSoTienBangChu(soTien) {
@@ -258,6 +268,12 @@
       state.editingArchiveId = null;
       state.editingArchiveMeta = null;
       state.modalNccFilter = '';
+      state.customNccs = [];
+      state.mgrNccFilter = '';
+      state.mgrSearch = '';
+      state.mgrEditingId = null;
+      state.mgrDraftTemplate = null;
+      state.mgrNewNccInput = false;
       state.archives.page = 1;
       state.archives.q = '';
       state.archives.ncc = '';
@@ -308,6 +324,7 @@
     if (!box) return;
     const cfg = modeConfig();
     const isArchiveTab = state.activeTab === 'archives';
+    const isTemplateTab = state.activeTab === 'templates';
     const danhSachMauHienTai = layMauTheoNccHienTai();
 
     box.innerHTML = `
@@ -320,11 +337,11 @@
           </div>
           <div class="contract-hero-actions">
             <div class="contract-main-tabs">
-              <button type="button" class="${!isArchiveTab ? 'active' : ''}" onclick="chuyenTabHopDong('builder')"><i class="fa-solid fa-pen-to-square"></i> ${esc(cfg.tabBuilder)}</button>
+              <button type="button" class="${state.activeTab === 'builder' ? 'active' : ''}" onclick="chuyenTabHopDong('builder')"><i class="fa-solid fa-pen-to-square"></i> ${esc(cfg.tabBuilder)}</button>
+              ${canManage() ? `<button type="button" class="${isTemplateTab ? 'active' : ''}" onclick="chuyenTabHopDong('templates')"><i class="fa-solid fa-layer-group"></i> Kho Mẫu & NCC <em>${state.templates.length}</em></button>` : ''}
               <button type="button" class="${isArchiveTab ? 'active' : ''}" onclick="chuyenTabHopDong('archives')"><i class="fa-solid fa-box-archive"></i> ${esc(cfg.tabArchive)} <em>${state.archives.total}</em></button>
             </div>
-            ${canManage() ? `<button type="button" class="contract-btn contract-btn-light" onclick="moQuanLyMauTaiLieu()"><i class="fa-solid fa-layer-group"></i> ${esc(cfg.btnManage)}</button>` : ''}
-            ${!isArchiveTab ? `
+            ${state.activeTab === 'builder' ? `
               ${canManage() ? `<button type="button" class="contract-btn contract-btn-glass" onclick="luuHoSoBayNgay(true)"><i class="fa-solid fa-cloud-arrow-up"></i> ${state.editingArchiveId ? 'Cập nhật lưu' : 'Lưu 7 ngày'}</button>` : ''}
               <button type="button" class="contract-btn contract-btn-white" onclick="xuatWordBoHoSo()"><i class="fa-solid fa-file-word"></i> Xuất Word</button>
               <button type="button" class="contract-btn contract-btn-primary" onclick="xuatPdfBoHoSo()"><i class="fa-solid fa-file-pdf"></i> Xuất PDF</button>
@@ -332,7 +349,7 @@
           </div>
         </div>
 
-        ${isArchiveTab ? veKhoLuuTruHtml() : `
+        ${isArchiveTab ? veKhoLuuTruHtml() : isTemplateTab ? veQuanLyMauFullPageHtml() : `
           ${veStepperHtml()}
           ${state.editingArchiveId ? `
             <div class="contract-archive-banner">
@@ -481,10 +498,12 @@
         `}
       </section>`;
 
-    if (!isArchiveTab) {
+    if (state.activeTab === 'builder') {
       veDongSanPham();
       veThanhTabXemTruoc();
       capNhatXemTruoc();
+    } else if (state.activeTab === 'templates') {
+      capNhatXemTruocMauTaiLieu(true);
     }
   }
 
@@ -497,6 +516,17 @@
     if (tab === 'archives') {
       veTrang();
       await taiKhoLuuTru(1);
+    } else if (tab === 'templates') {
+      if (!state.mgrEditingId && !state.mgrDraftTemplate) {
+        const firstId = state.selectedTemplateIds[0] || state.templates[0]?._id || null;
+        if (firstId) {
+          state.mgrEditingId = firstId;
+          await taiChiTietMau(firstId).catch(() => null);
+        }
+      } else if (state.mgrEditingId) {
+        await taiChiTietMau(state.mgrEditingId).catch(() => null);
+      }
+      veTrang();
     } else {
       veTrang();
     }
@@ -612,6 +642,7 @@
       ...state.fields,
       ncc: state.selectedNcc && state.selectedNcc !== CHUNG_KEY ? state.selectedNcc : (templateObj.ncc || ''),
       ngayText: ngayText(state.fields.ngayLap),
+      ngayHopDong: ngaySo(state.fields.ngayLap),
       bangSanPham: bangSanPhamHtml(),
       tongTien: tien(tong),
       tongTienChu: docSoTienBangChu(tong)
@@ -1207,123 +1238,364 @@
     }
   };
 
-  // ==================== QUẢN LÝ MẪU THEO NCC ====================
-  window.moQuanLyMauTaiLieu = async function (mauTruyen) {
-    dongModalMauTaiLieu();
-    let mau = null;
-    if (arguments.length && mauTruyen) {
-      mau = mauTruyen._id ? await taiChiTietMau(mauTruyen._id).catch(() => mauTruyen) : mauTruyen;
-    } else if (!arguments.length && state.selectedTemplateIds.length) {
-      mau = await taiChiTietMau(state.selectedTemplateIds[0]).catch(() => null);
+  // ==================== QUẢN LÝ MẪU & NCC (FULL TRANG) ====================
+  function layDanhSachNccQuanLy() {
+    const map = new Map();
+    state.nccs.forEach(item => {
+      const key = item.ncc || CHUNG_KEY;
+      map.set(key, { key, label: item.ncc || 'Dùng chung', soMau: item.soMau || 0, isChung: !item.ncc });
+    });
+    state.customNccs.forEach(name => {
+      const clean = String(name || '').trim();
+      if (!clean) return;
+      const exists = [...map.values()].some(x => x.key.toUpperCase() === clean.toUpperCase());
+      if (!exists) map.set(clean, { key: clean, label: clean, soMau: 0, isChung: false });
+    });
+    if (!map.has(CHUNG_KEY)) {
+      map.set(CHUNG_KEY, { key: CHUNG_KEY, label: 'Dùng chung', soMau: 0, isChung: true });
     }
-    const nccList = [...new Set([...state.nccs.map(x => x.ncc).filter(Boolean), ...state.tatCaNccSanPham])];
-    const filteredTemplates = state.modalNccFilter
-      ? state.templates.filter(t => (state.modalNccFilter === CHUNG_KEY ? !t.ncc : String(t.ncc || '').toUpperCase() === state.modalNccFilter.toUpperCase()))
-      : state.templates;
+    return [...map.values()];
+  }
 
-    document.body.insertAdjacentHTML('beforeend', `<div class="contract-modal-backdrop" onclick="if(event.target===this)dongModalMauTaiLieu()"><section class="contract-template-modal">
-      <div class="contract-template-head">
-        <div><span>Quản lý mẫu hợp đồng theo NCC</span><h3>${mau?._id ? 'Chỉnh sửa mẫu' : 'Tạo mẫu mới'}</h3></div>
-        <button type="button" onclick="dongModalMauTaiLieu()"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="contract-modal-ncc-filter">
-        <span>Lọc NCC:</span>
-        <button type="button" class="${!state.modalNccFilter ? 'active' : ''}" onclick="locModalMauTheoNcc('')">Tất cả</button>
-        ${state.nccs.map(item => {
-          const key = item.ncc || CHUNG_KEY;
-          return `<button type="button" class="${state.modalNccFilter === key ? 'active' : ''}" onclick="locModalMauTheoNcc('${esc(key)}')">${esc(item.ncc || 'Dùng chung')}</button>`;
-        }).join('')}
-      </div>
-      <div class="contract-template-picker">
-        <button type="button" class="contract-btn contract-btn-white contract-btn-sm" onclick="moQuanLyMauTaiLieu(null)"><i class="fa-solid fa-plus"></i> Tạo mẫu mới</button>
-        ${mau?._id ? `<button type="button" class="contract-btn contract-btn-white contract-btn-sm" onclick="nhanBanMauHienTai()"><i class="fa-solid fa-copy"></i> Nhân bản mẫu này</button>` : ''}
-        ${filteredTemplates.map(item => `<button type="button" class="contract-template-chip ${item._id === mau?._id ? 'active' : ''}" onclick="moSuaMauTaiLieu('${item._id}')">${item.ncc ? `[${esc(item.ncc)}] ` : ''}${esc(item.ten)}</button>`).join('')}
-      </div>
-      <form class="contract-template-form" onsubmit="luuMauTaiLieu(event)">
-        <input type="hidden" name="id" value="${mau?._id || ''}">
-        <label class="contract-word-import"><input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="nhapMauTuWord(event)"><i class="fa-solid fa-file-word"></i><span><b>Nhập nhanh từ file Word (.docx)</b><small>Nội dung, bảng và các biến {{...}} sẽ được đưa vào trình sửa mẫu.</small></span><em>Chọn file</em></label>
-        <div class="contract-field-row-4">
-          <label class="contract-field">Nhà cung cấp (NCC)
-            <input name="ncc" list="contractNccDatalist" value="${esc(mau?.ncc ?? (state.selectedNcc === CHUNG_KEY ? '' : state.selectedNcc))}" placeholder="VD: FPT, ONE, VIETTEL...">
-            <datalist id="contractNccDatalist">${nccList.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-          </label>
-          <label class="contract-field">Nhóm phiếu
-            <input name="nhomPhieu" value="${esc(mau?.nhomPhieu || 'Hợp đồng')}" placeholder="Hợp đồng / Phiếu đăng ký / Biên bản...">
-          </label>
-          <label class="contract-field">Thứ tự
-            <input name="thuTu" type="number" min="0" max="999" value="${Number(mau?.thuTu ?? 1)}">
-          </label>
-          <label class="contract-field">Loại
-            <select name="loai">
-              <option value="HOP_DONG" ${(mau?.loai || state.pageMode) !== 'BANG_GIA' ? 'selected' : ''}>Hợp đồng / Phiếu</option>
-              <option value="BANG_GIA" ${(mau?.loai || state.pageMode) === 'BANG_GIA' ? 'selected' : ''}>Bảng giá</option>
-            </select>
-          </label>
-        </div>
-        <div class="contract-field-row">
-          <label class="contract-field">Tên mẫu<input name="ten" required maxlength="150" value="${esc(mau?.ten || '')}" placeholder="VD: ONE - Phiếu đăng ký dịch vụ"></label>
-          <label class="contract-field">Mô tả<input name="moTa" maxlength="500" value="${esc(mau?.moTa || '')}"></label>
-        </div>
-        <label class="contract-check-inline">
-          <input type="checkbox" name="macDinhChon" ${mau?.macDinhChon !== false ? 'checked' : ''}>
-          <span>Tự động chọn phiếu này khi người dùng chọn NCC tương ứng</span>
-        </label>
-        <div class="contract-template-editor-head">
-          <b>Nội dung mẫu</b>
-          <div class="contract-template-tabs">
-            <button type="button" class="active" onclick="chuyenCheDoMauTaiLieu('preview',this)">Chỉnh trực tiếp</button>
-            <button type="button" onclick="chuyenCheDoMauTaiLieu('html',this)">Xem HTML</button>
-          </div>
-        </div>
-        <div class="contract-visual-toolbar">
-          <button type="button" onclick="dinhDangMauTaiLieu('undo')" title="Hoàn tác"><i class="fa-solid fa-rotate-left"></i></button>
-          <button type="button" onclick="dinhDangMauTaiLieu('redo')" title="Làm lại"><i class="fa-solid fa-rotate-right"></i></button>
-          <span></span>
-          <button type="button" onclick="dinhDangMauTaiLieu('bold')" title="In đậm"><i class="fa-solid fa-bold"></i></button>
-          <button type="button" onclick="dinhDangMauTaiLieu('italic')" title="In nghiêng"><i class="fa-solid fa-italic"></i></button>
-          <button type="button" onclick="dinhDangMauTaiLieu('underline')" title="Gạch chân"><i class="fa-solid fa-underline"></i></button>
-          <span></span>
-          <select onchange="dinhDangMauTaiLieu('fontName',this.value)" title="Phông chữ"><option value="">Phông chữ</option><option value="Times New Roman">Times New Roman</option><option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Calibri">Calibri</option></select>
-          <select onchange="dinhDangMauTaiLieu('fontSize',this.value)" title="Cỡ chữ"><option value="">Cỡ chữ</option><option value="2">10pt</option><option value="3">12pt</option><option value="4">13pt</option><option value="5">18pt</option><option value="6">24pt</option></select>
-          <label class="contract-color-tool" title="Màu chữ"><i class="fa-solid fa-font"></i><input type="color" value="#172033" onchange="dinhDangMauTaiLieu('foreColor',this.value)"></label>
-          <span></span>
-          <button type="button" onclick="dinhDangMauTaiLieu('justifyLeft')" title="Căn trái"><i class="fa-solid fa-align-left"></i></button>
-          <button type="button" onclick="dinhDangMauTaiLieu('justifyCenter')" title="Căn giữa"><i class="fa-solid fa-align-center"></i></button>
-          <button type="button" onclick="dinhDangMauTaiLieu('justifyRight')" title="Căn phải"><i class="fa-solid fa-align-right"></i></button>
-          <button type="button" onclick="dinhDangMauTaiLieu('justifyFull')" title="Căn đều"><i class="fa-solid fa-align-justify"></i></button>
-          <span></span>
-          <button type="button" onclick="dinhDangMauTaiLieu('insertUnorderedList')" title="Danh sách"><i class="fa-solid fa-list-ul"></i></button>
-          <button type="button" onclick="dinhDangMauTaiLieu('insertOrderedList')" title="Đánh số"><i class="fa-solid fa-list-ol"></i></button>
-          <button type="button" onclick="document.getElementById('contractInsertLogo').click()" title="Chèn logo / hình ảnh"><i class="fa-solid fa-image"></i></button>
-          <button type="button" onclick="chenBangMauTaiLieu()" title="Chèn bảng"><i class="fa-solid fa-table"></i></button>
-          <button type="button" onclick="dinhDangMauTaiLieu('insertHorizontalRule')" title="Đường kẻ"><i class="fa-solid fa-minus"></i></button>
-          <button type="button" onclick="dinhDangMauTaiLieu('removeFormat')" title="Xóa định dạng"><i class="fa-solid fa-eraser"></i></button>
-          <input id="contractInsertLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="chenHinhMauTaiLieu(event,'logo')">
-        </div>
-        <div class="contract-var-bar">
-          <span>Chèn nhanh biến:</span>
-          ${state.bienMau.map(v => `<button type="button" onclick="chenBienVaoMau('${v.key}')" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}
-        </div>
-        <div class="contract-template-preview" id="contractTemplatePreview" contenteditable="true" spellcheck="false">${mau?.noiDung || ''}</div>
-        <label class="contract-template-code contract-field" id="contractTemplateCode" hidden>Nội dung HTML<textarea name="noiDung" rows="12" required oninput="capNhatXemTruocMauTaiLieu()">${esc(mau?.noiDung || '')}</textarea></label>
-        <div class="contract-template-actions">${mau?._id && !mau.macDinh ? `<button type="button" class="contract-btn contract-btn-danger" onclick="xoaMauTaiLieu('${mau._id}')">Xóa mẫu</button>` : ''}<span></span><button type="button" class="contract-btn contract-btn-white" onclick="dongModalMauTaiLieu()">Đóng</button><button class="contract-btn contract-btn-primary"><i class="fa-solid fa-floppy-disk"></i> Lưu mẫu</button></div>
-      </form>
-    </section></div>`);
-    capNhatXemTruocMauTaiLieu();
+  function layMauLocTrongKho() {
+    let list = state.templates;
+    if (state.mgrNccFilter === CHUNG_KEY) {
+      list = list.filter(t => !t.ncc);
+    } else if (state.mgrNccFilter) {
+      list = list.filter(t => String(t.ncc || '').toUpperCase() === state.mgrNccFilter.toUpperCase());
+    }
+    const q = state.mgrSearch.trim().toLowerCase();
+    if (q) {
+      list = list.filter(t =>
+        String(t.ten || '').toLowerCase().includes(q)
+        || String(t.nhomPhieu || '').toLowerCase().includes(q)
+        || String(t.ncc || '').toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }
+
+  function veQuanLyMauFullPageHtml() {
+    const nccRows = layDanhSachNccQuanLy();
+    const filteredTemplates = layMauLocTrongKho();
+    const nccListSuggest = [...new Set([...nccRows.filter(x => !x.isChung).map(x => x.label), ...state.tatCaNccSanPham])];
+    const mau = state.mgrDraftTemplate || (state.mgrEditingId ? (state.templateCache[state.mgrEditingId] || state.templates.find(t => t._id === state.mgrEditingId)) : null);
+    const defaultNccForNew = state.mgrNccFilter && state.mgrNccFilter !== CHUNG_KEY ? state.mgrNccFilter : '';
+
+    return `
+      <div class="contract-mgr-layout">
+        <aside class="contract-mgr-sidebar">
+          <section class="contract-mgr-card">
+            <div class="contract-mgr-card-head">
+              <div><span>Bước 1 · Nhà cung cấp</span><h4>Danh mục NCC (${nccRows.filter(x => !x.isChung).length})</h4></div>
+              <button type="button" class="contract-btn contract-btn-sm contract-btn-primary" onclick="batTatThemNccMoi(true)"><i class="fa-solid fa-plus"></i> Thêm NCC</button>
+            </div>
+            ${state.mgrNewNccInput ? `
+              <div class="contract-mgr-new-ncc">
+                <input id="mgrNewNccName" placeholder="Nhập tên NCC mới (VD: MISA, BKAV...)" onkeydown="if(event.key==='Enter'){event.preventDefault();xacNhanThemNccMoi();}">
+                <button type="button" class="contract-btn contract-btn-sm contract-btn-primary" onclick="xacNhanThemNccMoi()">Tạo</button>
+                <button type="button" class="contract-btn contract-btn-sm contract-btn-white" onclick="batTatThemNccMoi(false)">Hủy</button>
+              </div>` : ''}
+            <div class="contract-mgr-ncc-list">
+              <div class="contract-mgr-ncc-row ${!state.mgrNccFilter ? 'active' : ''}" onclick="chonNccTrongKhoMau('')">
+                <div class="info"><i class="fa-solid fa-layer-group"></i><b>Tất cả mẫu</b></div>
+                <em>${state.templates.length}</em>
+              </div>
+              ${nccRows.map(item => `
+                <div class="contract-mgr-ncc-row ${state.mgrNccFilter === item.key ? 'active' : ''}" onclick="chonNccTrongKhoMau('${esc(item.key)}')">
+                  <div class="info"><i class="fa-solid ${item.isChung ? 'fa-folder-open' : 'fa-building'}"></i><b>${esc(item.label)}</b></div>
+                  <div class="actions" onclick="event.stopPropagation()">
+                    <em>${item.soMau}</em>
+                    ${!item.isChung ? `
+                      <button type="button" title="Đổi tên NCC" onclick="suaTenNcc('${esc(item.label)}')"><i class="fa-solid fa-pen"></i></button>
+                      <button type="button" class="danger" title="Xóa NCC" onclick="xoaNcc('${esc(item.label)}')"><i class="fa-solid fa-trash"></i></button>
+                    ` : ''}
+                  </div>
+                </div>`).join('')}
+            </div>
+          </section>
+
+          <section class="contract-mgr-card">
+            <div class="contract-mgr-card-head">
+              <div><span>Bước 2 · Kho mẫu</span><h4>Danh sách phiếu (${filteredTemplates.length})</h4></div>
+              <button type="button" class="contract-btn contract-btn-sm contract-btn-white" onclick="taoMauMoiTrongKho()"><i class="fa-solid fa-plus"></i> Thêm mẫu</button>
+            </div>
+            <div class="contract-search-wrap" style="margin-bottom:.6rem">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input value="${esc(state.mgrSearch)}" placeholder="Tìm tên mẫu, nhóm phiếu..." oninput="timMauTrongKho(this.value)">
+            </div>
+            <div class="contract-mgr-tpl-list">
+              ${filteredTemplates.length ? filteredTemplates.map(item => `
+                <div class="contract-mgr-tpl-item ${item._id === mau?._id && !state.mgrDraftTemplate ? 'active' : ''}" onclick="chonMauSuaTrongKho('${item._id}')">
+                  <div class="meta">
+                    <span class="order-badge">#${Number(item.thuTu || 0)}</span>
+                    <span class="group-badge">${esc(item.nhomPhieu || 'Hợp đồng')}</span>
+                    ${item.ncc ? `<span class="ncc-badge">${esc(item.ncc)}</span>` : '<span class="ncc-badge chung">Dùng chung</span>'}
+                  </div>
+                  <b>${esc(item.ten)}</b>
+                  <div class="row-actions" onclick="event.stopPropagation()">
+                    <small>${item.macDinhChon !== false ? 'Tự động chọn' : 'Chọn thủ công'}</small>
+                    <div>
+                      <button type="button" title="Nhân bản mẫu" onclick="nhanBanMauTheoId('${item._id}')"><i class="fa-solid fa-copy"></i></button>
+                      <button type="button" class="danger" title="Xóa mẫu" onclick="xoaMauTaiLieu('${item._id}')"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                  </div>
+                </div>`).join('') : '<div class="contract-empty-mini">Chưa có mẫu nào trong mục này. Bấm “Thêm mẫu” để tạo mới.</div>'}
+            </div>
+          </section>
+        </aside>
+
+        <section class="contract-mgr-editor">
+          <form class="contract-template-form" onsubmit="luuMauTaiLieu(event)">
+            <input type="hidden" name="id" value="${mau?._id || ''}">
+            <div class="contract-mgr-editor-head">
+              <div>
+                <span>${mau?._id ? 'Đang chỉnh sửa mẫu' : 'Tạo mẫu mới'}</span>
+                <h3>${mau?._id ? esc(mau.ten) : (defaultNccForNew ? `Mẫu mới cho NCC ${esc(defaultNccForNew)}` : 'Soạn thảo mẫu tài liệu mới')}</h3>
+              </div>
+              <div class="contract-mgr-editor-actions">
+                ${mau?._id ? `<button type="button" class="contract-btn contract-btn-sm contract-btn-white" onclick="nhanBanMauHienTai()"><i class="fa-solid fa-copy"></i> Nhân bản</button>` : ''}
+                ${mau?._id ? `<button type="button" class="contract-btn contract-btn-sm contract-btn-danger" onclick="xoaMauTaiLieu('${mau._id}')"><i class="fa-solid fa-trash"></i> Xóa mẫu</button>` : ''}
+                <button type="submit" class="contract-btn contract-btn-sm contract-btn-primary"><i class="fa-solid fa-floppy-disk"></i> Lưu mẫu</button>
+              </div>
+            </div>
+
+            <label class="contract-word-import">
+              <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="nhapMauTuWord(event)">
+              <i class="fa-solid fa-file-word"></i>
+              <span><b>Nhập nhanh từ file Word (.docx)</b><small>Nội dung, bảng và các biến {{...}} sẽ được đưa thẳng vào trình soạn thảo bên dưới.</small></span>
+              <em>Chọn file .docx</em>
+            </label>
+
+            <div class="contract-field-row-4">
+              <label class="contract-field">Nhà cung cấp (NCC)
+                <input name="ncc" list="contractNccDatalist" value="${esc(mau ? (mau.ncc ?? '') : defaultNccForNew)}" placeholder="Để trống nếu Dùng chung">
+                <datalist id="contractNccDatalist">${nccListSuggest.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+              </label>
+              <label class="contract-field">Nhóm phiếu
+                <input name="nhomPhieu" value="${esc(mau?.nhomPhieu || (state.pageMode === 'BANG_GIA' ? 'Bảng giá' : 'Hợp đồng'))}" placeholder="Hợp đồng / Phiếu đăng ký / Biên bản...">
+              </label>
+              <label class="contract-field">Thứ tự
+                <input name="thuTu" type="number" min="0" max="999" value="${Number(mau?.thuTu ?? 1)}">
+              </label>
+              <label class="contract-field">Loại trang
+                <select name="loai">
+                  <option value="HOP_DONG" ${(mau?.loai || state.pageMode) !== 'BANG_GIA' ? 'selected' : ''}>Hợp đồng / Phiếu</option>
+                  <option value="BANG_GIA" ${(mau?.loai || state.pageMode) === 'BANG_GIA' ? 'selected' : ''}>Bảng giá</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="contract-field-row">
+              <label class="contract-field">Tên mẫu<input name="ten" required maxlength="150" value="${esc(mau?.ten || '')}" placeholder="VD: ONE - Phiếu đăng ký dịch vụ"></label>
+              <label class="contract-field">Mô tả<input name="moTa" maxlength="500" value="${esc(mau?.moTa || '')}" placeholder="Ghi chú ngắn về phiếu này"></label>
+            </div>
+
+            <label class="contract-check-inline">
+              <input type="checkbox" name="macDinhChon" ${mau?.macDinhChon !== false ? 'checked' : ''}>
+              <span>Tự động chọn phiếu này khi người dùng chọn NCC tương ứng ở màn hình soạn thảo</span>
+            </label>
+
+            <div class="contract-template-editor-head">
+              <b>Nội dung mẫu</b>
+              <div class="contract-template-tabs">
+                <button type="button" class="active" onclick="chuyenCheDoMauTaiLieu('preview',this)">Chỉnh trực tiếp</button>
+                <button type="button" onclick="chuyenCheDoMauTaiLieu('html',this)">Xem HTML</button>
+              </div>
+            </div>
+
+            <div class="contract-visual-toolbar">
+              <button type="button" onclick="dinhDangMauTaiLieu('undo')" title="Hoàn tác"><i class="fa-solid fa-rotate-left"></i></button>
+              <button type="button" onclick="dinhDangMauTaiLieu('redo')" title="Làm lại"><i class="fa-solid fa-rotate-right"></i></button>
+              <span></span>
+              <button type="button" onclick="dinhDangMauTaiLieu('bold')" title="In đậm"><i class="fa-solid fa-bold"></i></button>
+              <button type="button" onclick="dinhDangMauTaiLieu('italic')" title="In nghiêng"><i class="fa-solid fa-italic"></i></button>
+              <button type="button" onclick="dinhDangMauTaiLieu('underline')" title="Gạch chân"><i class="fa-solid fa-underline"></i></button>
+              <span></span>
+              <select onchange="dinhDangMauTaiLieu('fontName',this.value)" title="Phông chữ"><option value="">Phông chữ</option><option value="Times New Roman">Times New Roman</option><option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Calibri">Calibri</option></select>
+              <select onchange="dinhDangMauTaiLieu('fontSize',this.value)" title="Cỡ chữ"><option value="">Cỡ chữ</option><option value="2">10pt</option><option value="3">12pt</option><option value="4">13pt</option><option value="5">18pt</option><option value="6">24pt</option></select>
+              <label class="contract-color-tool" title="Màu chữ"><i class="fa-solid fa-font"></i><input type="color" value="#172033" onchange="dinhDangMauTaiLieu('foreColor',this.value)"></label>
+              <span></span>
+              <button type="button" onclick="dinhDangMauTaiLieu('justifyLeft')" title="Căn trái"><i class="fa-solid fa-align-left"></i></button>
+              <button type="button" onclick="dinhDangMauTaiLieu('justifyCenter')" title="Căn giữa"><i class="fa-solid fa-align-center"></i></button>
+              <button type="button" onclick="dinhDangMauTaiLieu('justifyRight')" title="Căn phải"><i class="fa-solid fa-align-right"></i></button>
+              <button type="button" onclick="dinhDangMauTaiLieu('justifyFull')" title="Căn đều"><i class="fa-solid fa-align-justify"></i></button>
+              <span></span>
+              <button type="button" onclick="dinhDangMauTaiLieu('insertUnorderedList')" title="Danh sách"><i class="fa-solid fa-list-ul"></i></button>
+              <button type="button" onclick="dinhDangMauTaiLieu('insertOrderedList')" title="Đánh số"><i class="fa-solid fa-list-ol"></i></button>
+              <button type="button" onclick="document.getElementById('contractInsertLogo').click()" title="Chèn logo / hình ảnh"><i class="fa-solid fa-image"></i></button>
+              <button type="button" onclick="chenBangMauTaiLieu()" title="Chèn bảng"><i class="fa-solid fa-table"></i></button>
+              <button type="button" onclick="dinhDangMauTaiLieu('insertHorizontalRule')" title="Đường kẻ"><i class="fa-solid fa-minus"></i></button>
+              <button type="button" onclick="dinhDangMauTaiLieu('removeFormat')" title="Xóa định dạng"><i class="fa-solid fa-eraser"></i></button>
+              <input id="contractInsertLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="chenHinhMauTaiLieu(event,'logo')">
+            </div>
+
+            <div class="contract-var-bar">
+              <span>Chèn nhanh biến:</span>
+              ${state.bienMau.map(v => `<button type="button" onclick="chenBienVaoMau('${v.key}')" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}
+            </div>
+
+            <div class="contract-template-preview fullpage" id="contractTemplatePreview" contenteditable="true" spellcheck="false">${mau?.noiDung || ''}</div>
+            <label class="contract-template-code contract-field" id="contractTemplateCode" hidden>Nội dung HTML<textarea name="noiDung" rows="18" required oninput="capNhatXemTruocMauTaiLieu()">${esc(mau?.noiDung || '')}</textarea></label>
+          </form>
+        </section>
+      </div>`;
+  }
+
+  window.chonNccTrongKhoMau = async function (nccKey) {
+    state.mgrNccFilter = nccKey;
+    state.mgrDraftTemplate = null;
+    const list = layMauLocTrongKho();
+    state.mgrEditingId = list[0]?._id || null;
+    if (state.mgrEditingId) await taiChiTietMau(state.mgrEditingId).catch(() => null);
+    veTrang();
   };
 
-  window.locModalMauTheoNcc = function (nccKey) {
-    state.modalNccFilter = nccKey;
-    moQuanLyMauTaiLieu(null);
+  window.timMauTrongKho = function (q) {
+    state.mgrSearch = q;
+    veTrang();
+  };
+
+  window.batTatThemNccMoi = function (show) {
+    state.mgrNewNccInput = Boolean(show);
+    veTrang();
+    if (show) document.getElementById('mgrNewNccName')?.focus();
+  };
+
+  window.xacNhanThemNccMoi = function () {
+    const val = String(document.getElementById('mgrNewNccName')?.value || '').trim();
+    if (!val) return notify('Vui lòng nhập tên nhà cung cấp.', 'Thiếu tên NCC');
+    if (!state.customNccs.some(x => x.toUpperCase() === val.toUpperCase())) {
+      state.customNccs.push(val);
+    }
+    state.mgrNewNccInput = false;
+    state.mgrNccFilter = val;
+    taoMauMoiTrongKho();
+  };
+
+  window.suaTenNcc = async function (oldNcc) {
+    const newNcc = window.prompt(`Đổi tên nhà cung cấp "${oldNcc}" thành:`, oldNcc);
+    if (!newNcc || !newNcc.trim() || newNcc.trim() === oldNcc) return;
+    try {
+      await api('/api/contracts/nccs/rename', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ oldNcc, newNcc: newNcc.trim(), loai: state.pageMode })
+      });
+      if (state.mgrNccFilter.toUpperCase() === oldNcc.toUpperCase()) state.mgrNccFilter = newNcc.trim();
+      if (state.selectedNcc.toUpperCase() === oldNcc.toUpperCase()) state.selectedNcc = newNcc.trim();
+      state.templateCache = {};
+      await taiNccVaMau();
+      veTrang();
+      notify(`Đã đổi tên NCC "${oldNcc}" thành "${newNcc.trim()}".`, 'Thành công');
+    } catch (error) {
+      notify(error.message, 'Không thể đổi tên NCC');
+    }
+  };
+
+  window.xoaNcc = async function (ncc) {
+    const xoaCaMau = window.confirm(
+      `Bạn muốn XÓA toàn bộ mẫu của NCC "${ncc}"?\n\n- Bấm OK để XÓA tất cả mẫu của "${ncc}".\n- Bấm Cancel (Hủy) nếu chỉ muốn gỡ tên NCC và chuyển các mẫu sang mục "Dùng chung".`
+    );
+    let mode = 'archive';
+    if (!xoaCaMau) {
+      if (!window.confirm(`Chuyển toàn bộ mẫu của "${ncc}" sang mục "Dùng chung"?`)) return;
+      mode = 'move';
+    }
+    try {
+      await api(`/api/contracts/nccs?ncc=${encodeURIComponent(ncc)}&loai=${encodeURIComponent(state.pageMode)}&mode=${mode}`, {
+        method: 'DELETE'
+      });
+      state.customNccs = state.customNccs.filter(x => x.toUpperCase() !== ncc.toUpperCase());
+      if (state.mgrNccFilter.toUpperCase() === ncc.toUpperCase()) state.mgrNccFilter = '';
+      if (state.selectedNcc.toUpperCase() === ncc.toUpperCase()) state.selectedNcc = '';
+      state.mgrEditingId = null;
+      state.templateCache = {};
+      await taiNccVaMau();
+      if (state.templates.length) {
+        state.mgrEditingId = state.templates[0]._id;
+        await taiChiTietMau(state.mgrEditingId).catch(() => null);
+      }
+      veTrang();
+      notify(mode === 'archive' ? `Đã xóa NCC "${ncc}" và các mẫu liên quan.` : `Đã chuyển mẫu của "${ncc}" sang Dùng chung.`, 'Đã cập nhật');
+    } catch (error) {
+      notify(error.message, 'Không thể xóa NCC');
+    }
+  };
+
+  window.taoMauMoiTrongKho = function () {
+    state.mgrEditingId = null;
+    state.mgrDraftTemplate = {
+      ten: '',
+      loai: state.pageMode,
+      ncc: state.mgrNccFilter && state.mgrNccFilter !== CHUNG_KEY ? state.mgrNccFilter : '',
+      nhomPhieu: state.pageMode === 'BANG_GIA' ? 'Bảng giá' : 'Hợp đồng',
+      thuTu: layMauLocTrongKho().length + 1,
+      macDinhChon: true,
+      moTa: '',
+      noiDung: `<div class="hd-head"><div class="hd-brand">GOLDENSIGN</div><div><h1>${state.pageMode === 'BANG_GIA' ? 'BẢNG BÁO GIÁ DỊCH VỤ' : 'HỢP ĐỒNG CUNG CẤP DỊCH VỤ'}</h1><p>Số: {{soTaiLieu}} · {{ngayText}}</p></div></div><p><b>Đơn vị:</b> {{congTy}} · <b>MST:</b> {{mst}}</p><p><b>Đại diện:</b> {{khachHang}} · <b>SĐT:</b> {{dienThoai}}</p>{{bangSanPham}}<div class="hd-total">TỔNG GIÁ TRỊ: {{tongTien}}</div>`
+    };
+    veTrang();
+  };
+
+  window.chonMauSuaTrongKho = async function (id) {
+    state.mgrDraftTemplate = null;
+    state.mgrEditingId = id;
+    await taiChiTietMau(id).catch(() => null);
+    veTrang();
+  };
+
+  window.nhanBanMauTheoId = async function (id) {
+    const mau = await taiChiTietMau(id).catch(() => null);
+    if (!mau) return;
+    state.mgrEditingId = null;
+    state.mgrDraftTemplate = {
+      ...mau,
+      _id: '',
+      ten: `${mau.ten} (Bản sao)`,
+      thuTu: Number(mau.thuTu || 0) + 1
+    };
+    veTrang();
+    notify('Đã tạo bản sao mẫu. Chỉnh sửa nội dung và bấm "Lưu mẫu".', 'Nhân bản mẫu');
+  };
+
+  window.moQuanLyMauTaiLieu = async function (mauTruyen) {
+    state.activeTab = 'templates';
+    state.mgrDraftTemplate = null;
+    if (arguments.length && mauTruyen === null) {
+      taoMauMoiTrongKho();
+      return;
+    }
+    const targetId = mauTruyen?._id || state.selectedTemplateIds[0] || state.templates[0]?._id || null;
+    if (targetId) {
+      state.mgrEditingId = targetId;
+      const detail = await taiChiTietMau(targetId).catch(() => null);
+      if (detail) state.mgrNccFilter = detail.ncc || CHUNG_KEY;
+    } else {
+      taoMauMoiTrongKho();
+      return;
+    }
+    veTrang();
   };
 
   window.nhanBanMauHienTai = function () {
     const form = document.querySelector('.contract-template-form');
     if (!form) return;
     dongBoHtmlTuXemTruocMau();
-    form.elements.id.value = '';
-    form.elements.ten.value = `${form.elements.ten.value} (Bản sao)`;
-    notify('Đã chuyển sang chế độ tạo mẫu mới từ bản sao. Hãy chỉnh sửa và bấm Lưu mẫu.', 'Nhân bản mẫu');
+    state.mgrEditingId = null;
+    state.mgrDraftTemplate = {
+      _id: '',
+      ncc: form.elements.ncc.value,
+      nhomPhieu: form.elements.nhomPhieu.value,
+      thuTu: Number(form.elements.thuTu.value || 0) + 1,
+      loai: form.elements.loai.value,
+      ten: `${form.elements.ten.value} (Bản sao)`,
+      moTa: form.elements.moTa.value,
+      macDinhChon: form.elements.macDinhChon.checked,
+      noiDung: form.elements.noiDung.value
+    };
+    veTrang();
+    notify('Đã chuyển sang tạo mẫu mới từ bản sao. Hãy chỉnh sửa và bấm Lưu mẫu.', 'Nhân bản mẫu');
   };
 
   window.chenBienVaoMau = function (key) {
@@ -1342,8 +1614,12 @@
   };
 
   window.moSuaMauTaiLieu = async function (id) {
+    state.activeTab = 'templates';
+    state.mgrDraftTemplate = null;
+    state.mgrEditingId = id;
     const mau = await taiChiTietMau(id).catch(() => null);
-    moQuanLyMauTaiLieu(mau);
+    if (mau) state.mgrNccFilter = mau.ncc || CHUNG_KEY;
+    veTrang();
   };
 
   window.dongModalMauTaiLieu = function () { document.querySelector('.contract-modal-backdrop')?.remove(); };
@@ -1412,6 +1688,7 @@
     const sample = {
       soTaiLieu: state.fields.soTaiLieu,
       ngayText: ngayText(state.fields.ngayLap),
+      ngayHopDong: ngaySo(state.fields.ngayLap),
       ncc: state.selectedNcc && state.selectedNcc !== CHUNG_KEY ? state.selectedNcc : 'FPT',
       khachHang: state.fields.khachHang || 'Nguyễn Văn A',
       chucVu: state.fields.chucVu || 'Giám đốc',
@@ -1492,7 +1769,15 @@
         body: JSON.stringify(data)
       });
       state.templateCache[result.data._id] = result.data;
-      dongModalMauTaiLieu();
+      state.mgrDraftTemplate = null;
+      state.mgrEditingId = result.data._id;
+      const savedNcc = String(result.data.ncc || '').trim();
+      if (savedNcc) {
+        state.customNccs = state.customNccs.filter(x => x.toUpperCase() !== savedNcc.toUpperCase());
+        state.mgrNccFilter = savedNcc;
+      } else {
+        state.mgrNccFilter = CHUNG_KEY;
+      }
       await taiNccVaMau();
       if (!state.selectedTemplateIds.includes(result.data._id)) {
         state.selectedTemplateIds.push(result.data._id);
@@ -1505,18 +1790,25 @@
   };
 
   window.xoaMauTaiLieu = async function (id) {
-    if (!confirm('Xóa mẫu tài liệu này?')) return;
+    if (!confirm('Xóa mẫu tài liệu này khỏi kho mẫu?')) return;
     try {
       await api(`/api/contracts/templates/${id}`, { method: 'DELETE' });
       delete state.templateCache[id];
       state.selectedTemplateIds = state.selectedTemplateIds.filter(x => x !== id);
-      dongModalMauTaiLieu();
+      if (state.mgrEditingId === id) state.mgrEditingId = null;
+      state.mgrDraftTemplate = null;
       await taiNccVaMau();
+      const remaining = layMauLocTrongKho();
+      if (!state.mgrEditingId && remaining.length) {
+        state.mgrEditingId = remaining[0]._id;
+        await taiChiTietMau(state.mgrEditingId).catch(() => null);
+      }
       veTrang();
+      notify('Đã xóa mẫu tài liệu.', 'Đã xóa');
     } catch (error) {
       notify(error.message, 'Không thể xóa mẫu');
     }
   };
 
-  window.CONTRACT_EXPORT_CSS = `@page{size:A4;margin:10mm}body{font-family:"Times New Roman",Times,serif;color:#172033;margin:0;font-size:13pt;line-height:1.5}.contract-paper{width:190mm;min-height:270mm;margin:0 auto;padding:10mm 12mm;background:#fff;box-sizing:border-box;font-family:"Times New Roman",Times,serif;font-size:13pt;line-height:1.5}h1{font-size:17pt;margin:0;text-align:center}h2{font-size:13.5pt;margin:14px 0 6px;color:#0f766e}.hd-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:2px solid #0f766e;margin-bottom:10px}.hd-head.quote{background:#f2f8f7;padding:10px}.hd-brand{font-size:13pt;font-weight:bold;color:#0f766e}.hd-box{border:1px solid #cbd5e1;border-radius:6px;padding:9px 12px;margin:9px 0}.hd-box p,p{font-size:12.5pt;line-height:1.48;margin:4px 0}.hd-table{width:100%;border-collapse:collapse;margin:10px 0}.hd-table th,.hd-table td{border:1px solid #cbd5e1;padding:6px 7px;font-size:11pt;line-height:1.35;text-align:left}.hd-table th{background:#edf5f4}.hd-table td p{font-size:11pt;margin:0}.hd-table small{display:block;color:#64748b;font-size:9.5pt}.hd-total{text-align:right;font-weight:bold;font-size:14pt;padding:8px 0;border-top:2px solid #0f766e}.hd-sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;text-align:center;margin-top:36px;font-size:12.5pt}.hd-sign span{display:block;font-weight:normal;font-size:11.5pt;margin-top:5px}`;
+  window.CONTRACT_EXPORT_CSS = `@page{size:A4;margin:10mm}body{font-family:"Times New Roman",Times,serif;color:#172033;margin:0;font-size:13pt;line-height:1.5}.contract-paper{width:190mm;min-height:270mm;margin:0 auto;padding:10mm 12mm;background:#fff;box-sizing:border-box;font-family:"Times New Roman",Times,serif;font-size:13pt;line-height:1.5}h1{font-size:17pt;margin:0;text-align:center}h2{font-size:13.5pt;margin:14px 0 6px;color:#0f766e}.hd-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:2px solid #0f766e;margin-bottom:10px}.hd-head.quote{background:#f2f8f7;padding:10px}.hd-brand{font-size:13pt;font-weight:bold;color:#0f766e}.hd-box{border:1px solid #cbd5e1;border-radius:6px;padding:9px 12px;margin:9px 0}.hd-box p,p{font-size:12.5pt;line-height:1.48;margin:4px 0}.hd-table{width:100%;border-collapse:collapse;margin:10px 0}.hd-table th,.hd-table td{border:1px solid #cbd5e1;padding:6px 7px;font-size:11pt;line-height:1.35;text-align:left}.hd-table th{background:#edf5f4}.hd-table td p{font-size:11pt;margin:0}.hd-table small{display:block;color:#64748b;font-size:9.5pt}.hd-total{text-align:right;font-weight:bold;font-size:14pt;padding:8px 0;border-top:2px solid #0f766e}.hd-sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;text-align:center;margin-top:36px;font-size:12.5pt}.hd-sign span{display:block;font-weight:normal;font-size:11.5pt;margin-top:5px}img{max-width:100%;height:auto;vertical-align:middle}.docx-header{margin-bottom:10px}.docx-footer{margin-top:16px}.docx-header-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}.docx-layout-table{width:100%;border-collapse:collapse;border:0;margin:0 0 8px}.docx-layout-table td{border:0;padding:2px 4px;vertical-align:middle}`;
 })();

@@ -849,6 +849,28 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
   .form-notice-content { padding: 1.2rem; }
   .form-notice-actions { padding: 0.8rem 1.2rem; }
 }
+.mst-tax-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.mst-tax-status[hidden] { display: none; }
+.mst-tax-status.is-active {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+.mst-tax-status.is-inactive {
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+}
   </style>
 </head>
 <body>
@@ -942,8 +964,9 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
 
         <!-- CỘT PHẢI: THÔNG TIN KHÁCH HÀNG -->
         <div class="section-card">
-          <div class="section-card-title">
-            <i class="fa-solid fa-user-tie"></i> Thông Tin Khách Hàng
+          <div class="section-card-title" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
+            <span><i class="fa-solid fa-user-tie"></i> Thông Tin Khách Hàng</span>
+            <span id="mstTaxStatusBadge" class="mst-tax-status" hidden></span>
           </div>
           <div class="form-grid customer-detail-grid">
             <div class="form-group mst-field">
@@ -1400,9 +1423,27 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
       return digits.padStart(10, '0');
     }
 
+    function capNhatBadgeTrangThaiMst(statusText) {
+      const badge = document.getElementById('mstTaxStatusBadge');
+      if (!badge) return;
+      const text = String(statusText || '').trim();
+      if (!text) {
+        badge.textContent = '';
+        badge.className = 'mst-tax-status';
+        badge.hidden = true;
+        return;
+      }
+      const norm = text.toLowerCase().normalize('NFC');
+      const isActive = norm.includes('đang hoạt động') && !norm.includes('không hoạt động') && !norm.includes('ngừng');
+      badge.textContent = text;
+      badge.className = `mst-tax-status ${isActive ? 'is-active' : 'is-inactive'}`;
+      badge.hidden = false;
+    }
+
     function formatMstTyping(input) {
       maYeuCauMST++;
       setFormStatus('mstLoading', '');
+      capNhatBadgeTrangThaiMst('');
       const digits = String(input.value || '').replace(/\D/g, '').slice(0, 13);
       input.value = digits.length === 13 ? `${digits.slice(0, 10)}-${digits.slice(10)}` : digits;
     }
@@ -1410,16 +1451,18 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
     function fillCustomerFields(customer) {
       document.getElementById('new_customerId').value = customer._id || customer.customerId || '';
       document.getElementById('new_tenKH').value = customer.tenKH || customer.name || '';
-      document.getElementById('new_sdt').value = customer.sdt || customer.phone || '';
+      const sdt = String(customer.sdt || customer.phone || '').trim();
+      if (sdt) document.getElementById('new_sdt').value = sdt;
       const congTyInput = document.getElementById('new_congTy');
       const diaChiInput = document.getElementById('new_diaChiCongTy');
       const diaChiGiaoNhanInput = document.getElementById('new_diaChiGiaoNhan');
       const emailInput = document.getElementById('new_email');
+      const mstInput = document.getElementById('new_mst');
       if (!congTyInput.value.trim()) congTyInput.value = customer.congTy || customer.company || '';
-      if (!diaChiInput.value.trim()) diaChiInput.value = customer.diaChiCongTy || customer.deliveryAddress || '';
+      if (!diaChiInput.value.trim()) diaChiInput.value = customer.diaChiCongTy || '';
       if (!diaChiGiaoNhanInput.value.trim()) diaChiGiaoNhanInput.value = customer.diaChiGiaoNhan || customer.deliveryAddress || '';
       if (!emailInput.value.trim()) emailInput.value = customer.email || '';
-      if (customer.mst) document.getElementById('new_mst').value = customer.mst;
+      if (mstInput && !mstInput.value.trim() && customer.mst) mstInput.value = customer.mst;
     }
 
     // Tra cứu khách hàng đã lưu, sau đó tra cứu thông tin doanh nghiệp theo MST.
@@ -1440,6 +1483,14 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
           if (!congTyInput.value.trim()) congTyInput.value = result.data.congTy || '';
           if (!diaChiInput.value.trim()) diaChiInput.value = result.data.diaChiCongTy || '';
           setFormStatus('mstLoading', '✓ Đã lấy thông tin công ty', 'success');
+          fetch(`https://api.vietqr.io/v2/business/${encodeURIComponent(mst)}`)
+            .then(r => r.json())
+            .then(ext => {
+              if (requestId === maYeuCauMST && ext?.code === '00' && ext?.data?.status) {
+                capNhatBadgeTrangThaiMst(ext.data.status);
+              }
+            })
+            .catch(() => {});
         } else if (response.status === 404 || response.status === 403) {
           const externalResponse = await fetch(`https://api.vietqr.io/v2/business/${encodeURIComponent(mst)}`);
           const externalResult = await externalResponse.json();
@@ -1449,6 +1500,7 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
             const diaChiInput = document.getElementById('new_diaChiCongTy');
             if (!congTyInput.value.trim()) congTyInput.value = externalResult.data.name || '';
             if (!diaChiInput.value.trim()) diaChiInput.value = externalResult.data.address || externalResult.data.diaChi || externalResult.data.addresses || '';
+            capNhatBadgeTrangThaiMst(externalResult.data.status || '');
             setFormStatus('mstLoading', '✓ Đã tra cứu thông tin doanh nghiệp', 'success');
           } else {
             setFormStatus('mstLoading', '✗ Không tìm thấy thông tin MST', 'error');

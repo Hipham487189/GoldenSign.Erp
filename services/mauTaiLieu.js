@@ -3,6 +3,7 @@ const MauTaiLieu = require('../models/MauTaiLieu');
 const BIEN_MAU_TAI_LIEU = [
   { key: 'soTaiLieu', label: 'Số hợp đồng / hồ sơ' },
   { key: 'ngayText', label: 'Ngày tháng năm (chữ)' },
+  { key: 'ngayHopDong', label: 'Ngày hợp đồng (DD/MM/YYYY)' },
   { key: 'ncc', label: 'Nhà cung cấp (NCC)' },
   { key: 'congTy', label: 'Tên công ty' },
   { key: 'mst', label: 'Mã số thuế' },
@@ -246,14 +247,25 @@ function lamSachMau(value) {
   return html;
 }
 
+let dangDamBaoMauPromise = null;
+
 async function damBaoMauMacDinh() {
-  for (const mau of MAU_MAC_DINH) {
-    await MauTaiLieu.updateOne(
-      { ten: mau.ten, loai: mau.loai },
-      { $setOnInsert: { ...mau, nguoiTao: 'Hệ thống', macDinh: true } },
-      { upsert: true }
-    );
-  }
+  if (dangDamBaoMauPromise) return dangDamBaoMauPromise;
+  dangDamBaoMauPromise = (async () => {
+    for (const mau of MAU_MAC_DINH) {
+      const tonTai = await MauTaiLieu.exists({ ten: mau.ten, loai: mau.loai });
+      if (!tonTai) {
+        await MauTaiLieu.updateOne(
+          { ten: mau.ten, loai: mau.loai },
+          { $setOnInsert: { ...mau, nguoiTao: 'Hệ thống', macDinh: true } },
+          { upsert: true }
+        );
+      }
+    }
+  })().finally(() => {
+    dangDamBaoMauPromise = null;
+  });
+  return dangDamBaoMauPromise;
 }
 
 module.exports = { BIEN_MAU_TAI_LIEU, MAU_MAC_DINH, lamSachMau, damBaoMauMacDinh };

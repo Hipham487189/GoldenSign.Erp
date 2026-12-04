@@ -249,13 +249,57 @@ router.delete('/templates/:id', requirePermission('manage_orders'), async (req, 
       return res.status(400).json({ success: false, message: 'Mã mẫu tài liệu không hợp lệ.' });
     }
     const mau = await MauTaiLieu.findOneAndUpdate(
-      { _id: req.params.id, archivedAt: null, macDinh: { $ne: true } },
+      { _id: req.params.id, archivedAt: null },
       { $set: { archivedAt: new Date() } }
     );
-    if (!mau) return res.status(400).json({ success: false, message: 'Mẫu mặc định hoặc mẫu không tồn tại không thể xóa.' });
+    if (!mau) return res.status(404).json({ success: false, message: 'Không tìm thấy mẫu tài liệu để xóa.' });
     res.json({ success: true });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+router.put('/nccs/rename', requirePermission('manage_orders'), async (req, res) => {
+  try {
+    const oldNcc = trimText(req.body.oldNcc, 100);
+    const newNcc = trimText(req.body.newNcc, 100);
+    const loai = ['HOP_DONG', 'BANG_GIA'].includes(req.body.loai) ? req.body.loai : '';
+    if (!oldNcc || !newNcc) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập tên nhà cung cấp cũ và mới.' });
+    }
+    const filter = {
+      archivedAt: null,
+      ncc: new RegExp(`^${escapeRegex(oldNcc)}$`, 'i')
+    };
+    if (loai) filter.loai = loai;
+    const result = await MauTaiLieu.updateMany(filter, { $set: { ncc: newNcc } });
+    res.json({ success: true, data: { modifiedCount: result.modifiedCount || 0 } });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message || 'Không thể đổi tên nhà cung cấp.' });
+  }
+});
+
+router.delete('/nccs', requirePermission('manage_orders'), async (req, res) => {
+  try {
+    const ncc = trimText(req.body?.ncc ?? req.query?.ncc, 100);
+    const loaiRaw = req.body?.loai ?? req.query?.loai;
+    const loai = ['HOP_DONG', 'BANG_GIA'].includes(loaiRaw) ? loaiRaw : '';
+    const mode = (req.body?.mode ?? req.query?.mode) === 'archive' ? 'archive' : 'move';
+    if (!ncc) {
+      return res.status(400).json({ success: false, message: 'Thiếu tên nhà cung cấp cần xóa.' });
+    }
+    const filter = {
+      archivedAt: null,
+      ncc: new RegExp(`^${escapeRegex(ncc)}$`, 'i')
+    };
+    if (loai) filter.loai = loai;
+    const update = mode === 'archive'
+      ? { $set: { archivedAt: new Date() } }
+      : { $set: { ncc: '' } };
+    const result = await MauTaiLieu.updateMany(filter, update);
+    res.json({ success: true, data: { modifiedCount: result.modifiedCount || 0 } });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message || 'Không thể xóa nhà cung cấp.' });
   }
 });
 

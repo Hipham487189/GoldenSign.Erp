@@ -2013,7 +2013,7 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
       pipeline.push(
         { $match: { daBaoThanhToan: false, ...dieuKienDonCoSanPhamKichHoat() } },
         { $addFields: { debtValue: orderDebtExpression() } },
-        { $match: { debtValue: { $gt: 0 } } }
+        { $match: { $or: [{ debtValue: { $gt: 0 } }, { 'Hình Thức Thanh Toán': /^\s*chưa\s+thanh\s+toán\s*$/i }] } }
       );
     }
     if (req.query.excludeCancelled === '1') pipeline.push({ $match: { 'TÌNH TRẠNG': { $not: /hủy|huỷ/i } } });

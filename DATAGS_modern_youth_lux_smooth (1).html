@@ -3985,10 +3985,14 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 @keyframes hoso-node-pop { from { opacity: 0; transform: translateX(-8px) scale(.95); } to { opacity: 1; transform: translateX(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .hoso-node, .hoso-node.is-current, .hoso-truck, .hoso-road-seg.is-done::after { animation: none !important; } }
 @media (max-width: 1100px) { .customer-management { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } .customer-stats-panel { grid-column: 1 / -1; } }
-@media (max-width: 720px) { .customer-management { grid-template-columns: minmax(0, 1fr); } .customer-management > .customer-list-panel, .customer-stats-panel { grid-column: 1; } .hoso-toolbar { grid-template-columns: minmax(0, 1fr); } .hoso-pagination { align-items: flex-start; flex-direction: column; } .hoso-detail-fields, .hoso-submit-fields, .hoso-checklist, .hoso-stepper, .hoso-doc-grid, .hoso-summary-grid, .hoso-flow-track { grid-template-columns: minmax(0, 1fr); } .hoso-submit-modal-header { flex-wrap: wrap; gap: .6rem; } .hoso-submit-header-right { width: 100%; justify-content: space-between; } .hoso-id-box { flex: 1; min-width: 0; } .dashboard-chart-canvas { min-height: 220px; } }</style>
+@media (max-width: 720px) { .customer-management { grid-template-columns: minmax(0, 1fr); } .customer-management > .customer-list-panel, .customer-stats-panel { grid-column: 1; } .hoso-toolbar { grid-template-columns: minmax(0, 1fr); } .hoso-pagination { align-items: flex-start; flex-direction: column; } .hoso-detail-fields, .hoso-submit-fields, .hoso-checklist, .hoso-stepper, .hoso-doc-grid, .hoso-summary-grid, .hoso-flow-track { grid-template-columns: minmax(0, 1fr); } .hoso-submit-modal-header { flex-wrap: wrap; gap: .6rem; } .hoso-submit-header-right { width: 100%; justify-content: space-between; } .hoso-id-box { flex: 1; min-width: 0; } .dashboard-chart-canvas { min-height: 220px; } }
+.mst-tax-status { display: inline-flex; align-items: center; gap: .35rem; padding: .24rem .65rem; border-radius: 999px; font-size: .76rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.mst-tax-status[hidden] { display: none; }
+.mst-tax-status.is-active { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+.mst-tax-status.is-inactive { background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; }</style>
   <link rel="stylesheet" href="public/css/tokens.css">
   <link rel="stylesheet" href="public/css/token-management.css?v=token-12">
-  <link rel="stylesheet" href="public/css/contracts.css?v=contract-6">
+  <link rel="stylesheet" href="public/css/contracts.css?v=contract-9">
   <link rel="stylesheet" href="public/css/layout.css">
   <link rel="stylesheet" href="public/css/components.css?v=goku-quick-2">
   <link rel="stylesheet" href="public/css/forms.css">
@@ -4194,7 +4198,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.63</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.64</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4247,7 +4251,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.63</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.64</span></div>
     </div>
   </div>
 
@@ -4771,7 +4775,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         </div>
 
         <div class="section-card customer-info-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.8rem;"><div class="section-card-title" style="margin-bottom:0;"><i class="fa-solid fa-user-tie"></i> Thông Tin Khách Hàng</div><button type="button" class="btn btn-secondary add-customer-btn" onclick="saveCustomerToList()"><i class="fa-solid fa-user-plus"></i> Thêm khách hàng</button></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.8rem;flex-wrap:wrap;"><div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;"><div class="section-card-title" style="margin-bottom:0;"><i class="fa-solid fa-user-tie"></i> Thông Tin Khách Hàng</div><span id="mstTaxStatusBadge" class="mst-tax-status" hidden></span></div><button type="button" class="btn btn-secondary add-customer-btn" onclick="saveCustomerToList()"><i class="fa-solid fa-user-plus"></i> Thêm khách hàng</button></div>
           <div class="form-grid">
             <div class="form-group"><label class="form-label">Tên Khách Hàng</label><input type="text" id="new_tenKH" class="form-input" list="customerDatalist" placeholder="Gõ để tìm khách hàng..." oninput="fillCustomerFromList()"><datalist id="customerDatalist"></datalist></div>
             <div class="form-group"><label class="form-label">Số Điện Thoại</label><input type="text" id="new_sdt" class="form-input" placeholder="Nhập SĐT..."></div>
@@ -6567,16 +6571,15 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const ten = String(input?.value || '').trim().toLocaleLowerCase('vi');
       const customer = allCustomers.find(item => String(item.name || '').trim().toLocaleLowerCase('vi') === ten);
       if (!customer) return;
-      const gan = (field, value) => {
+      const ganNeuCo = (field, value) => {
+        const giaTri = String(value || '').trim();
+        if (!giaTri) return;
         const control = document.querySelector(`#modalBody [data-field="${field}"]`);
-        if (control) control.value = String(value || '');
+        if (control) control.value = giaTri;
       };
-      gan('SĐT', customer.phone);
-      gan('Email', customer.email);
-      gan('MST', customer.mst);
-      gan('Tên Công Ty ', customer.companyName || customer.company);
-      gan('Địa Chỉ Giao Nhận', customer.deliveryAddress);
-      gan('Địa Chỉ Công Ty', customer.address || customer.deliveryAddress);
+      ganNeuCo('SĐT', customer.phone);
+      ganNeuCo('Email', customer.email);
+      ganNeuCo('Địa Chỉ Giao Nhận', customer.deliveryAddress);
     }
 
     function taiGoiYKhachHangChiTiet(input) {
@@ -6608,8 +6611,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const customer = allCustomers.find(item => String(item.name || '').trim().toLowerCase() === name);
       if (!customer) return;
       document.getElementById('new_tenKH').value = customer.name || '';
-      document.getElementById('new_sdt').value = customer.phone || '';
-      document.getElementById('new_diaChiCongTy').value = customer.deliveryAddress || '';
+      if (String(customer.phone || '').trim()) {
+        document.getElementById('new_sdt').value = customer.phone;
+      }
     }
 
     async function loadAccessData() {
@@ -14094,9 +14098,27 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       return digits.padStart(10, '0');
     }
 
+    function capNhatBadgeTrangThaiMst(statusText) {
+      const badge = document.getElementById('mstTaxStatusBadge');
+      if (!badge) return;
+      const text = String(statusText || '').trim();
+      if (!text) {
+        badge.textContent = '';
+        badge.className = 'mst-tax-status';
+        badge.hidden = true;
+        return;
+      }
+      const norm = text.toLowerCase().normalize('NFC');
+      const isActive = norm.includes('đang hoạt động') && !norm.includes('không hoạt động') && !norm.includes('ngừng');
+      badge.textContent = text;
+      badge.className = `mst-tax-status ${isActive ? 'is-active' : 'is-inactive'}`;
+      badge.hidden = false;
+    }
+
     function formatMstTyping(input) {
       const digits = String(input.value || '').replace(/\D/g, '').slice(0, 13);
       input.value = digits.length === 13 ? `${digits.slice(0, 10)}-${digits.slice(10)}` : digits;
+      if (input.id === 'new_mst') capNhatBadgeTrangThaiMst('');
     }
 
     function formatMST(mst) {
@@ -15962,6 +15984,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         if (result.code === "00" && result.data) {
           companyInput.value = result.data.name || "";
           addressInput.value = result.data.address || result.data.diaChi || result.data.addresses || "";
+          capNhatBadgeTrangThaiMst(result.data.status || "");
           loadingEl.textContent = "✅ Thành công";
           setTimeout(() => { loadingEl.textContent = ""; }, 2000);
         } else {
@@ -16039,6 +16062,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.getElementById('new_congTy').value = '';
       document.getElementById('new_diaChiCongTy').value = '';
       document.getElementById('new_mst').value = '';
+      capNhatBadgeTrangThaiMst('');
       document.getElementById('new_nhanVien').value = '';
       document.getElementById('new_nhanVienNhap').value = '';
       document.getElementById('mstLoading').textContent = '';
@@ -16925,7 +16949,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/file-compressor.js"></script>
   <script src="public/js/unc-management.js?v=unc-admin-edit-1"></script>
   <script src="public/js/token-management.js?v=token-8"></script>
-  <script src="public/js/contracts.js?v=contract-6"></script>
+  <script src="public/js/contracts.js?v=contract-9"></script>
   <script src="public/js/unc-upload.js?v=unc-period-1"></script>
   <script src="public/js/order-check.js?v=order-check-ncc-3"></script>
   <script src="public/js/payment-date.js"></script>
