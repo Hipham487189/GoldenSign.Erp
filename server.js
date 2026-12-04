@@ -1657,6 +1657,217 @@ app.get('/api/orders/ncc-debts/details', requirePermission('view_debts'), async 
   }
 });
 
+function taoTenSheetNcc(ncc, usedSheetNames) {
+  const baseName = `DS - ${String(ncc || 'Khác').trim() || 'Khác'}`.replace(/[\\/?*\[\]:]/g, '_').slice(0, 31) || 'DS NCC';
+  let sheetName = baseName;
+  let suffix = 2;
+  while (usedSheetNames.has(sheetName)) {
+    const suffixText = ` (${suffix++})`;
+    sheetName = `${baseName.slice(0, 31 - suffixText.length)}${suffixText}`;
+  }
+  usedSheetNames.add(sheetName);
+  return sheetName;
+}
+
+function dinhDangMstXuatExcel(mst) {
+  const text = String(mst ?? '').trim();
+  return text || '--';
+}
+
+app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (req, res) => {
+  let cursor;
+  try {
+    const accessUser = await getAccessUser(req);
+    const filter = buildOrderFilter({ ...req.query, q: '', search: '' }, { activatedOnly: !hoTroNhieuSanPham, scopeUser: accessUser });
+    const tuKhoaNcc = String(req.query.q || req.query.search || '').trim().slice(0, 120);
+    const boLocNcc = tuKhoaNcc ? new RegExp(escapeRegex(tuKhoaNcc), 'i') : null;
+    if (hoTroNhieuSanPham) filter.$and = [...(filter.$and || []), dieuKienDonCoSanPhamKichHoat()];
+    else if (boLocNcc) filter.NCC = boLocNcc;
+    let boLocThanhToan;
+    try {
+      boLocThanhToan = taoBoLocThanhToanNcc(req.query);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+
+    const directCostExpression = { $convert: { input: { $replaceAll: { input: { $toString: { $ifNull: ['$THỰC CÔNG NỢ CTY', { $ifNull: ['$THỰC CÔNG NỢ CÔNG TY', '$Thực Đóng Công Ty'] }] } }, find: ',', replacement: '' } }, to: 'double', onError: 0, onNull: 0 } };
+    const isNewRegistrationExpression = { $regexMatch: { input: { $toString: { $ifNull: ['$Hình Thức', ''] } }, regex: 'đăng ký mới', options: 'i' } };
+    const supplierNameExpression = { $replaceAll: { input: { $toUpper: { $trim: { input: { $toString: { $ifNull: ['$NCC', ''] } } } } }, find: ' ', replacement: '' } };
+    const tokenHoldExpression = { $cond: [
+      isNewRegistrationExpression,
+      { $switch: { branches: [
+        { case: { $eq: [supplierNameExpression, 'VINA-GS'] }, then: 250000 },
+        { case: { $eq: [supplierNameExpression, 'ONE-CA'] }, then: 169000 }
+      ], default: 0 } },
+      0
+    ] };
+
+    const summaryPipeline = [
+      { $match: filter },
+      ...(hoTroNhieuSanPham ? [
+        ...taoCacBuocDongNcc(directCostExpression, orderMoneyExpression('Thành Tiền')),
+        ...(boLocNcc ? [{ $match: { NCC: boLocNcc } }] : []),
+        { $addFields: { tokenHold: { $multiply: [tokenHoldExpression, '$dongNcc.soLuong'] } } }
+      ] : [
+        { $lookup: { from: 'SANPHAM', let: { ncc: '$NCC', packageName: { $ifNull: ['$Gói ', ''] } }, pipeline: [{ $match: { $expr: { $and: [{ $eq: ['$NCC', '$$ncc'] }, { $or: [{ $eq: ['$TÊN SẢN PHẨM', '$$packageName'] }, { $eq: ['$Tên Sản Phẩm', '$$packageName'] }, { $eq: ['$Gói ', '$$packageName'] }] }] } } }, { $project: { cost: { $convert: { input: { $ifNull: ['$THỰC ĐÓNG CÔNG TY', '$Thực Đóng Công Ty'] }, to: 'double', onError: 0, onNull: 0 } } } }], as: 'productCost' } },
+        { $addFields: { supplierCost: directCostExpression, revenue: orderMoneyExpression('Thành Tiền'), tokenHold: tokenHoldExpression } }
+      ]),
+      { $group: { _id: { $ifNull: ['$NCC', 'Khác'] }, count: { $sum: 1 }, cost: { $sum: '$supplierCost' }, tokenHold: { $sum: '$tokenHold' }, revenue: { $sum: '$revenue' }, newCount: { $sum: { $cond: [isNewRegistrationExpression, 1, 0] } } } },
+      { $project: { _id: 0, ncc: '$_id', count: 1, cost: 1, tokenHold: 1, totalAmount: { $subtract: ['$cost', '$tokenHold'] }, revenue: 1, newCount: 1 } },
+      { $sort: { cost: -1, ncc: 1 } }
+    ];
+
+    const rows = await DonHang.aggregate(summaryPipeline).option({ maxTimeMS: 20000 });
+    if (!rows.length) {
+      return res.status(400).json({ success: false, message: 'Không có dữ liệu công nợ NCC để xuất.' });
+    }
+
+    const thanhToan = await SupplierPayment.aggregate([
+      { $match: { ...boLocThanhToan, supplier: { $in: rows.map(row => row.ncc) } } },
+      { $group: { _id: '$supplier', paid: { $sum: '$amount' } } }
+    ]).option({ maxTimeMS: 20000 });
+    const thanhToanTheoNcc = new Map(thanhToan.map(item => [item._id, item.paid]));
+    const periodKey = getNccDebtPeriodKey(req.query);
+    const adjustments = await SupplierDebtAdjustment.find({ periodKey }).lean();
+    const adjustmentsBySupplier = new Map(adjustments.map(item => [item.supplier, item]));
+    rows.forEach(row => {
+      const adjustment = adjustmentsBySupplier.get(row.ncc || 'Khác');
+      row.dossierFee = Number(adjustment?.dossierFee || 0);
+      row.dsQui = Number(adjustment?.dsQui || 0);
+      row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
+      row.remaining = Math.max(0, Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid);
+    });
+
+    const detailPipeline = [
+      { $match: filter },
+      ...(hoTroNhieuSanPham ? [
+        ...taoCacBuocDongNcc(directCostExpression, orderMoneyExpression('Thành Tiền')),
+        ...(boLocNcc ? [{ $match: { NCC: boLocNcc } }] : []),
+        { $addFields: { tokenHold: { $multiply: [tokenHoldExpression, '$dongNcc.soLuong'] } } }
+      ] : [
+        { $addFields: { supplierCost: directCostExpression, tokenHold: tokenHoldExpression } }
+      ]),
+      { $addFields: {
+        nccKey: { $ifNull: ['$NCC', 'Khác'] },
+        totalAmount: { $subtract: ['$supplierCost', '$tokenHold'] }
+      } },
+      { $project: {
+        _id: 1,
+        nccKey: 1,
+        'Ngày Đăng Ký': 1,
+        'Mã Đơn Hàng': 1,
+        'Tên Khách Hàng': 1,
+        'Tên Công Ty ': 1,
+        'Tên Công Ty': 1,
+        MST: 1,
+        'Gói ': 1,
+        supplierCost: 1,
+        tokenHold: 1,
+        totalAmount: 1,
+        registeredAtDate: 1,
+        ...(hoTroNhieuSanPham ? { 'dongNcc.maDong': 1 } : {})
+      } },
+      { $sort: { nccKey: 1, registeredAtDate: -1, _id: -1, ...(hoTroNhieuSanPham ? { 'dongNcc.maDong': 1 } : {}) } }
+    ];
+
+    cursor = DonHang.aggregate(detailPipeline).allowDiskUse(true).cursor({ batchSize: 500 });
+
+    const sanitizeFilePart = value => String(value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'all';
+    const fromPart = sanitizeFilePart(req.query.fromDate);
+    const toPart = sanitizeFilePart(req.query.toDate);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="CongNoNCC_${fromPart}_${toPart}.xlsx"`);
+    res.setHeader('Cache-Control', 'no-store');
+
+    const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res, useStyles: true, useSharedStrings: false });
+    const styleHeader = sheet => {
+      sheet.views = [{ state: 'frozen', ySplit: 1 }];
+      sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF147D70' } };
+    };
+
+    const summarySheet = workbook.addWorksheet('TongHopNCC');
+    summarySheet.columns = [
+      { header: 'Nhà Cung Cấp', key: 'ncc', width: 24 },
+      { header: 'Mới/Tổng ĐK', key: 'moiTong', width: 16 },
+      { header: 'Tổng Thực Đóng NCC', key: 'cost', width: 22, style: { numFmt: '#,##0' } },
+      { header: 'Token Tạm Giữ', key: 'tokenHold', width: 18, style: { numFmt: '#,##0' } },
+      { header: 'Tạm Giữ Hồ Sơ', key: 'dossierHold', width: 18, style: { numFmt: '#,##0' } },
+      { header: 'Phí Hồ Sơ', key: 'dossierFee', width: 18, style: { numFmt: '#,##0' } },
+      { header: 'DS Quí', key: 'dsQui', width: 18, style: { numFmt: '#,##0' } },
+      { header: 'Đã Thanh Toán', key: 'paid', width: 18, style: { numFmt: '#,##0' } },
+      { header: 'Còn Lại', key: 'remaining', width: 18, style: { numFmt: '#,##0' } }
+    ];
+    styleHeader(summarySheet);
+    for (const item of rows) {
+      summarySheet.addRow({
+        ncc: item.ncc || 'Khác',
+        moiTong: `${Number(item.newCount || 0)}/${Number(item.count || 0)}`,
+        cost: Number(item.cost || 0),
+        tokenHold: Number(item.tokenHold || 0),
+        dossierHold: Number(item.dossierHold || 0),
+        dossierFee: Number(item.dossierFee || 0),
+        dsQui: Number(item.dsQui || 0),
+        paid: Number(item.paid || 0),
+        remaining: Number(item.remaining || 0)
+      }).commit();
+    }
+    summarySheet.commit();
+
+    const usedSheetNames = new Set(['TongHopNCC']);
+    let currentNcc = null;
+    let currentSheet = null;
+    try {
+      for await (const order of cursor) {
+        if (res.destroyed) break;
+        const nccName = order.nccKey || 'Khác';
+        if (nccName !== currentNcc) {
+          if (currentSheet) currentSheet.commit();
+          currentNcc = nccName;
+          currentSheet = workbook.addWorksheet(taoTenSheetNcc(nccName, usedSheetNames));
+          currentSheet.columns = [
+            { header: 'Ngày Đăng Ký', key: 'ngayDangKy', width: 16 },
+            { header: 'Mã Đơn Hàng', key: 'maDonHang', width: 20 },
+            { header: 'Nhà Cung Cấp', key: 'ncc', width: 20 },
+            { header: 'Khách Hàng', key: 'khachHang', width: 28 },
+            { header: 'Tên Công Ty', key: 'tenCongTy', width: 32 },
+            { header: 'MST', key: 'mst', width: 16 },
+            { header: 'Gói Cước', key: 'goiCuoc', width: 26 },
+            { header: 'Thực Đóng NCC', key: 'supplierCost', width: 18, style: { numFmt: '#,##0' } },
+            { header: 'Token Tạm Giữ', key: 'tokenHold', width: 18, style: { numFmt: '#,##0' } },
+            { header: 'Tổng Tiền', key: 'totalAmount', width: 18, style: { numFmt: '#,##0' } }
+          ];
+          styleHeader(currentSheet);
+        }
+        currentSheet.addRow({
+          ngayDangKy: order['Ngày Đăng Ký'] || '',
+          maDonHang: order['Mã Đơn Hàng'] || '',
+          ncc: nccName,
+          khachHang: order['Tên Khách Hàng'] || '',
+          tenCongTy: order['Tên Công Ty '] || order['Tên Công Ty'] || '',
+          mst: dinhDangMstXuatExcel(order['MST']),
+          goiCuoc: order['Gói '] || '',
+          supplierCost: Number(order.supplierCost || 0),
+          tokenHold: Number(order.tokenHold || 0),
+          totalAmount: Number(order.totalAmount || 0)
+        }).commit();
+      }
+      if (currentSheet) currentSheet.commit();
+    } finally {
+      const activeCursor = cursor;
+      cursor = null;
+      if (activeCursor) await activeCursor.close().catch(closeError => console.error('Lỗi đóng con trỏ xuất công nợ NCC:', closeError.message));
+    }
+
+    if (!res.destroyed) await workbook.commit();
+  } catch (error) {
+    console.error('Lỗi xuất Excel công nợ NCC:', error.message);
+    if (cursor) await cursor.close().catch(closeError => console.error('Lỗi đóng con trỏ xuất công nợ NCC:', closeError.message));
+    if (res.headersSent) return res.destroy(error);
+    res.status(500).json({ success: false, message: error.message || 'Không thể xuất Excel công nợ NCC.' });
+  }
+});
+
 function csvValue(value) {
   const text = value === null || value === undefined ? '' : String(value);
   return `"${text.replace(/"/g, '""')}"`;

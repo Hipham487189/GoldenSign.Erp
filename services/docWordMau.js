@@ -3,6 +3,8 @@ const JSZip = require('jszip');
 
 const MAX_DOCX_BYTES = 5 * 1024 * 1024;
 const MAX_TOTAL_IMAGE_CHARS = 4 * 1024 * 1024;
+const MAX_HEADER_IMAGE_HEIGHT_PX = 96;
+const DEFAULT_HEADER_IMAGE_HEIGHT_PX = 72;
 const MIME_BY_EXT = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -83,53 +85,158 @@ function emuSangPx(emu) {
   return Math.max(12, Math.min(680, Math.round(num / 9525)));
 }
 
-function kichThuocTuVmlStyle(styleStr) {
-  const wMatch = /\bwidth\s*:\s*([\d.]+)\s*(pt|px|in|cm|mm)?/i.exec(styleStr || '');
-  if (!wMatch) return 0;
-  const val = Number(wMatch[1]);
-  const unit = (wMatch[2] || 'pt').toLowerCase();
-  if (!Number.isFinite(val) || val <= 0) return 0;
-  const px = unit === 'px' ? val
-    : unit === 'in' ? val * 96
-    : unit === 'cm' ? val * 37.795
-    : unit === 'mm' ? val * 3.7795
-    : val * 1.333;
+function donViCssSangPx(val, unit) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  const u = (unit || 'pt').toLowerCase();
+  const px = u === 'px' ? num
+    : u === 'in' ? num * 96
+    : u === 'cm' ? num * 37.795
+    : u === 'mm' ? num * 3.7795
+    : num * 1.333;
   return Math.max(12, Math.min(680, Math.round(px)));
 }
 
+function kichThuocTuVmlStyle(styleStr) {
+  const wMatch = /\bwidth\s*:\s*([\d.]+)\s*(pt|px|in|cm|mm)?/i.exec(styleStr || '');
+  const hMatch = /\bheight\s*:\s*([\d.]+)\s*(pt|px|in|cm|mm)?/i.exec(styleStr || '');
+  return {
+    widthPx: wMatch ? donViCssSangPx(wMatch[1], wMatch[2]) : 0,
+    heightPx: hMatch ? donViCssSangPx(hMatch[1], hMatch[2]) : 0
+  };
+}
+
+function taoTheImg(dataUri, widthPx, heightPx, isHeaderFooter) {
+  const styleParts = ['max-width:100%', 'vertical-align:middle'];
+  if (isHeaderFooter) {
+    styleParts.push('object-fit:contain');
+    if (widthPx || heightPx) {
+      let w = widthPx;
+      let h = heightPx;
+      if (h > MAX_HEADER_IMAGE_HEIGHT_PX) {
+        if (w) w = Math.max(16, Math.round((w * MAX_HEADER_IMAGE_HEIGHT_PX) / h));
+        h = MAX_HEADER_IMAGE_HEIGHT_PX;
+      }
+      if (w) styleParts.push(`width:${w}px`);
+      styleParts.push(`max-height:${MAX_HEADER_IMAGE_HEIGHT_PX}px`);
+      styleParts.push('height:auto');
+    } else {
+      styleParts.push(`max-height:${DEFAULT_HEADER_IMAGE_HEIGHT_PX}px`);
+      styleParts.push('width:auto');
+      styleParts.push('height:auto');
+    }
+  } else {
+    styleParts.push('height:auto');
+    if (widthPx) styleParts.push(`width:${widthPx}px`);
+  }
+  return `<img src="${dataUri}" alt="" style="${styleParts.join(';')}">`;
+}
+
+async function trichXuatAnhTrongKhoi(xmlFragment, ctx) {
+  const { relsMap, zip, imageCache, isHeaderFooter } = ctx;
+  if (!relsMap || !zip || !xmlFragment) return [];
+  const imgs = [];
+
+  for (const drawingMatch of xmlFragment.matchAll(/<w:drawing\b[\s\S]*?<\/w:drawing>/gi)) {
+    const drawing = drawingMatch[0];
+    const outerExtentTag = /<wp:extent\b[^>]*>/i.exec(drawing)?.[0] || '';
+    const outerWidth = emuSangPx(layThuocTinhXml(outerExtentTag, 'cx'));
+    const outerHeight = emuSangPx(layThuocTinhXml(outerExtentTag, 'cy'));
+
+    const pics = [...drawing.matchAll(/<pic:pic\b[\s\S]*?<\/pic:pic>/gi)];
+    if (pics.length) {
+      for (const picMatch of pics) {
+        const pic = picMatch[0];
+        const blipTag = /<a:blip\b[^>]*>/i.exec(pic)?.[0] || '';
+        const rId = layThuocTinhXml(blipTag, 'r:embed') || layThuocTinhXml(blipTag, 'r:link');
+        if (!rId) continue;
+        const dataUri = await taiAnhBase64(zip, relsMap.get(rId), imageCache);
+        if (!dataUri) continue;
+        const picExtTag = /<a:ext\b[^>]*>/i.exec(pic)?.[0] || '';
+        const w = emuSangPx(layThuocTinhXml(picExtTag, 'cx')) || outerWidth;
+        const h = emuSangPx(layThuocTinhXml(picExtTag, 'cy')) || outerHeight;
+        imgs.push(taoTheImg(dataUri, w, h, isHeaderFooter));
+      }
+    } else {
+      for (const blipMatch of drawing.matchAll(/<a:blip\b[^>]*>/gi)) {
+        const blipTag = blipMatch[0];
+        const rId = layThuocTinhXml(blipTag, 'r:embed') || layThuocTinhXml(blipTag, 'r:link');
+        if (!rId) continue;
+        const dataUri = await taiAnhBase64(zip, relsMap.get(rId), imageCache);
+        if (!dataUri) continue;
+        imgs.push(taoTheImg(dataUri, outerWidth, outerHeight, isHeaderFooter));
+      }
+    }
+  }
+
+  for (const vmlBlockMatch of xmlFragment.matchAll(/<w:(?:pict|object)\b[\s\S]*?<\/w:(?:pict|object)>/gi)) {
+    const vmlBlock = vmlBlockMatch[0];
+    const shapes = [...vmlBlock.matchAll(/<v:(?:shape|rect|oval|roundrect|image)\b[\s\S]*?<\/v:(?:shape|rect|oval|roundrect|image)>/gi)];
+    if (shapes.length) {
+      for (const shapeMatch of shapes) {
+        const shape = shapeMatch[0];
+        const shapeTag = /<v:(?:shape|rect|oval|roundrect|image)\b[^>]*>/i.exec(shape)?.[0] || '';
+        const { widthPx, heightPx } = kichThuocTuVmlStyle(layThuocTinhXml(shapeTag, 'style'));
+        for (const imgMatch of shape.matchAll(/<v:imagedata\b[^>]*>/gi)) {
+          const rId = layThuocTinhXml(imgMatch[0], 'r:id') || layThuocTinhXml(imgMatch[0], 'o:relid');
+          if (!rId) continue;
+          const dataUri = await taiAnhBase64(zip, relsMap.get(rId), imageCache);
+          if (!dataUri) continue;
+          imgs.push(taoTheImg(dataUri, widthPx, heightPx, isHeaderFooter));
+        }
+      }
+    } else {
+      for (const imgMatch of vmlBlock.matchAll(/<v:imagedata\b[^>]*>/gi)) {
+        const rId = layThuocTinhXml(imgMatch[0], 'r:id') || layThuocTinhXml(imgMatch[0], 'o:relid');
+        if (!rId) continue;
+        const dataUri = await taiAnhBase64(zip, relsMap.get(rId), imageCache);
+        if (!dataUri) continue;
+        imgs.push(taoTheImg(dataUri, 0, 0, isHeaderFooter));
+      }
+      for (const selfClosingImg of vmlBlock.matchAll(/<v:image\b[^>]*\/>/gi)) {
+        const tag = selfClosingImg[0];
+        const rId = layThuocTinhXml(tag, 'r:id') || layThuocTinhXml(tag, 'o:relid');
+        if (!rId) continue;
+        const dataUri = await taiAnhBase64(zip, relsMap.get(rId), imageCache);
+        if (!dataUri) continue;
+        const { widthPx, heightPx } = kichThuocTuVmlStyle(layThuocTinhXml(tag, 'style'));
+        imgs.push(taoTheImg(dataUri, widthPx, heightPx, isHeaderFooter));
+      }
+    }
+  }
+
+  return imgs;
+}
+
 async function trichXuatAnhTrongRun(run, ctx) {
-  const { relsMap, zip, imageCache } = ctx;
+  const { relsMap, zip } = ctx;
   if (!relsMap || !zip) return [];
   const imgs = [];
 
-  for (const drawingMatch of run.matchAll(/<w:drawing\b[\s\S]*?<\/w:drawing>/gi)) {
-    const drawing = drawingMatch[0];
-    const blipTag = /<a:blip\b[^>]*>/i.exec(drawing)?.[0] || '';
-    const rId = layThuocTinhXml(blipTag, 'r:embed') || layThuocTinhXml(blipTag, 'r:link');
-    if (!rId) continue;
-    const mediaPath = relsMap.get(rId);
-    const dataUri = await taiAnhBase64(zip, mediaPath, imageCache);
-    if (!dataUri) continue;
-    const extentTag = /<wp:extent\b[^>]*>/i.exec(drawing)?.[0] || '';
-    const widthPx = emuSangPx(layThuocTinhXml(extentTag, 'cx'));
-    const styleParts = ['max-width:100%', 'height:auto', 'vertical-align:middle'];
-    if (widthPx) styleParts.push(`width:${widthPx}px`);
-    imgs.push(`<img src="${dataUri}" alt="" style="${styleParts.join(';')}">`);
-  }
+  const rest = [];
+  let cursor = 0;
+  for (const altMatch of run.matchAll(/<mc:AlternateContent\b[\s\S]*?<\/mc:AlternateContent>/gi)) {
+    const start = altMatch.index ?? 0;
+    if (start > cursor) rest.push(run.slice(cursor, start));
+    cursor = start + altMatch[0].length;
 
-  for (const pictMatch of run.matchAll(/<w:pict\b[\s\S]*?<\/w:pict>/gi)) {
-    const pict = pictMatch[0];
-    const imgTag = /<v:imagedata\b[^>]*>/i.exec(pict)?.[0] || '';
-    const rId = layThuocTinhXml(imgTag, 'r:id') || layThuocTinhXml(imgTag, 'o:relid');
-    if (!rId) continue;
-    const mediaPath = relsMap.get(rId);
-    const dataUri = await taiAnhBase64(zip, mediaPath, imageCache);
-    if (!dataUri) continue;
-    const shapeTag = /<v:shape\b[^>]*>/i.exec(pict)?.[0] || '';
-    const widthPx = kichThuocTuVmlStyle(layThuocTinhXml(shapeTag, 'style'));
-    const styleParts = ['max-width:100%', 'height:auto', 'vertical-align:middle'];
-    if (widthPx) styleParts.push(`width:${widthPx}px`);
-    imgs.push(`<img src="${dataUri}" alt="" style="${styleParts.join(';')}">`);
+    const altBlock = altMatch[0];
+    const choiceXml = /<mc:Choice\b[^>]*>([\s\S]*?)<\/mc:Choice>/i.exec(altBlock)?.[1] || '';
+    const fallbackXml = /<mc:Fallback\b[^>]*>([\s\S]*?)<\/mc:Fallback>/i.exec(altBlock)?.[1] || '';
+
+    const choiceImgs = choiceXml ? await trichXuatAnhTrongKhoi(choiceXml, ctx) : [];
+    if (choiceImgs.length) {
+      imgs.push(...choiceImgs);
+    } else if (fallbackXml) {
+      const fallbackImgs = await trichXuatAnhTrongKhoi(fallbackXml, ctx);
+      imgs.push(...fallbackImgs);
+    }
+  }
+  if (cursor < run.length) rest.push(run.slice(cursor));
+
+  const outsideXml = rest.join('');
+  if (outsideXml) {
+    imgs.push(...await trichXuatAnhTrongKhoi(outsideXml, ctx));
   }
 
   return imgs;
@@ -147,6 +254,30 @@ function thuocTinhChu(run, stylesById, paragraphStyleId, defaultFont, defaultSiz
   return rules.length ? ` style="${rules.join(';')}"` : '';
 }
 
+const CHECKBOX_EMPTY_SYMS = new Set(['F06F', 'F0A8', 'F071', 'F072', 'F0A3', '006F', '00A8', '2610', '25A1']);
+const CHECKBOX_CHECKED_SYMS = new Set(['F0FE', 'F0FD', 'F052', 'F053', 'F051', 'F0FC', '2611', '2612']);
+
+function dinhDangKyTuCheckboxHtml(text) {
+  return escapeHtml(text).replace(/[☐□☑☒]/g, ch => {
+    const checked = ch === '☑' || ch === '☒';
+    return `<span class="docx-checkbox" data-checked="${checked ? '1' : '0'}">${checked ? '☑' : '☐'}</span>`;
+  });
+}
+
+function kiemTraCheckboxTrongRun(run) {
+  for (const symMatch of run.matchAll(/<w:sym\b([^>]*)\/?>/gi)) {
+    const charCode = layThuocTinhXml(symMatch[1], 'w:char').toUpperCase();
+    if (CHECKBOX_CHECKED_SYMS.has(charCode)) return '<span class="docx-checkbox" data-checked="1">☑</span>';
+    if (CHECKBOX_EMPTY_SYMS.has(charCode)) return '<span class="docx-checkbox" data-checked="0">☐</span>';
+  }
+  const ffMatch = /<w:checkBox\b[\s\S]*?<\/w:checkBox>/i.exec(run);
+  if (ffMatch) {
+    const checked = /<w:checked\b(?![^>]*w:val="0")/i.test(ffMatch[0]) || /<w:default\b[^>]*w:val="1"/i.test(ffMatch[0]);
+    return `<span class="docx-checkbox" data-checked="${checked ? '1' : '0'}">${checked ? '☑' : '☐'}</span>`;
+  }
+  return '';
+}
+
 async function doanVanSangHtml(xml, ctx) {
   const { stylesById, defaultFont, defaultSize, isHeaderFooter } = ctx;
   const align = /<w:jc w:val="([^"]+)"/i.exec(xml)?.[1];
@@ -155,34 +286,54 @@ async function doanVanSangHtml(xml, ctx) {
   const runPieces = [];
   let imageCount = 0;
   let textLength = 0;
-  let hasTabOrAnchor = /<w:tab(?:\s|\/|>)|<wp:anchor\b/i.test(xml);
+  const hasTabOrAnchor = /<w:tab(?:\s|\/|>)|<wp:anchor\b/i.test(xml);
+
+  const sdtCheckbox = /<w14:checkbox\b[\s\S]*?<\/w14:checkbox>/i.exec(xml);
+  let sdtCheckboxHandled = false;
 
   for (const match of xml.matchAll(/<w:r\b[\s\S]*?<\/w:r>/gi)) {
     const run = match[0];
     const imgs = await trichXuatAnhTrongRun(run, ctx);
     if (imgs.length) {
       imageCount += imgs.length;
-      runPieces.push(imgs.join(''));
+      imgs.forEach(imgTag => runPieces.push({ isImg: true, isBlank: false, html: imgTag }));
+    }
+    const cbHtml = kiemTraCheckboxTrongRun(run);
+    if (cbHtml) {
+      textLength += 1;
+      runPieces.push({ isImg: false, isBlank: false, html: cbHtml });
     }
     const text = [...run.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/gi)].map(item => giaiMaXml(item[1])).join('');
     if (text) {
-      textLength += text.trim().length;
+      const trimmedLen = text.trim().length;
+      textLength += trimmedLen;
+      if (sdtCheckbox && !sdtCheckboxHandled && /^[☐□☑☒]$/.test(text.trim())) {
+        sdtCheckboxHandled = true;
+        const checked = /<w14:checked\b[^>]*w(?:14)?:val="1"/i.test(sdtCheckbox[0]);
+        runPieces.push({
+          isImg: false,
+          isBlank: false,
+          html: `<span class="docx-checkbox" data-checked="${checked ? '1' : '0'}">${checked ? '☑' : '☐'}</span>`
+        });
+        continue;
+      }
       const runStyle = thuocTinhChu(run, stylesById, paragraphStyleId, defaultFont, defaultSize);
-      let value = `<span${runStyle}>${escapeHtml(text)}</span>`;
+      let value = `<span${runStyle}>${dinhDangKyTuCheckboxHtml(text)}</span>`;
       if (/<w:b(?:\s|\/|>)/i.test(run)) value = `<b>${value}</b>`;
       if (/<w:i(?:\s|\/|>)/i.test(run)) value = `<i>${value}</i>`;
       if (/<w:u(?:\s|\/|>)/i.test(run)) value = `<u>${value}</u>`;
-      runPieces.push(value);
+      runPieces.push({ isImg: false, isBlank: trimmedLen === 0, html: value });
     } else if (/<w:br(?:\s|\/|>)/i.test(run)) {
-      runPieces.push('<br>');
+      runPieces.push({ isImg: false, isBlank: true, html: '<br>' });
     }
   }
 
-  const content = runPieces.join('');
+  const content = runPieces.map(p => p.html).join('');
   if (!content.trim() && imageCount === 0) return '';
 
   if (isHeaderFooter && imageCount >= 2 && (textLength <= 20 || hasTabOrAnchor)) {
-    return `<div class="docx-header-row">${content}</div>`;
+    const cleanRow = runPieces.filter(p => !p.isBlank).map(p => p.html).join('');
+    return `<div class="docx-header-row">${cleanRow}</div>`;
   }
   const style = align ? ` style="text-align:${align === 'both' ? 'justify' : align}"` : '';
   return `<p${style}>${content}</p>`;
@@ -236,6 +387,19 @@ async function chuyenPhanXmlSangHtml(xml, ctx) {
   return html;
 }
 
+function demSoImg(html) {
+  return (String(html || '').match(/<img\b/gi) || []).length;
+}
+
+function coNoiDungThuc(html) {
+  if (demSoImg(html) > 0) return true;
+  const text = String(html || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .trim();
+  return text.length > 0;
+}
+
 function chonThamChieuHeaderFooter(xml, tagName, documentRels) {
   const refs = [];
   const rx = new RegExp(`<w:${tagName}\\b([^>]*)\\/?>`, 'gi');
@@ -255,8 +419,68 @@ function chonThamChieuHeaderFooter(xml, tagName, documentRels) {
   }
   const def = refs.find(r => r.type === 'default');
   if (def && !picked.includes(def.target)) picked.push(def.target);
-  if (!picked.length) picked.push(refs[0].target);
+  for (const r of refs) {
+    if (!picked.includes(r.target)) picked.push(r.target);
+  }
   return picked;
+}
+
+function laySrcAnhTrongThe(imgTag) {
+  return /src="([^"]+)"/i.exec(imgTag)?.[1] || '';
+}
+
+async function docCacPhanHeaderFooter(targets, zip, sharedCtx, kind = 'header') {
+  const tatCaTargets = [...targets];
+  if (kind === 'header') {
+    const extraHeaders = Object.keys(zip.files)
+      .filter(name => /^word\/header\d*\.xml$/i.test(name))
+      .sort();
+    for (const h of extraHeaders) {
+      if (!tatCaTargets.includes(h)) tatCaTargets.push(h);
+    }
+  }
+
+  let bestWithImg = null;
+  let firstWithContent = null;
+
+  for (const targetPath of tatCaTargets) {
+    const entry = zip.file(targetPath);
+    if (!entry) continue;
+    const partXml = await entry.async('string');
+    const relsName = `word/_rels/${path.posix.basename(targetPath)}.rels`;
+    const partRels = await docQuanHeXml(zip, relsName, path.posix.dirname(targetPath));
+    const ctx = { ...sharedCtx, relsMap: partRels, zip, isHeaderFooter: true };
+
+    let partHtml = await chuyenPhanXmlSangHtml(partXml, ctx);
+    const directImgs = await trichXuatAnhTrongRun(partXml, ctx);
+    if (directImgs.length > demSoImg(partHtml)) {
+      const existingSrcs = new Set([...partHtml.matchAll(/<img\b[^>]*src="([^"]+)"/gi)].map(m => m[1]));
+      const missingImgs = directImgs.filter(tag => {
+        const src = laySrcAnhTrongThe(tag);
+        if (!src || existingSrcs.has(src)) return false;
+        existingSrcs.add(src);
+        return true;
+      });
+      if (missingImgs.length) {
+        const prefix = missingImgs.length >= 2
+          ? `<div class="docx-header-row">${missingImgs.join('')}</div>`
+          : `<p>${missingImgs.join('')}</p>`;
+        partHtml = `${prefix}${partHtml}`;
+      }
+    }
+
+    const imgCount = demSoImg(partHtml);
+    if (imgCount > 0 && (!bestWithImg || imgCount > bestWithImg.imgCount)) {
+      bestWithImg = { html: partHtml, imgCount };
+    }
+    if (!firstWithContent && coNoiDungThuc(partHtml)) {
+      firstWithContent = partHtml;
+    }
+  }
+
+  if (bestWithImg) return [bestWithImg.html];
+  if (firstWithContent) return [firstWithContent];
+  return [];
 }
 
 async function docDocxSangHtml(dataUrl, tenTep = '') {
@@ -285,41 +509,17 @@ async function docDocxSangHtml(dataUrl, tenTep = '') {
   const defaultSize = /<w:docDefaults>[\s\S]*?<w:rPrDefault>[\s\S]*?<w:sz w:val="(\d+)"/i.exec(stylesXml)?.[1] || '';
 
   const imageCache = { byPath: new Map(), totalChars: 0 };
+  const sharedCtx = { stylesById, defaultFont, defaultSize, imageCache };
   const documentRels = await docQuanHeXml(zip, 'word/_rels/document.xml.rels', 'word');
 
-  let headerTargets = chonThamChieuHeaderFooter(xml, 'headerReference', documentRels);
-  if (!headerTargets.length && zip.file('word/header1.xml')) {
-    headerTargets = ['word/header1.xml'];
-  }
-  const headerHtmlParts = [];
-  for (const headerPath of headerTargets) {
-    const headerEntry = zip.file(headerPath);
-    if (!headerEntry) continue;
-    const headerXml = await headerEntry.async('string');
-    const relsName = `word/_rels/${path.posix.basename(headerPath)}.rels`;
-    const headerRels = await docQuanHeXml(zip, relsName, path.posix.dirname(headerPath));
-    const headerHtml = await chuyenPhanXmlSangHtml(headerXml, {
-      stylesById, defaultFont, defaultSize, relsMap: headerRels, zip, imageCache, isHeaderFooter: true
-    });
-    if (headerHtml.trim()) headerHtmlParts.push(headerHtml);
-  }
+  const headerTargets = chonThamChieuHeaderFooter(xml, 'headerReference', documentRels);
+  const headerHtmlParts = await docCacPhanHeaderFooter(headerTargets, zip, sharedCtx, 'header');
 
   const footerTargets = chonThamChieuHeaderFooter(xml, 'footerReference', documentRels);
-  const footerHtmlParts = [];
-  for (const footerPath of footerTargets) {
-    const footerEntry = zip.file(footerPath);
-    if (!footerEntry) continue;
-    const footerXml = await footerEntry.async('string');
-    const relsName = `word/_rels/${path.posix.basename(footerPath)}.rels`;
-    const footerRels = await docQuanHeXml(zip, relsName, path.posix.dirname(footerPath));
-    const footerHtml = await chuyenPhanXmlSangHtml(footerXml, {
-      stylesById, defaultFont, defaultSize, relsMap: footerRels, zip, imageCache, isHeaderFooter: true
-    });
-    if (footerHtml.trim()) footerHtmlParts.push(footerHtml);
-  }
+  const footerHtmlParts = await docCacPhanHeaderFooter(footerTargets, zip, sharedCtx, 'footer');
 
   const bodyHtml = await chuyenPhanXmlSangHtml(xml, {
-    stylesById, defaultFont, defaultSize, relsMap: documentRels, zip, imageCache, isHeaderFooter: false
+    ...sharedCtx, relsMap: documentRels, zip, isHeaderFooter: false
   });
 
   const parts = [];

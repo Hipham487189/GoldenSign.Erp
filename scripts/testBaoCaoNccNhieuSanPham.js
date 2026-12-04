@@ -102,21 +102,38 @@ async function kiemTra() {
   const xuatExcel = giaoDien.match(/    async function exportNccDebtToExcel\(\) \{[\s\S]*?(?=\n    async function exportSingleNccToExcel)/);
   assert.ok(xuatExcel);
   let thongBao;
+  let urlDaGoi = '';
+  let tenFileTai = '';
+  const nutXuat = { disabled: false, innerHTML: 'Xuất Excel' };
   const contextXuat = {
     nccDebtSummaryData: [{ ncc: 'VINA-GS' }],
-    ensureXLSX: async () => {},
-    getNccDebtFilters: () => ({}),
+    getNccDebtFilters: () => ({ year: '2026', month: '11', fromDate: '', toDate: '', search: 'vina' }),
     URLSearchParams,
     API_URL: '/api/orders',
-    fetch: async () => ({ ok: true, json: async () => ({ success: true, data: { items: [], hasMore: true } }) }),
+    document: {
+      getElementById: id => id === 'nccDebtExportBtn' ? nutXuat : null,
+      createElement: () => ({ click() { tenFileTai = this.download; } })
+    },
+    URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} },
+    setTimeout: fn => fn(),
+    fetch: async url => {
+      urlDaGoi = url;
+      return { ok: true, blob: async () => Buffer.from('xlsx') };
+    },
     showAppToast: message => { thongBao = message; },
     alert: message => { throw new Error(message); }
   };
   vm.createContext(contextXuat);
   vm.runInContext(xuatExcel[0], contextXuat);
   await contextXuat.exportNccDebtToExcel();
-  assert.match(thongBao, /Chưa thể xuất đầy đủ/);
-  console.log('Đạt: NCC đa sản phẩm, token theo số lượng, lọc và phân trang (mô phỏng).');
+  assert.match(urlDaGoi, /^\/api\/orders\/ncc-debts\/export\?/);
+  assert.doesNotMatch(urlDaGoi, /ncc-debts\/details/);
+  assert.equal(tenFileTai, 'CongNoNCC_all_all.xlsx');
+  assert.equal(nutXuat.disabled, false);
+  contextXuat.fetch = async () => ({ ok: false, json: async () => ({ message: 'Lỗi xuất thử nghiệm' }) });
+  await contextXuat.exportNccDebtToExcel();
+  assert.equal(thongBao, 'Lỗi xuất thử nghiệm');
+  console.log('Đạt: NCC đa sản phẩm, token theo số lượng, lọc, phân trang và xuất Excel backend (mô phỏng).');
 }
 
 kiemTra().catch(error => {

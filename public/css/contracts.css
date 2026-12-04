@@ -48,12 +48,16 @@
 .contract-workspace{display:grid;grid-template-columns:440px minmax(0,1fr);gap:1.25rem;align-items:start}
 .contract-config,.contract-products,.contract-preview-panel,.contract-archive-panel{border:1px solid var(--border-color);border-radius:15px;background:var(--bg-card-solid);box-shadow:0 6px 18px rgba(15,42,67,.05)}
 .contract-config{padding:1.2rem;position:sticky;top:1rem;display:flex;flex-direction:column;gap:.85rem;max-height:calc(100vh - 2rem);overflow-y:auto}
+.contract-config>*{flex-shrink:0}
 .contract-step{display:flex;align-items:center;gap:.75rem;padding:.2rem 0 .45rem;border-bottom:1px solid var(--border-color);margin-top:.15rem}
 .contract-config .contract-step:not(:first-child){margin-top:.85rem;padding-top:.9rem;border-top:1px dashed var(--border-color)}
 .contract-step>span{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border-radius:9px;background:rgba(15,118,110,.1);color:#0f766e;font-weight:850;font-size:.78rem}
 .contract-step b,.contract-step small{display:block}.contract-step b{font-size:.96rem;line-height:1.25}.contract-step small{color:var(--text-muted);font-size:.8rem;margin-top:.12rem;line-height:1.35}
 
 .contract-ncc-pills{display:flex;flex-wrap:wrap;gap:.45rem}
+.contract-type-switch{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;padding:4px;border-radius:11px;background:var(--hover-bg);border:1px solid var(--border-color)}
+.contract-type-switch button{border:0;border-radius:8px;background:transparent;color:var(--text-muted);padding:.52rem .75rem;font-size:.84rem;font-weight:750;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;transition:.15s ease}
+.contract-type-switch button.active{background:#0f766e;color:#fff;box-shadow:0 4px 12px rgba(15,118,110,.22)}
 .contract-ncc-chip{border:1px solid var(--border-color);background:var(--input-bg);color:var(--text-main);border-radius:999px;padding:.42rem .75rem;font-size:.82rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:.4rem}
 .contract-ncc-chip em{font-style:normal;padding:1px 6px;border-radius:999px;background:var(--hover-bg);font-size:.74rem;color:var(--text-muted)}
 .contract-ncc-chip.active{border-color:#0f766e;background:#0f766e;color:#fff}
@@ -61,14 +65,15 @@
 
 .contract-checklist-head{display:flex;align-items:center;justify-content:space-between;font-size:.82rem;font-weight:750;color:var(--text-muted);margin-top:.15rem}
 .contract-checklist-head>div{display:flex;gap:.75rem}
-.contract-template-checklist{display:flex;flex-direction:column;gap:.5rem;max-height:240px;overflow-y:auto;padding-right:3px}
-.contract-check-card{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.62rem .75rem;border:1px solid var(--border-color);border-radius:10px;background:var(--input-bg)}
-.contract-check-card.is-checked{border-color:#14b8a6;background:rgba(20,184,166,.07)}
+.contract-template-checklist{display:flex;flex-direction:column;gap:.5rem;max-height:none;overflow:visible;flex:0 0 auto}
+.contract-check-card{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem .78rem;border:1px solid var(--border-color);border-radius:10px;background:var(--input-bg);transition:.15s ease}
+.contract-check-card.is-checked{border-color:#14b8a6;background:rgba(20,184,166,.09);box-shadow:0 2px 8px rgba(15,118,110,.08)}
 .contract-check-card label{display:flex;align-items:flex-start;gap:.55rem;flex:1;min-width:0;cursor:pointer}
-.contract-check-card input{margin-top:3px;accent-color:#0f766e}
-.contract-check-card b,.contract-check-card small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.contract-check-card b{font-size:.86rem;color:var(--text-main)}
-.contract-check-card small{font-size:.76rem;color:var(--text-muted);margin-top:.12rem}
+.contract-check-card label>div{min-width:0;flex:1}
+.contract-check-card input{margin-top:3px;accent-color:#0f766e;flex-shrink:0}
+.contract-check-card b{display:block;font-size:.86rem;line-height:1.35;color:var(--text-main);white-space:normal;word-break:break-word}
+.contract-check-card small{display:block;font-size:.76rem;color:var(--text-muted);margin-top:.14rem;white-space:normal}
+.contract-check-order{display:inline-block;padding:1px 6px;margin-right:4px;border-radius:6px;background:rgba(15,118,110,.12);color:#0f766e;font-size:.72rem;font-weight:800}
 .contract-check-card .edited-dot{color:#d97706;font-weight:700}
 .contract-icon-btn{width:28px;height:28px;flex:0 0 28px;border:1px solid var(--border-color);border-radius:7px;background:var(--bg-card-solid);color:var(--text-muted);cursor:pointer;display:grid;place-items:center;font-size:.76rem}
 .contract-icon-btn:hover{color:#0f766e;border-color:#14b8a6}
@@ -146,16 +151,23 @@
 .contract-paper .hd-table{width:100%;border-collapse:collapse;margin:12px 0}
 .contract-paper .hd-table th,.contract-paper .hd-table td{border:1px solid #cbd5e1;padding:7px;font-family:inherit;font-size:11pt;line-height:1.35;text-align:left}
 .contract-paper .hd-table th{background:#edf5f4;font-weight:700}
+.contract-paper .hd-table.hd-customs-table th,.contract-paper .hd-table.hd-customs-table td{border:1px solid #1e293b;text-align:center;vertical-align:middle;padding:8px 6px}
+.contract-paper .hd-table.hd-customs-table th{background:#f8fafc;font-weight:600}
+.contract-paper .hd-table.hd-customs-table td.hd-customs-label{background:#fff}
 .contract-paper .hd-table small{display:block;color:#64748b;margin-top:2px;font-size:9.5pt}
 .contract-paper .hd-total{text-align:right;font-weight:850;font-size:14pt;padding:10px 0;border-top:2px solid #0f766e}
 .contract-paper .hd-sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;text-align:center;margin-top:42px;font-size:12.5pt}
 .contract-paper .hd-sign span{display:block;font-size:11.5pt;font-weight:normal;margin-top:6px}
 .contract-paper img,.contract-template-preview img{max-width:100%;height:auto;vertical-align:middle}
 .contract-paper .docx-header,.contract-template-preview .docx-header{margin-bottom:10px}
+.contract-paper .docx-header img,.contract-template-preview .docx-header img{max-height:96px;width:auto;max-width:100%;object-fit:contain}
 .contract-paper .docx-footer,.contract-template-preview .docx-footer{margin-top:16px}
 .contract-paper .docx-header-row,.contract-template-preview .docx-header-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}
 .contract-paper .docx-layout-table,.contract-template-preview .docx-layout-table{width:100%;border-collapse:collapse;border:0;margin:0 0 8px}
 .contract-paper .docx-layout-table td,.contract-template-preview .docx-layout-table td{border:0;padding:2px 4px;vertical-align:middle}
+.contract-paper .docx-checkbox,.contract-template-preview .docx-checkbox{display:inline-block;cursor:pointer;padding:0 3px;border-radius:4px;user-select:none;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;transition:background .12s ease,color .12s ease}
+.contract-paper .docx-checkbox:hover,.contract-template-preview .docx-checkbox:hover{background:rgba(15,118,110,.15);color:#0f766e}
+.contract-paper .docx-checkbox[data-checked="1"],.contract-template-preview .docx-checkbox[data-checked="1"]{color:#0f766e;font-weight:700}
 
 .contract-archive-toolbar{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;margin-bottom:.85rem}
 .contract-archive-select{height:40px;border:1px solid var(--input-border);border-radius:9px;background:var(--input-bg);color:var(--text-main);padding:0 .75rem;font-size:.86rem}

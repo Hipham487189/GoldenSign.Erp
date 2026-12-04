@@ -1,25 +1,34 @@
 const MauTaiLieu = require('../models/MauTaiLieu');
 
 const BIEN_MAU_TAI_LIEU = [
-  { key: 'soTaiLieu', label: 'Số hợp đồng / hồ sơ' },
-  { key: 'ngayText', label: 'Ngày tháng năm (chữ)' },
-  { key: 'ngayHopDong', label: 'Ngày hợp đồng (DD/MM/YYYY)' },
-  { key: 'ncc', label: 'Nhà cung cấp (NCC)' },
-  { key: 'congTy', label: 'Tên công ty' },
-  { key: 'mst', label: 'Mã số thuế' },
-  { key: 'diaChi', label: 'Địa chỉ công ty' },
-  { key: 'khachHang', label: 'Người đại diện' },
-  { key: 'chucVu', label: 'Chức vụ' },
-  { key: 'cccd', label: 'Số CCCD/CMND' },
-  { key: 'dienThoai', label: 'Điện thoại' },
-  { key: 'email', label: 'Email' },
-  { key: 'soTaiKhoan', label: 'Số tài khoản' },
-  { key: 'nganHang', label: 'Ngân hàng' },
-  { key: 'bangSanPham', label: 'Bảng sản phẩm' },
-  { key: 'tongTien', label: 'Tổng tiền (số)' },
-  { key: 'tongTienChu', label: 'Tổng tiền (bằng chữ)' },
-  { key: 'noiDung', label: 'Ghi chú / Điều khoản' },
-  { key: 'nguoiLap', label: 'Người lập hồ sơ' }
+  { key: 'soTaiLieu', label: 'Số hợp đồng / hồ sơ', nhom: 'chung' },
+  { key: 'ngayText', label: 'Ngày tháng năm (chữ)', nhom: 'chung' },
+  { key: 'ngayHopDong', label: 'Ngày hợp đồng (DD/MM/YYYY)', nhom: 'chung' },
+  { key: 'ncc', label: 'Nhà cung cấp (NCC)', nhom: 'chung' },
+  { key: 'congTy', label: 'Tên công ty', nhom: 'chung' },
+  { key: 'mst', label: 'Mã số thuế', nhom: 'chung' },
+  { key: 'diaChi', label: 'Địa chỉ công ty', nhom: 'chung' },
+  { key: 'khachHang', label: 'Người đại diện', nhom: 'chung' },
+  { key: 'chucVu', label: 'Chức vụ', nhom: 'hop_dong' },
+  { key: 'cccd', label: 'Số CCCD/CMND', nhom: 'hop_dong' },
+  { key: 'dienThoai', label: 'Điện thoại', nhom: 'chung' },
+  { key: 'email', label: 'Email', nhom: 'chung' },
+  { key: 'soTaiKhoan', label: 'Số tài khoản', nhom: 'hop_dong' },
+  { key: 'nganHang', label: 'Ngân hàng', nhom: 'hop_dong' },
+  { key: 'bangSanPham', label: 'Bảng sản phẩm', nhom: 'hop_dong' },
+  { key: 'tongTien', label: 'Tổng tiền (số)', nhom: 'hop_dong' },
+  { key: 'tongTienChu', label: 'Tổng tiền (bằng chữ)', nhom: 'hop_dong' },
+  { key: 'noiDung', label: 'Ghi chú / Điều khoản', nhom: 'chung' },
+  { key: 'nguoiLap', label: 'Người lập hồ sơ', nhom: 'chung' },
+  { key: 'maDoanhNghiep', label: 'Mã doanh nghiệp', nhom: 'hai_quan' },
+  { key: 'tenDangNhapHaiQuan', label: 'Tên đăng nhập (User ID)', nhom: 'hai_quan' },
+  { key: 'matKhauHaiQuan', label: 'Mật khẩu (Password)', nhom: 'hai_quan' },
+  { key: 'dinhDanhMayTram', label: 'Định danh máy trạm (Terminal ID)', nhom: 'hai_quan' },
+  { key: 'khoaTruyCapMayTram', label: 'Khóa truy cập máy trạm (Terminal Access Key)', nhom: 'hai_quan' },
+  { key: 'taiKhoanQuanTri', label: 'Tài khoản quản trị', nhom: 'hai_quan' },
+  { key: 'matKhauQuanTri', label: 'Mật khẩu quản trị', nhom: 'hai_quan' },
+  { key: 'soSerialCks', label: 'Số serial CKS', nhom: 'hai_quan' },
+  { key: 'ngayHetHieuLucCks', label: 'Ngày hết hiệu lực CKS', nhom: 'hai_quan' }
 ];
 
 const MAU_MAC_DINH = [
@@ -236,6 +245,61 @@ const MAU_MAC_DINH = [
 {{bangSanPham}}<div class="hd-total">TỔNG GIÁ TRỊ: {{tongTien}}</div>
 <p>Hai bên đã kiểm tra và xác nhận bàn giao đầy đủ gói dịch vụ theo danh mục trên. {{noiDung}}</p>
 <div class="hd-sign"><div><b>ĐẠI DIỆN BÀN GIAO</b><span>{{nguoiLap}}</span></div><div><b>ĐẠI DIỆN TIẾP NHẬN</b><span>{{khachHang}}</span></div></div>`
+  },
+  {
+    maMacDinh: 'phieu-thong-tin-hai-quan',
+    ten: 'Phiếu thông tin Hải Quan điện tử (VNACCS)',
+    loai: 'PHIEU_HAI_QUAN',
+    ncc: '',
+    nhomPhieu: 'Phiếu Hải Quan',
+    thuTu: 1,
+    macDinhChon: true,
+    moTa: 'Phiếu bàn giao thông tin tài khoản Hải Quan điện tử (VNACCS) và chữ ký số cho doanh nghiệp.',
+    noiDung: `<div class="hd-head"><div class="hd-brand">GOLDENSIGN</div><div><h1>PHIẾU THÔNG TIN HẢI QUAN ĐIỆN TỬ (VNACCS)</h1><p>Số: {{soTaiLieu}} · {{ngayText}}</p></div></div>
+<section class="hd-box"><h2>THÔNG TIN CÔNG TY / DOANH NGHIỆP</h2>
+<p><b>Tên công ty:</b> {{congTy}}</p>
+<p><b>Mã số thuế:</b> {{mst}} · <b>Người đại diện:</b> {{khachHang}}</p>
+<p><b>Điện thoại:</b> {{dienThoai}} · <b>Email:</b> {{email}}</p>
+<p><b>Địa chỉ:</b> {{diaChi}}</p></section>
+<h2>THÔNG TIN TÀI KHOẢN HẢI QUAN & CHỮ KÝ SỐ</h2>
+<table class="hd-table hd-customs-table">
+  <thead>
+    <tr>
+      <th>Mã doanh nghiệp</th>
+      <th>Tên đăng nhập<br>(User ID)</th>
+      <th>Mật khẩu<br>(Password)</th>
+      <th>Định danh máy trạm<br>(Terminal ID)</th>
+      <th>Khóa truy cập máy trạm<br>(Terminal Access Key)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>{{maDoanhNghiep}}</td>
+      <td><b>{{tenDangNhapHaiQuan}}</b></td>
+      <td><b>{{matKhauHaiQuan}}</b></td>
+      <td><b>{{dinhDanhMayTram}}</b></td>
+      <td><b>{{khoaTruyCapMayTram}}</b></td>
+    </tr>
+    <tr>
+      <td class="hd-customs-label">Tài khoản quản trị</td>
+      <td colspan="4"><b>{{taiKhoanQuanTri}}</b></td>
+    </tr>
+    <tr>
+      <td class="hd-customs-label">Mật khẩu quản trị</td>
+      <td colspan="4"><b>{{matKhauQuanTri}}</b></td>
+    </tr>
+    <tr>
+      <td class="hd-customs-label">Số serial</td>
+      <td colspan="4"><b>{{soSerialCks}}</b></td>
+    </tr>
+    <tr>
+      <td class="hd-customs-label">Ngày hết hiệu lực CKS</td>
+      <td colspan="4"><b>{{ngayHetHieuLucCks}}</b></td>
+    </tr>
+  </tbody>
+</table>
+<p><b>Ghi chú:</b> {{noiDung}}</p>
+<div class="hd-sign"><div><b>NGƯỜI LẬP PHIẾU</b><span>{{nguoiLap}}</span></div><div><b>ĐẠI DIỆN DOANH NGHIỆP</b><span>{{khachHang}}</span></div></div>`
   }
 ];
 

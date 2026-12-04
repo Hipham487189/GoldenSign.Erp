@@ -18,6 +18,18 @@ const thongTinCongTySchema = new mongoose.Schema({
   noiDung: { type: String, default: '', trim: true, maxlength: 4000 }
 }, { _id: false });
 
+const thongTinHaiQuanSchema = new mongoose.Schema({
+  maDoanhNghiep: { type: String, default: '', trim: true, maxlength: 60 },
+  tenDangNhapHaiQuan: { type: String, default: '', trim: true, maxlength: 100 },
+  matKhauHaiQuan: { type: String, default: '', trim: true, maxlength: 150 },
+  dinhDanhMayTram: { type: String, default: '', trim: true, maxlength: 100 },
+  khoaTruyCapMayTram: { type: String, default: '', trim: true, maxlength: 150 },
+  taiKhoanQuanTri: { type: String, default: '', trim: true, maxlength: 100 },
+  matKhauQuanTri: { type: String, default: '', trim: true, maxlength: 150 },
+  soSerialCks: { type: String, default: '', trim: true, maxlength: 150 },
+  ngayHetHieuLucCks: { type: String, default: '', trim: true, maxlength: 30 }
+}, { _id: false });
+
 const sanPhamHoSoSchema = new mongoose.Schema({
   ten: { type: String, default: '', trim: true, maxlength: 300 },
   ncc: { type: String, default: '', trim: true, maxlength: 100 },
@@ -31,7 +43,7 @@ const sanPhamHoSoSchema = new mongoose.Schema({
 const phieuHoSoSchema = new mongoose.Schema({
   mauId: { type: mongoose.Schema.Types.ObjectId, ref: 'MauTaiLieu', default: null },
   tenMau: { type: String, default: '', trim: true, maxlength: 180 },
-  loai: { type: String, enum: ['HOP_DONG', 'BANG_GIA'], default: 'HOP_DONG' },
+  loai: { type: String, enum: ['HOP_DONG', 'BANG_GIA', 'PHIEU_HAI_QUAN'], default: 'HOP_DONG' },
   nhomPhieu: { type: String, default: 'Hợp đồng', trim: true, maxlength: 80 },
   noiDungTuyChinh: { type: String, default: '', maxlength: 6000000 },
   noiDungDaDien: { type: String, default: '', maxlength: 6000000 }
@@ -39,10 +51,11 @@ const phieuHoSoSchema = new mongoose.Schema({
 
 const hoSoHopDongSchema = new mongoose.Schema({
   maHoSo: { type: String, required: true, unique: true, trim: true, maxlength: 60 },
-  loai: { type: String, enum: ['HOP_DONG', 'BANG_GIA'], default: 'HOP_DONG', index: true },
+  loai: { type: String, enum: ['HOP_DONG', 'BANG_GIA', 'PHIEU_HAI_QUAN'], default: 'HOP_DONG', index: true },
   soTaiLieu: { type: String, default: '', trim: true, maxlength: 100 },
   ncc: { type: String, default: '', trim: true, maxlength: 100 },
   thongTinCongTy: { type: thongTinCongTySchema, default: () => ({}) },
+  thongTinHaiQuan: { type: thongTinHaiQuanSchema, default: () => ({}) },
   sanPham: { type: [sanPhamHoSoSchema], default: [] },
   tongTien: { type: Number, default: 0, min: 0 },
   danhSachPhieu: { type: [phieuHoSoSchema], default: [] },

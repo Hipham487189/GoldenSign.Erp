@@ -30,7 +30,16 @@
       soTaiKhoan: '',
       nganHang: '',
       noiDung: 'Các điều kiện thanh toán, thời hạn giao hàng và phạm vi hỗ trợ được hai bên thống nhất khi ký xác nhận.',
-      nguoiLap: ''
+      nguoiLap: '',
+      maDoanhNghiep: '',
+      tenDangNhapHaiQuan: '',
+      matKhauHaiQuan: '',
+      dinhDanhMayTram: '',
+      khoaTruyCapMayTram: '',
+      taiKhoanQuanTri: '',
+      matKhauQuanTri: '',
+      soSerialCks: '',
+      ngayHetHieuLucCks: ''
     },
     items: [],
     customerResults: [],
@@ -69,30 +78,50 @@
     if (state.pageMode === 'BANG_GIA') {
       return {
         isQuote: true,
+        isCustoms: false,
         kicker: 'Trung tâm báo giá chuyên nghiệp',
-        title: 'Bảng Giá Dịch Vụ',
-        desc: 'Chọn mẫu bảng giá theo NCC, điền thông tin khách hàng/sản phẩm, lưu 7 ngày để chỉnh sửa & xuất lại PDF/Word.',
-        tabBuilder: 'Soạn & Xuất Bảng Giá',
-        tabArchive: 'Kho Bảng Giá 7 Ngày',
-        btnManage: 'Quản lý mẫu Bảng giá',
-        step1Title: 'Chọn NCC & Mẫu bảng giá',
-        step1Sub: 'Chọn một hoặc nhiều bảng giá cần xuất',
+        title: 'Báo Giá Dịch Vụ',
+        desc: 'Chọn mẫu báo giá theo NCC, điền thông tin khách hàng/sản phẩm, lưu 7 ngày để chỉnh sửa & xuất lại PDF/Word.',
+        tabBuilder: 'Soạn & Xuất Báo Giá',
+        tabArchive: 'Kho Báo Giá 7 Ngày',
+        btnManage: 'Quản lý mẫu Báo giá',
+        step1Title: 'Chọn NCC & Mẫu báo giá',
+        step1Sub: 'Chọn một hoặc nhiều báo giá cần xuất',
         docNumberLabel: 'Số báo giá',
         docPrefix: 'BG',
-        archiveNoun: 'bảng giá',
-        emptyPreview: 'Vui lòng chọn ít nhất 1 mẫu bảng giá ở cột bên trái để xem trước.'
+        archiveNoun: 'báo giá',
+        emptyPreview: 'Vui lòng chọn ít nhất 1 mẫu báo giá ở cột bên trái để xem trước.'
+      };
+    }
+    if (state.pageMode === 'PHIEU_HAI_QUAN') {
+      return {
+        isQuote: false,
+        isCustoms: true,
+        kicker: 'Trung tâm xuất phiếu Hải Quan điện tử',
+        title: 'Hợp Đồng · Phiếu Hải Quan',
+        desc: 'Chọn loại Phiếu Hải Quan, nhập thông tin công ty và tài khoản VNACCS/CKS, lưu 7 ngày để sửa & xuất PDF/Word.',
+        tabBuilder: 'Soạn & Xuất Phiếu HQ',
+        tabArchive: 'Kho Phiếu HQ 7 Ngày',
+        btnManage: 'Quản lý mẫu Phiếu HQ',
+        step1Title: 'Chọn Loại & Mẫu phiếu',
+        step1Sub: 'Chọn thẳng mẫu Phiếu Hải Quan dùng chung',
+        docNumberLabel: 'Số phiếu Hải Quan',
+        docPrefix: 'HQ',
+        archiveNoun: 'phiếu Hải Quan',
+        emptyPreview: 'Vui lòng chọn ít nhất 1 mẫu Phiếu Hải Quan ở cột bên trái để xem trước.'
       };
     }
     return {
       isQuote: false,
+      isCustoms: false,
       kicker: 'Trung tâm xuất bộ hồ sơ hợp đồng',
       title: 'Hợp Đồng',
       desc: 'Chọn NCC & bộ phiếu, điền thông tin công ty/sản phẩm, lưu trữ 7 ngày để sửa/xuất lại PDF & Word hoàn thiện.',
       tabBuilder: 'Soạn & Xuất Hợp Đồng',
       tabArchive: 'Kho Hợp Đồng 7 Ngày',
       btnManage: 'Quản lý mẫu Hợp đồng',
-      step1Title: 'Chọn NCC & Phiếu hợp đồng',
-      step1Sub: 'Mỗi NCC có bộ phiếu riêng, có thể chọn nhiều phiếu',
+      step1Title: 'Chọn Loại, NCC & Phiếu',
+      step1Sub: 'Chọn Hợp đồng hoặc Phiếu Hải Quan, có thể chọn nhiều phiếu',
       docNumberLabel: 'Số hợp đồng / hồ sơ',
       docPrefix: 'HD',
       archiveNoun: 'hợp đồng',
@@ -115,9 +144,12 @@
     const [year, month, day] = String(value || '').split('-');
     return year && month && day ? `ngày ${day} tháng ${month} năm ${year}` : 'ngày .... tháng .... năm ....';
   };
-  const ngaySo = value => {
-    const [year, month, day] = String(value || '').split('-');
-    return year && month && day ? `${day}/${month}/${year}` : '.../.../....';
+  const ngaySo = (value, allowEmpty = false) => {
+    const raw = String(value || '').trim();
+    if (!raw) return allowEmpty ? '' : '.../.../....';
+    if (/^\d{2}\/\d{2}\/\d{4}$/.test(raw)) return raw;
+    const [year, month, day] = raw.split('-');
+    return year && month && day ? `${day}/${month}/${year}` : (allowEmpty ? raw : '.../.../....');
   };
 
   function docSoTienBangChu(soTien) {
@@ -215,7 +247,9 @@
       state.archives.totalPages = Number(archRes.data.totalPages || 1);
     }
 
-    if (!state.selectedNcc && state.nccs.length) {
+    if (state.pageMode === 'PHIEU_HAI_QUAN') {
+      state.selectedNcc = CHUNG_KEY;
+    } else if (!state.selectedNcc && state.nccs.length) {
       const uuTien = state.nccs.find(x => x.ncc) || state.nccs[0];
       state.selectedNcc = uuTien ? (uuTien.ncc || CHUNG_KEY) : '';
     }
@@ -255,7 +289,7 @@
   }
 
   window.renderContractBuilder = async function (mode = 'HOP_DONG') {
-    const nextMode = mode === 'BANG_GIA' ? 'BANG_GIA' : 'HOP_DONG';
+    const nextMode = ['BANG_GIA', 'PHIEU_HAI_QUAN'].includes(mode) ? mode : 'HOP_DONG';
     const modeChanged = state.pageMode !== nextMode;
     state.pageMode = nextMode;
     if (modeChanged) {
@@ -277,8 +311,9 @@
       state.archives.page = 1;
       state.archives.q = '';
       state.archives.ncc = '';
-      if (/^(HD|BG)-\d{4}-\d+$/i.test(state.fields.soTaiLieu || '')) {
-        state.fields.soTaiLieu = `${nextMode === 'BANG_GIA' ? 'BG' : 'HD'}-${new Date().getFullYear()}-001`;
+      if (/^(HD|BG|HQ)-\d{4}-\d+$/i.test(state.fields.soTaiLieu || '')) {
+        const prefix = nextMode === 'BANG_GIA' ? 'BG' : nextMode === 'PHIEU_HAI_QUAN' ? 'HQ' : 'HD';
+        state.fields.soTaiLieu = `${prefix}-${new Date().getFullYear()}-001`;
       }
     }
     const cfg = modeConfig();
@@ -293,24 +328,79 @@
     }
   };
 
+  function veBoChonLoaiHopDongHtml() {
+    if (state.pageMode === 'BANG_GIA') return '';
+    return `
+      <div class="contract-type-switch" role="group" aria-label="Chọn loại hồ sơ">
+        <button type="button" class="${state.pageMode === 'HOP_DONG' ? 'active' : ''}" onclick="chonLoaiHoSoHopDong('HOP_DONG')">
+          <i class="fa-solid fa-file-signature"></i> Hợp đồng
+        </button>
+        <button type="button" class="${state.pageMode === 'PHIEU_HAI_QUAN' ? 'active' : ''}" onclick="chonLoaiHoSoHopDong('PHIEU_HAI_QUAN')">
+          <i class="fa-solid fa-ship"></i> Phiếu Hải Quan
+        </button>
+      </div>`;
+  }
+
+  window.chonLoaiHoSoHopDong = async function (nextLoai) {
+    const loaiHopLe = nextLoai === 'PHIEU_HAI_QUAN' ? 'PHIEU_HAI_QUAN' : 'HOP_DONG';
+    if (state.pageMode === loaiHopLe) return;
+    state.pageMode = loaiHopLe;
+    state.selectedNcc = '';
+    state.selectedTemplateIds = [];
+    state.activePreviewId = 'ALL';
+    state.editingSinglePreview = false;
+    state.customContents = {};
+    state.editingArchiveId = null;
+    state.editingArchiveMeta = null;
+    state.mgrNccFilter = '';
+    state.mgrSearch = '';
+    state.mgrEditingId = null;
+    state.mgrDraftTemplate = null;
+    state.mgrNewNccInput = false;
+    state.archives.page = 1;
+    state.archives.ncc = '';
+    if (/^(HD|BG|HQ)-\d{4}-\d+$/i.test(state.fields.soTaiLieu || '')) {
+      state.fields.soTaiLieu = `${loaiHopLe === 'PHIEU_HAI_QUAN' ? 'HQ' : 'HD'}-${new Date().getFullYear()}-001`;
+    }
+    if (loaiHopLe === 'PHIEU_HAI_QUAN' && !state.fields.maDoanhNghiep && state.fields.mst) {
+      state.fields.maDoanhNghiep = state.fields.mst;
+    }
+    await taiNccVaMau();
+    if (state.activeTab === 'templates' && state.templates.length) {
+      state.mgrEditingId = state.templates[0]._id;
+      await taiChiTietMau(state.mgrEditingId).catch(() => null);
+    } else if (state.activeTab === 'archives') {
+      await taiKhoLuuTru(1);
+      return;
+    }
+    veTrang();
+  };
+
   function veStepperHtml() {
+    const cfg = modeConfig();
     const phieuCount = state.selectedTemplateIds.length;
     const hasCompany = Boolean(state.fields.congTy.trim() && (state.fields.mst.trim() || state.fields.khachHang.trim()));
+    const hasCustoms = Boolean(state.fields.tenDangNhapHaiQuan.trim() || state.fields.dinhDanhMayTram.trim() || state.fields.soSerialCks.trim());
     const hasProducts = state.items.length > 0;
-    const nccLabel = state.selectedNcc === CHUNG_KEY ? 'Dùng chung' : (state.selectedNcc || 'Tất cả');
+    const nccLabel = cfg.isCustoms ? 'Phiếu Hải Quan' : (state.selectedNcc === CHUNG_KEY ? 'Dùng chung' : (state.selectedNcc || 'Tất cả'));
+    const step3Done = cfg.isCustoms ? hasCustoms : hasProducts;
+    const step3Title = cfg.isCustoms ? 'Thông tin Hải Quan' : 'Sản phẩm & Xem trước';
+    const step3Sub = cfg.isCustoms
+      ? (hasCustoms ? (state.fields.tenDangNhapHaiQuan || state.fields.maDoanhNghiep || 'Đã nhập') : 'Nhập tài khoản HQ & CKS')
+      : (hasProducts ? `${state.items.length} dòng · ${tien(tongTienHienTai())}` : 'Thêm sản phẩm');
     return `
       <div class="contract-stepper">
         <div class="contract-step-pill ${phieuCount ? 'is-done' : 'is-active'}">
           <span>1</span>
-          <div><b>Chọn NCC & Phiếu</b><small>${esc(nccLabel)} · ${phieuCount} phiếu</small></div>
+          <div><b>${cfg.isCustoms ? 'Chọn Loại & Phiếu' : 'Chọn NCC & Phiếu'}</b><small>${esc(nccLabel)} · ${phieuCount} phiếu</small></div>
         </div>
         <div class="contract-step-pill ${hasCompany ? 'is-done' : (phieuCount ? 'is-active' : '')}">
           <span>2</span>
           <div><b>Thông tin Công ty</b><small>${hasCompany ? esc(state.fields.congTy) : 'Chưa nhập đủ'}</small></div>
         </div>
-        <div class="contract-step-pill ${hasProducts ? 'is-done' : (hasCompany ? 'is-active' : '')}">
+        <div class="contract-step-pill ${step3Done ? 'is-done' : (hasCompany ? 'is-active' : '')}">
           <span>3</span>
-          <div><b>Sản phẩm & Xem trước</b><small>${hasProducts ? `${state.items.length} dòng · ${tien(tongTienHienTai())}` : 'Thêm sản phẩm'}</small></div>
+          <div><b>${step3Title}</b><small>${esc(step3Sub)}</small></div>
         </div>
         <div class="contract-step-pill ${state.editingArchiveId ? 'is-done' : ''}">
           <span>4</span>
@@ -363,7 +453,14 @@
           <div class="contract-workspace">
             <aside class="contract-config">
               <div class="contract-step"><span>01</span><div><b>${esc(cfg.step1Title)}</b><small>${esc(cfg.step1Sub)}</small></div></div>
+              ${veBoChonLoaiHopDongHtml()}
 
+              <div class="contract-field-row">
+                <label class="contract-field">${esc(cfg.docNumberLabel)}<input id="contractNumber" value="${esc(state.fields.soTaiLieu)}" oninput="capNhatTaiLieu('soTaiLieu',this.value)"></label>
+                <label class="contract-field">Ngày lập<input id="contractDate" type="date" value="${esc(state.fields.ngayLap)}" onchange="capNhatTaiLieu('ngayLap',this.value)"></label>
+              </div>
+
+              ${cfg.isCustoms ? '' : `
               <div class="contract-ncc-pills">
                 <button type="button" class="contract-ncc-chip ${state.selectedNcc === '' ? 'active' : ''}" onclick="chonNccHopDong('')">Tất cả <em>${state.templates.length}</em></button>
                 ${state.nccs.map(item => {
@@ -371,7 +468,7 @@
                   const label = item.ncc || 'Dùng chung';
                   return `<button type="button" class="contract-ncc-chip ${state.selectedNcc === key ? 'active' : ''}" onclick="chonNccHopDong('${esc(key)}')">${esc(label)} <em>${item.soMau}</em></button>`;
                 }).join('')}
-              </div>
+              </div>`}
 
               <div class="contract-checklist-head">
                 <span>Chọn phiếu xuất (${state.selectedTemplateIds.length}/${danhSachMauHienTai.length})</span>
@@ -382,7 +479,7 @@
               </div>
 
               <div class="contract-template-checklist">
-                ${danhSachMauHienTai.length ? danhSachMauHienTai.map(item => {
+                ${danhSachMauHienTai.length ? danhSachMauHienTai.map((item, idx) => {
                   const checked = state.selectedTemplateIds.includes(item._id);
                   const isCustom = Boolean(state.customContents[item._id]);
                   return `
@@ -390,18 +487,13 @@
                       <label>
                         <input type="checkbox" ${checked ? 'checked' : ''} onchange="batTatPhieuHopDong('${item._id}', this.checked)">
                         <div>
-                          <b>${esc(item.ten)}</b>
-                          <small>${esc(item.nhomPhieu || (item.loai === 'BANG_GIA' ? 'Bảng giá' : 'Hợp đồng'))}${item.ncc ? ` · ${esc(item.ncc)}` : ''}${isCustom ? ' · <span class="edited-dot">Đã sửa tay</span>' : ''}</small>
+                          <b><span class="contract-check-order">#${idx + 1}</span> ${esc(item.ten)}</b>
+                          <small>${esc(item.nhomPhieu || (item.loai === 'BANG_GIA' ? 'Báo giá' : item.loai === 'PHIEU_HAI_QUAN' ? 'Phiếu Hải Quan' : 'Hợp đồng'))}${item.ncc ? ` · ${esc(item.ncc)}` : ''}${isCustom ? ' · <span class="edited-dot">Đã sửa tay</span>' : ''}</small>
                         </div>
                       </label>
                       ${canManage() ? `<button type="button" class="contract-icon-btn" title="Chỉnh sửa mẫu gốc" onclick="moSuaMauTaiLieu('${item._id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
                     </div>`;
                 }).join('') : '<div class="contract-empty-mini">Chưa có mẫu cho NCC này.</div>'}
-              </div>
-
-              <div class="contract-field-row">
-                <label class="contract-field">${esc(cfg.docNumberLabel)}<input id="contractNumber" value="${esc(state.fields.soTaiLieu)}" oninput="capNhatTaiLieu('soTaiLieu',this.value)"></label>
-                <label class="contract-field">Ngày lập<input id="contractDate" type="date" value="${esc(state.fields.ngayLap)}" onchange="capNhatTaiLieu('ngayLap',this.value)"></label>
               </div>
 
               <div class="contract-step"><span>02</span><div><b>Thông tin Công ty</b><small>Tìm nhanh theo tên, MST, SĐT hoặc nhập mới</small></div></div>
@@ -415,23 +507,44 @@
                 <label class="contract-field">Mã số thuế (MST)<input value="${esc(state.fields.mst)}" oninput="capNhatTaiLieu('mst',this.value)" placeholder="0101234567"></label>
                 <label class="contract-field">Người đại diện<input value="${esc(state.fields.khachHang)}" oninput="capNhatTaiLieu('khachHang',this.value)" placeholder="Họ và tên"></label>
               </div>
+              ${cfg.isCustoms ? '' : `
               <div class="contract-field-row">
                 <label class="contract-field">Chức vụ<input value="${esc(state.fields.chucVu)}" oninput="capNhatTaiLieu('chucVu',this.value)" placeholder="Giám đốc"></label>
                 <label class="contract-field">Số CCCD/CMND<input value="${esc(state.fields.cccd)}" oninput="capNhatTaiLieu('cccd',this.value)" placeholder="Số CCCD"></label>
-              </div>
+              </div>`}
               <div class="contract-field-row">
                 <label class="contract-field">Điện thoại<input value="${esc(state.fields.dienThoai)}" oninput="capNhatTaiLieu('dienThoai',this.value)" placeholder="09xx..."></label>
                 <label class="contract-field">Email<input value="${esc(state.fields.email)}" oninput="capNhatTaiLieu('email',this.value)" placeholder="email@congty.vn"></label>
               </div>
               <label class="contract-field">Địa chỉ công ty<textarea rows="2" oninput="capNhatTaiLieu('diaChi',this.value)" placeholder="Địa chỉ xuất hóa đơn / trụ sở">${esc(state.fields.diaChi)}</textarea></label>
 
+              ${cfg.isCustoms ? `
+              <div class="contract-step"><span>03</span><div><b>Thông tin Hải Quan & CKS</b><small>Mã doanh nghiệp tự động lấy theo Mã số thuế (MST)</small></div></div>
+              <div class="contract-field-row">
+                <label class="contract-field">Tên đăng nhập (User ID)<input value="${esc(state.fields.tenDangNhapHaiQuan)}" oninput="capNhatTaiLieu('tenDangNhapHaiQuan',this.value)" placeholder="U3602001"></label>
+                <label class="contract-field">Mật khẩu (Password)<input value="${esc(state.fields.matKhauHaiQuan)}" oninput="capNhatTaiLieu('matKhauHaiQuan',this.value)" placeholder="Mật khẩu VNACCS"></label>
+              </div>
+              <div class="contract-field-row">
+                <label class="contract-field">Định danh máy trạm (Terminal ID)<input value="${esc(state.fields.dinhDanhMayTram)}" oninput="capNhatTaiLieu('dinhDanhMayTram',this.value)" placeholder="X8587C"></label>
+                <label class="contract-field">Khóa truy cập máy trạm (Access Key)<input value="${esc(state.fields.khoaTruyCapMayTram)}" oninput="capNhatTaiLieu('khoaTruyCapMayTram',this.value)" placeholder="Q4410UTYXG2ELC8Q"></label>
+              </div>
+              <div class="contract-field-row">
+                <label class="contract-field">Tài khoản quản trị<input value="${esc(state.fields.taiKhoanQuanTri)}" oninput="capNhatTaiLieu('taiKhoanQuanTri',this.value)" placeholder="0314839413"></label>
+                <label class="contract-field">Mật khẩu quản trị<input value="${esc(state.fields.matKhauQuanTri)}" oninput="capNhatTaiLieu('matKhauQuanTri',this.value)" placeholder="0314839413"></label>
+              </div>
+              <div class="contract-field-row">
+                <label class="contract-field">Số serial CKS<input value="${esc(state.fields.soSerialCks)}" oninput="capNhatTaiLieu('soSerialCks',this.value)" placeholder="5401010706..."></label>
+                <label class="contract-field">Ngày hết hiệu lực CKS<input type="date" value="${esc(state.fields.ngayHetHieuLucCks)}" onchange="capNhatTaiLieu('ngayHetHieuLucCks',this.value)"></label>
+              </div>` : ''}
+
               <details class="contract-more-details">
-                <summary><i class="fa-solid fa-sliders"></i> Thông tin bổ sung & Điều khoản</summary>
+                <summary><i class="fa-solid fa-sliders"></i> ${cfg.isCustoms ? 'Người lập & Ghi chú' : 'Thông tin bổ sung & Điều khoản'}</summary>
                 <div class="contract-more-body">
+                  ${cfg.isCustoms ? '' : `
                   <div class="contract-field-row">
                     <label class="contract-field">Số tài khoản<input value="${esc(state.fields.soTaiKhoan)}" oninput="capNhatTaiLieu('soTaiKhoan',this.value)"></label>
                     <label class="contract-field">Ngân hàng<input value="${esc(state.fields.nganHang)}" oninput="capNhatTaiLieu('nganHang',this.value)"></label>
-                  </div>
+                  </div>`}
                   <label class="contract-field">Người lập hồ sơ<input value="${esc(state.fields.nguoiLap)}" oninput="capNhatTaiLieu('nguoiLap',this.value)"></label>
                   <label class="contract-field">Ghi chú / Điều khoản<textarea rows="3" oninput="capNhatTaiLieu('noiDung',this.value)">${esc(state.fields.noiDung)}</textarea></label>
                 </div>
@@ -439,6 +552,7 @@
             </aside>
 
             <main class="contract-main">
+              ${cfg.isCustoms ? '' : `
               <section class="contract-products">
                 <div class="contract-section-head">
                   <div><span>Bước 03 · Thông tin sản phẩm</span><h3>Danh mục sản phẩm / dịch vụ</h3></div>
@@ -473,7 +587,7 @@
                   <div class="contract-total-words" id="contractTotalWords">Bằng chữ: Không đồng</div>
                   <div class="contract-total"><span>Tổng giá trị hồ sơ</span><strong id="contractTotal">0 đ</strong></div>
                 </div>
-              </section>
+              </section>`}
 
               <section class="contract-preview-panel">
                 <div class="contract-section-head wrap">
@@ -640,6 +754,8 @@
     const tong = tongTienHienTai();
     const values = {
       ...state.fields,
+      maDoanhNghiep: state.fields.mst || state.fields.maDoanhNghiep || '',
+      ngayHetHieuLucCks: ngaySo(state.fields.ngayHetHieuLucCks, true),
       ncc: state.selectedNcc && state.selectedNcc !== CHUNG_KEY ? state.selectedNcc : (templateObj.ncc || ''),
       ngayText: ngayText(state.fields.ngayLap),
       ngayHopDong: ngaySo(state.fields.ngayLap),
@@ -714,6 +830,47 @@
     veTrang();
   };
 
+  function chuanHoaCheckboxTrongDom(rootEl) {
+    if (!rootEl) return;
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let current;
+    while ((current = walker.nextNode())) {
+      if (current.parentElement?.closest('.docx-checkbox')) continue;
+      if (/[☐□☑☒]/.test(current.nodeValue || '')) nodes.push(current);
+    }
+    nodes.forEach(textNode => {
+      const parts = String(textNode.nodeValue || '').split(/([☐□☑☒])/);
+      if (parts.length <= 1) return;
+      const frag = document.createDocumentFragment();
+      parts.forEach(part => {
+        if (!part) return;
+        if (/^[☐□☑☒]$/.test(part)) {
+          const checked = part === '☑' || part === '☒';
+          const span = document.createElement('span');
+          span.className = 'docx-checkbox';
+          span.setAttribute('data-checked', checked ? '1' : '0');
+          span.title = 'Bấm để đánh dấu / bỏ chọn';
+          span.textContent = checked ? '☑' : '☐';
+          frag.appendChild(span);
+        } else {
+          frag.appendChild(document.createTextNode(part));
+        }
+      });
+      textNode.replaceWith(frag);
+    });
+    rootEl.querySelectorAll('.docx-checkbox').forEach(cb => {
+      if (!cb.title) cb.title = 'Bấm để đánh dấu / bỏ chọn';
+    });
+  }
+
+  function doiTrangThaiCheckbox(cb) {
+    const isChecked = cb.getAttribute('data-checked') === '1' || cb.textContent.trim() === '☑' || cb.textContent.trim() === '☒';
+    const next = !isChecked;
+    cb.setAttribute('data-checked', next ? '1' : '0');
+    cb.textContent = next ? '☑' : '☐';
+  }
+
   function capNhatXemTruoc() {
     const container = document.getElementById('contractPreviewContainer');
     if (!container) return;
@@ -732,6 +889,22 @@
         ${listToShow.length > 1 ? `<div class="contract-paper-badge">Phiếu ${idx + 1}/${listToShow.length} · ${esc(tpl.ten)}</div>` : ''}
         <article class="contract-paper ${editable ? 'is-inline-editing' : ''}" data-template-id="${tpl._id}" ${editable ? 'contenteditable="true" spellcheck="false"' : ''}>${renderNoiDungChoPhieu(tpl)}</article>
       </div>`).join('');
+
+    container.querySelectorAll('.contract-paper').forEach(paper => chuanHoaCheckboxTrongDom(paper));
+
+    if (!container.dataset.checkboxBound) {
+      container.dataset.checkboxBound = '1';
+      container.addEventListener('click', event => {
+        const cb = event.target.closest('.docx-checkbox');
+        if (!cb) return;
+        const paper = cb.closest('.contract-paper');
+        const tplId = paper?.dataset?.templateId;
+        if (!paper || !tplId) return;
+        event.preventDefault();
+        doiTrangThaiCheckbox(cb);
+        state.customContents[tplId] = paper.innerHTML;
+      });
+    }
 
     if (editable) {
       const paper = container.querySelector('.contract-paper');
@@ -772,7 +945,9 @@
       diaChi: item.deliveryAddress || '',
       dienThoai: item.phone || '',
       email: item.email || '',
-      soTaiKhoan: item.bankAccount || state.fields.soTaiKhoan
+      soTaiKhoan: item.bankAccount || state.fields.soTaiKhoan,
+      maDoanhNghiep: item.mst || state.fields.maDoanhNghiep,
+      taiKhoanQuanTri: item.mst || state.fields.taiKhoanQuanTri
     });
     const sug = document.getElementById('contractCustomerSuggestions');
     if (sug) sug.hidden = true;
@@ -852,7 +1027,18 @@
       soTaiLieu: state.fields.soTaiLieu,
       ncc: state.selectedNcc === CHUNG_KEY ? '' : state.selectedNcc,
       thongTinCongTy: { ...state.fields },
-      sanPham: state.items.map(item => ({
+      thongTinHaiQuan: {
+        maDoanhNghiep: state.fields.mst || state.fields.maDoanhNghiep || '',
+        tenDangNhapHaiQuan: state.fields.tenDangNhapHaiQuan || '',
+        matKhauHaiQuan: state.fields.matKhauHaiQuan || '',
+        dinhDanhMayTram: state.fields.dinhDanhMayTram || '',
+        khoaTruyCapMayTram: state.fields.khoaTruyCapMayTram || '',
+        taiKhoanQuanTri: state.fields.taiKhoanQuanTri || '',
+        matKhauQuanTri: state.fields.matKhauQuanTri || '',
+        soSerialCks: state.fields.soSerialCks || '',
+        ngayHetHieuLucCks: state.fields.ngayHetHieuLucCks || ''
+      },
+      sanPham: state.pageMode === 'PHIEU_HAI_QUAN' ? [] : state.items.map(item => ({
         ten: item.ten,
         ncc: item.ncc,
         thoiHan: item.thoiHan || '',
@@ -1023,17 +1209,19 @@
   // ==================== KHO HỒ SƠ 7 NGÀY ====================
   function veKhoLuuTruHtml() {
     const { items, page, limit, total, totalPages, q, ncc, loading, error } = state.archives;
+    const isCustoms = state.pageMode === 'PHIEU_HAI_QUAN';
     return `
       <section class="contract-archive-panel">
         <div class="contract-archive-toolbar">
+          ${veBoChonLoaiHopDongHtml()}
           <div class="contract-search-wrap" style="flex:1;min-width:220px">
             <i class="fa-solid fa-magnifying-glass"></i>
             <input id="archiveSearchInput" value="${esc(q)}" placeholder="Tìm mã hồ sơ, số HĐ, tên công ty, MST..." oninput="timKhoLuuTru(this.value)">
           </div>
-          <select class="contract-archive-select" onchange="locNccKhoLuuTru(this.value)">
+          ${isCustoms ? '' : `<select class="contract-archive-select" onchange="locNccKhoLuuTru(this.value)">
             <option value="">Tất cả NCC</option>
             ${state.nccs.filter(x => x.ncc).map(x => `<option value="${esc(x.ncc)}" ${ncc === x.ncc ? 'selected' : ''}>${esc(x.ncc)}</option>`).join('')}
-          </select>
+          </select>`}
           <select class="contract-archive-select" onchange="doiLimitKhoLuuTru(this.value)">
             <option value="20" ${limit === 20 ? 'selected' : ''}>20 / trang</option>
             <option value="50" ${limit === 50 ? 'selected' : ''}>50 / trang</option>
@@ -1058,7 +1246,7 @@
                     <th>Mã hồ sơ / Số HĐ</th>
                     <th>NCC & Bộ phiếu</th>
                     <th>Khách hàng / Công ty</th>
-                    <th style="text-align:right">Tổng giá trị</th>
+                    <th style="text-align:right">${isCustoms ? 'Mã DN / Hết hạn CKS' : 'Tổng giá trị'}</th>
                     <th>Thời hạn lưu</th>
                     <th>Xuất gần nhất</th>
                     <th style="text-align:right">Thao tác</th>
@@ -1081,7 +1269,9 @@
                         <b>${esc(item.thongTinCongTy?.congTy || 'Chưa có tên công ty')}</b>
                         <div class="sub">MST: ${esc(item.thongTinCongTy?.mst || '---')} · ${esc(item.thongTinCongTy?.khachHang || '')}</div>
                       </td>
-                      <td style="text-align:right;font-weight:750">${tien(item.tongTien)}</td>
+                      <td style="text-align:right;font-weight:750">${isCustoms
+                        ? `<div>${esc(item.thongTinHaiQuan?.maDoanhNghiep || item.thongTinHaiQuan?.tenDangNhapHaiQuan || '---')}</div><div class="sub">${esc(ngaySo(item.thongTinHaiQuan?.ngayHetHieuLucCks, true) || item.thongTinHaiQuan?.soSerialCks || '')}</div>`
+                        : tien(item.tongTien)}</td>
                       <td><span class="contract-ttl-badge ${ttl.urgent ? 'urgent' : ''}">${esc(ttl.text)}</span></td>
                       <td>
                         <span class="contract-export-tag">${esc(item.dinhDangXuatCuoi || 'CHUA_XUAT')}</span>
@@ -1164,7 +1354,16 @@
       state.selectedNcc = doc.ncc || CHUNG_KEY;
       Object.assign(state.fields, {
         soTaiLieu: doc.soTaiLieu || '',
-        ...(doc.thongTinCongTy || {})
+        ...(doc.thongTinCongTy || {}),
+        maDoanhNghiep: doc.thongTinHaiQuan?.maDoanhNghiep || '',
+        tenDangNhapHaiQuan: doc.thongTinHaiQuan?.tenDangNhapHaiQuan || '',
+        matKhauHaiQuan: doc.thongTinHaiQuan?.matKhauHaiQuan || '',
+        dinhDanhMayTram: doc.thongTinHaiQuan?.dinhDanhMayTram || '',
+        khoaTruyCapMayTram: doc.thongTinHaiQuan?.khoaTruyCapMayTram || '',
+        taiKhoanQuanTri: doc.thongTinHaiQuan?.taiKhoanQuanTri || '',
+        matKhauQuanTri: doc.thongTinHaiQuan?.matKhauQuanTri || '',
+        soSerialCks: doc.thongTinHaiQuan?.soSerialCks || '',
+        ngayHetHieuLucCks: doc.thongTinHaiQuan?.ngayHetHieuLucCks || ''
       });
       state.items = (doc.sanPham || []).map(item => ({
         ten: item.ten || '',
@@ -1281,10 +1480,14 @@
     const nccListSuggest = [...new Set([...nccRows.filter(x => !x.isChung).map(x => x.label), ...state.tatCaNccSanPham])];
     const mau = state.mgrDraftTemplate || (state.mgrEditingId ? (state.templateCache[state.mgrEditingId] || state.templates.find(t => t._id === state.mgrEditingId)) : null);
     const defaultNccForNew = state.mgrNccFilter && state.mgrNccFilter !== CHUNG_KEY ? state.mgrNccFilter : '';
+    const loaiEditor = mau?.loai || state.pageMode;
+    const bienMauLoc = state.bienMau.filter(v => !v.nhom || v.nhom === 'chung' || (loaiEditor === 'PHIEU_HAI_QUAN' ? v.nhom === 'hai_quan' : v.nhom === 'hop_dong'));
 
     return `
       <div class="contract-mgr-layout">
         <aside class="contract-mgr-sidebar">
+          ${veBoChonLoaiHopDongHtml()}
+          ${state.pageMode === 'PHIEU_HAI_QUAN' ? '' : `
           <section class="contract-mgr-card">
             <div class="contract-mgr-card-head">
               <div><span>Bước 1 · Nhà cung cấp</span><h4>Danh mục NCC (${nccRows.filter(x => !x.isChung).length})</h4></div>
@@ -1313,7 +1516,7 @@
                   </div>
                 </div>`).join('')}
             </div>
-          </section>
+          </section>`}
 
           <section class="contract-mgr-card">
             <div class="contract-mgr-card-head">
@@ -1368,20 +1571,23 @@
             </label>
 
             <div class="contract-field-row-4">
-              <label class="contract-field">Nhà cung cấp (NCC)
-                <input name="ncc" list="contractNccDatalist" value="${esc(mau ? (mau.ncc ?? '') : defaultNccForNew)}" placeholder="Để trống nếu Dùng chung">
+              ${loaiEditor === 'PHIEU_HAI_QUAN'
+                ? `<input type="hidden" name="ncc" value="">`
+                : `<label class="contract-field">Nhà cung cấp (NCC)
+                <input name="ncc" list="contractNccDatalist" value="${esc(mau ? (mau.ncc ?? '') : defaultNccForNew)}" placeholder="Để trống nếu Dùng chung" onchange="capNhatThuTuTuDongKhiTaoMoi()">
                 <datalist id="contractNccDatalist">${nccListSuggest.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-              </label>
+              </label>`}
               <label class="contract-field">Nhóm phiếu
-                <input name="nhomPhieu" value="${esc(mau?.nhomPhieu || (state.pageMode === 'BANG_GIA' ? 'Bảng giá' : 'Hợp đồng'))}" placeholder="Hợp đồng / Phiếu đăng ký / Biên bản...">
+                <input name="nhomPhieu" value="${esc(mau?.nhomPhieu || (state.pageMode === 'BANG_GIA' ? 'Báo giá' : state.pageMode === 'PHIEU_HAI_QUAN' ? 'Phiếu Hải Quan' : 'Hợp đồng'))}" placeholder="Hợp đồng / Phiếu Hải Quan / Biên bản...">
               </label>
               <label class="contract-field">Thứ tự
                 <input name="thuTu" type="number" min="0" max="999" value="${Number(mau?.thuTu ?? 1)}">
               </label>
               <label class="contract-field">Loại trang
-                <select name="loai">
-                  <option value="HOP_DONG" ${(mau?.loai || state.pageMode) !== 'BANG_GIA' ? 'selected' : ''}>Hợp đồng / Phiếu</option>
-                  <option value="BANG_GIA" ${(mau?.loai || state.pageMode) === 'BANG_GIA' ? 'selected' : ''}>Bảng giá</option>
+                <select name="loai" onchange="doiLoaiMauTrongEditor(this.value)">
+                  <option value="HOP_DONG" ${loaiEditor === 'HOP_DONG' ? 'selected' : ''}>Hợp đồng / Phiếu</option>
+                  <option value="PHIEU_HAI_QUAN" ${loaiEditor === 'PHIEU_HAI_QUAN' ? 'selected' : ''}>Phiếu Hải Quan</option>
+                  <option value="BANG_GIA" ${loaiEditor === 'BANG_GIA' ? 'selected' : ''}>Báo giá</option>
                 </select>
               </label>
             </div>
@@ -1425,14 +1631,15 @@
               <button type="button" onclick="dinhDangMauTaiLieu('insertOrderedList')" title="Đánh số"><i class="fa-solid fa-list-ol"></i></button>
               <button type="button" onclick="document.getElementById('contractInsertLogo').click()" title="Chèn logo / hình ảnh"><i class="fa-solid fa-image"></i></button>
               <button type="button" onclick="chenBangMauTaiLieu()" title="Chèn bảng"><i class="fa-solid fa-table"></i></button>
+              <button type="button" onclick="chenCheckboxMauTaiLieu()" title="Chèn ô tick chọn (☐)"><i class="fa-regular fa-square-check"></i></button>
               <button type="button" onclick="dinhDangMauTaiLieu('insertHorizontalRule')" title="Đường kẻ"><i class="fa-solid fa-minus"></i></button>
               <button type="button" onclick="dinhDangMauTaiLieu('removeFormat')" title="Xóa định dạng"><i class="fa-solid fa-eraser"></i></button>
               <input id="contractInsertLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="chenHinhMauTaiLieu(event,'logo')">
             </div>
 
-            <div class="contract-var-bar">
+            <div class="contract-var-bar" id="contractVarBar">
               <span>Chèn nhanh biến:</span>
-              ${state.bienMau.map(v => `<button type="button" onclick="chenBienVaoMau('${v.key}')" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}
+              ${bienMauLoc.map(v => `<button type="button" onclick="chenBienVaoMau('${v.key}')" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}
             </div>
 
             <div class="contract-template-preview fullpage" id="contractTemplatePreview" contenteditable="true" spellcheck="false">${mau?.noiDung || ''}</div>
@@ -1523,17 +1730,53 @@
     }
   };
 
+  function thuTuTiepTheoTheoNcc(ncc, loai, excludeId = '') {
+    const nccNorm = String(ncc || '').trim().toUpperCase();
+    const loaiNorm = loai || state.pageMode;
+    const cungNhom = state.templates.filter(t =>
+      (t.loai || 'HOP_DONG') === loaiNorm &&
+      String(t.ncc || '').trim().toUpperCase() === nccNorm &&
+      String(t._id || '') !== String(excludeId || '')
+    );
+    const maxThuTu = cungNhom.reduce((max, t) => Math.max(max, Number(t.thuTu || 0)), 0);
+    return Math.min(999, maxThuTu + 1);
+  }
+
+  window.capNhatThuTuTuDongKhiTaoMoi = function () {
+    const form = document.querySelector('.contract-template-form');
+    if (!form || form.elements.id?.value) return;
+    form.elements.thuTu.value = thuTuTiepTheoTheoNcc(form.elements.ncc.value, form.elements.loai.value);
+  };
+
+  window.doiLoaiMauTrongEditor = function (loaiMoi) {
+    const varBar = document.getElementById('contractVarBar');
+    if (varBar) {
+      const bienMauLoc = state.bienMau.filter(v => !v.nhom || v.nhom === 'chung' || (loaiMoi === 'PHIEU_HAI_QUAN' ? v.nhom === 'hai_quan' : v.nhom === 'hop_dong'));
+      varBar.innerHTML = `<span>Chèn nhanh biến:</span>${bienMauLoc.map(v => `<button type="button" onclick="chenBienVaoMau('${v.key}')" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}`;
+    }
+    const nhomInput = document.querySelector('.contract-template-form input[name="nhomPhieu"]');
+    if (nhomInput && ['Hợp đồng', 'Bảng giá', 'Báo giá', 'Phiếu Hải Quan', ''].includes(nhomInput.value.trim())) {
+      nhomInput.value = loaiMoi === 'BANG_GIA' ? 'Báo giá' : loaiMoi === 'PHIEU_HAI_QUAN' ? 'Phiếu Hải Quan' : 'Hợp đồng';
+    }
+    capNhatThuTuTuDongKhiTaoMoi();
+  };
+
   window.taoMauMoiTrongKho = function () {
     state.mgrEditingId = null;
+    const isQuote = state.pageMode === 'BANG_GIA';
+    const isCustoms = state.pageMode === 'PHIEU_HAI_QUAN';
+    const nccMacDinh = state.mgrNccFilter && state.mgrNccFilter !== CHUNG_KEY ? state.mgrNccFilter : '';
     state.mgrDraftTemplate = {
       ten: '',
       loai: state.pageMode,
-      ncc: state.mgrNccFilter && state.mgrNccFilter !== CHUNG_KEY ? state.mgrNccFilter : '',
-      nhomPhieu: state.pageMode === 'BANG_GIA' ? 'Bảng giá' : 'Hợp đồng',
-      thuTu: layMauLocTrongKho().length + 1,
+      ncc: nccMacDinh,
+      nhomPhieu: isQuote ? 'Báo giá' : isCustoms ? 'Phiếu Hải Quan' : 'Hợp đồng',
+      thuTu: thuTuTiepTheoTheoNcc(nccMacDinh, state.pageMode),
       macDinhChon: true,
       moTa: '',
-      noiDung: `<div class="hd-head"><div class="hd-brand">GOLDENSIGN</div><div><h1>${state.pageMode === 'BANG_GIA' ? 'BẢNG BÁO GIÁ DỊCH VỤ' : 'HỢP ĐỒNG CUNG CẤP DỊCH VỤ'}</h1><p>Số: {{soTaiLieu}} · {{ngayText}}</p></div></div><p><b>Đơn vị:</b> {{congTy}} · <b>MST:</b> {{mst}}</p><p><b>Đại diện:</b> {{khachHang}} · <b>SĐT:</b> {{dienThoai}}</p>{{bangSanPham}}<div class="hd-total">TỔNG GIÁ TRỊ: {{tongTien}}</div>`
+      noiDung: isCustoms
+        ? `<div class="hd-head"><div class="hd-brand">GOLDENSIGN</div><div><h1>PHIẾU THÔNG TIN HẢI QUAN ĐIỆN TỬ (VNACCS)</h1><p>Số: {{soTaiLieu}} · {{ngayText}}</p></div></div><section class="hd-box"><h2>THÔNG TIN CÔNG TY</h2><p><b>Công ty:</b> {{congTy}} · <b>MST:</b> {{mst}}</p><p><b>Người đại diện:</b> {{khachHang}} · <b>SĐT:</b> {{dienThoai}} · <b>Email:</b> {{email}}</p><p><b>Địa chỉ:</b> {{diaChi}}</p></section><table class="hd-table hd-customs-table"><thead><tr><th>Mã doanh nghiệp</th><th>Tên đăng nhập<br>(User ID)</th><th>Mật khẩu<br>(Password)</th><th>Định danh máy trạm<br>(Terminal ID)</th><th>Khóa truy cập máy trạm<br>(Terminal Access Key)</th></tr></thead><tbody><tr><td>{{maDoanhNghiep}}</td><td><b>{{tenDangNhapHaiQuan}}</b></td><td><b>{{matKhauHaiQuan}}</b></td><td><b>{{dinhDanhMayTram}}</b></td><td><b>{{khoaTruyCapMayTram}}</b></td></tr><tr><td class="hd-customs-label">Tài khoản quản trị</td><td colspan="4"><b>{{taiKhoanQuanTri}}</b></td></tr><tr><td class="hd-customs-label">Mật khẩu quản trị</td><td colspan="4"><b>{{matKhauQuanTri}}</b></td></tr><tr><td class="hd-customs-label">Số serial</td><td colspan="4"><b>{{soSerialCks}}</b></td></tr><tr><td class="hd-customs-label">Ngày hết hiệu lực CKS</td><td colspan="4"><b>{{ngayHetHieuLucCks}}</b></td></tr></tbody></table><p><b>Ghi chú:</b> {{noiDung}}</p>`
+        : `<div class="hd-head"><div class="hd-brand">GOLDENSIGN</div><div><h1>${isQuote ? 'BẢNG BÁO GIÁ DỊCH VỤ' : 'HỢP ĐỒNG CUNG CẤP DỊCH VỤ'}</h1><p>Số: {{soTaiLieu}} · {{ngayText}}</p></div></div><p><b>Đơn vị:</b> {{congTy}} · <b>MST:</b> {{mst}}</p><p><b>Đại diện:</b> {{khachHang}} · <b>SĐT:</b> {{dienThoai}}</p>{{bangSanPham}}<div class="hd-total">TỔNG GIÁ TRỊ: {{tongTien}}</div>`
     };
     veTrang();
   };
@@ -1553,7 +1796,7 @@
       ...mau,
       _id: '',
       ten: `${mau.ten} (Bản sao)`,
-      thuTu: Number(mau.thuTu || 0) + 1
+      thuTu: thuTuTiepTheoTheoNcc(mau.ncc, mau.loai || state.pageMode)
     };
     veTrang();
     notify('Đã tạo bản sao mẫu. Chỉnh sửa nội dung và bấm "Lưu mẫu".', 'Nhân bản mẫu');
@@ -1587,7 +1830,7 @@
       _id: '',
       ncc: form.elements.ncc.value,
       nhomPhieu: form.elements.nhomPhieu.value,
-      thuTu: Number(form.elements.thuTu.value || 0) + 1,
+      thuTu: thuTuTiepTheoTheoNcc(form.elements.ncc.value, form.elements.loai.value),
       loai: form.elements.loai.value,
       ten: `${form.elements.ten.value} (Bản sao)`,
       moTa: form.elements.moTa.value,
@@ -1667,6 +1910,10 @@
     dinhDangMauTaiLieu('insertHTML', table);
   };
 
+  window.chenCheckboxMauTaiLieu = function () {
+    dinhDangMauTaiLieu('insertHTML', '<span class="docx-checkbox" data-checked="0" title="Bấm để đánh dấu / bỏ chọn">☐</span>&nbsp;');
+  };
+
   function dongBoHtmlTuXemTruocMau() {
     const preview = document.getElementById('contractTemplatePreview');
     const textarea = document.querySelector('.contract-template-form textarea[name="noiDung"]');
@@ -1702,6 +1949,15 @@
       nganHang: state.fields.nganHang || 'Vietcombank',
       noiDung: state.fields.noiDung || 'Nội dung điều khoản mẫu.',
       nguoiLap: state.fields.nguoiLap || 'Nhân viên GoldenSign',
+      maDoanhNghiep: state.fields.maDoanhNghiep || '0314839413',
+      tenDangNhapHaiQuan: state.fields.tenDangNhapHaiQuan || 'U3602001',
+      matKhauHaiQuan: state.fields.matKhauHaiQuan || '',
+      dinhDanhMayTram: state.fields.dinhDanhMayTram || 'X8587C',
+      khoaTruyCapMayTram: state.fields.khoaTruyCapMayTram || 'Q4410UTYXG2ELC8Q',
+      taiKhoanQuanTri: state.fields.taiKhoanQuanTri || '0314839413',
+      matKhauQuanTri: state.fields.matKhauQuanTri || '0314839413',
+      soSerialCks: state.fields.soSerialCks || '5401010706d18225797be94650206574',
+      ngayHetHieuLucCks: ngaySo(state.fields.ngayHetHieuLucCks, true) || '24/02/2028',
       bangSanPham: bangSanPhamHtml(),
       tongTien: tien(tong),
       tongTienChu: docSoTienBangChu(tong)
@@ -1711,6 +1967,17 @@
       const tag = key === 'bangSanPham' ? 'div' : 'span';
       return `<${tag} data-contract-placeholder="${key}">${sample[key]}</${tag}>`;
     });
+    chuanHoaCheckboxTrongDom(preview);
+    if (!preview.dataset.checkboxBound) {
+      preview.dataset.checkboxBound = '1';
+      preview.addEventListener('click', event => {
+        const cb = event.target.closest('.docx-checkbox');
+        if (!cb) return;
+        event.preventDefault();
+        doiTrangThaiCheckbox(cb);
+        dongBoHtmlTuXemTruocMau();
+      });
+    }
   };
 
   window.nhapMauTuWord = async function (event) {
@@ -1762,6 +2029,41 @@
     data.macDinhChon = form.elements.macDinhChon.checked;
     const id = data.id;
     delete data.id;
+    const nccNorm = String(data.ncc || '').trim().toUpperCase();
+    const loaiNorm = data.loai || state.pageMode;
+    const tenNorm = String(data.ten || '').trim().toLowerCase();
+    const thuTuSo = Number(data.thuTu || 0);
+    const cungNhomKhac = state.templates.filter(t =>
+      (t.loai || 'HOP_DONG') === loaiNorm &&
+      String(t.ncc || '').trim().toUpperCase() === nccNorm &&
+      String(t._id || '') !== String(id || '')
+    );
+    const trungTen = cungNhomKhac.find(t => String(t.ten || '').trim().toLowerCase() === tenNorm);
+    const trungThuTu = cungNhomKhac.find(t => Number(t.thuTu || 0) === thuTuSo);
+    if (trungTen || trungThuTu) {
+      const thuTuGoiY = thuTuTiepTheoTheoNcc(data.ncc, loaiNorm, id);
+      const canhBao = [];
+      if (trungTen) canhBao.push(`• Tên mẫu "${trungTen.ten}" đã tồn tại (#${Number(trungTen.thuTu || 0)}).`);
+      if (trungThuTu) canhBao.push(`• Số thứ tự #${thuTuSo} đang trùng với mẫu "${trungThuTu.ten}".`);
+      const huongDan = [
+        'Phát hiện thông tin mẫu bị trùng trong cùng NCC:',
+        ...canhBao,
+        '',
+        'Hướng dẫn:',
+        trungTen ? '- Nếu muốn cập nhật mẫu cũ: bấm "Hủy" rồi chọn mẫu đó ở cột danh sách bên trái để sửa.' : null,
+        trungTen ? '- Nếu muốn tạo mẫu mới riêng: bấm "Hủy" và đặt Tên mẫu khác.' : null,
+        trungThuTu ? `- Để không trùng thứ tự: bấm "Hủy" và đổi Thứ tự sang #${thuTuGoiY} (hoặc bấm OK nếu vẫn muốn lưu).` : '- Bấm "OK" nếu bạn vẫn xác nhận muốn lưu.'
+      ].filter(Boolean).join('\n');
+      if (!window.confirm(huongDan)) {
+        if (trungThuTu && !trungTen && form.elements.thuTu) {
+          form.elements.thuTu.value = thuTuGoiY;
+          form.elements.thuTu.focus();
+        } else {
+          form.elements.ten?.focus();
+        }
+        return;
+      }
+    }
     try {
       const result = await api(id ? `/api/contracts/templates/${id}` : '/api/contracts/templates', {
         method: id ? 'PUT' : 'POST',
@@ -1810,5 +2112,5 @@
     }
   };
 
-  window.CONTRACT_EXPORT_CSS = `@page{size:A4;margin:10mm}body{font-family:"Times New Roman",Times,serif;color:#172033;margin:0;font-size:13pt;line-height:1.5}.contract-paper{width:190mm;min-height:270mm;margin:0 auto;padding:10mm 12mm;background:#fff;box-sizing:border-box;font-family:"Times New Roman",Times,serif;font-size:13pt;line-height:1.5}h1{font-size:17pt;margin:0;text-align:center}h2{font-size:13.5pt;margin:14px 0 6px;color:#0f766e}.hd-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:2px solid #0f766e;margin-bottom:10px}.hd-head.quote{background:#f2f8f7;padding:10px}.hd-brand{font-size:13pt;font-weight:bold;color:#0f766e}.hd-box{border:1px solid #cbd5e1;border-radius:6px;padding:9px 12px;margin:9px 0}.hd-box p,p{font-size:12.5pt;line-height:1.48;margin:4px 0}.hd-table{width:100%;border-collapse:collapse;margin:10px 0}.hd-table th,.hd-table td{border:1px solid #cbd5e1;padding:6px 7px;font-size:11pt;line-height:1.35;text-align:left}.hd-table th{background:#edf5f4}.hd-table td p{font-size:11pt;margin:0}.hd-table small{display:block;color:#64748b;font-size:9.5pt}.hd-total{text-align:right;font-weight:bold;font-size:14pt;padding:8px 0;border-top:2px solid #0f766e}.hd-sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;text-align:center;margin-top:36px;font-size:12.5pt}.hd-sign span{display:block;font-weight:normal;font-size:11.5pt;margin-top:5px}img{max-width:100%;height:auto;vertical-align:middle}.docx-header{margin-bottom:10px}.docx-footer{margin-top:16px}.docx-header-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}.docx-layout-table{width:100%;border-collapse:collapse;border:0;margin:0 0 8px}.docx-layout-table td{border:0;padding:2px 4px;vertical-align:middle}`;
+  window.CONTRACT_EXPORT_CSS = `@page{size:A4;margin:10mm}body{font-family:"Times New Roman",Times,serif;color:#172033;margin:0;font-size:13pt;line-height:1.5}.contract-paper{width:190mm;min-height:270mm;margin:0 auto;padding:10mm 12mm;background:#fff;box-sizing:border-box;font-family:"Times New Roman",Times,serif;font-size:13pt;line-height:1.5}h1{font-size:17pt;margin:0;text-align:center}h2{font-size:13.5pt;margin:14px 0 6px;color:#0f766e}.hd-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:2px solid #0f766e;margin-bottom:10px}.hd-head.quote{background:#f2f8f7;padding:10px}.hd-brand{font-size:13pt;font-weight:bold;color:#0f766e}.hd-box{border:1px solid #cbd5e1;border-radius:6px;padding:9px 12px;margin:9px 0}.hd-box p,p{font-size:12.5pt;line-height:1.48;margin:4px 0}.hd-table{width:100%;border-collapse:collapse;margin:10px 0}.hd-table th,.hd-table td{border:1px solid #cbd5e1;padding:6px 7px;font-size:11pt;line-height:1.35;text-align:left}.hd-table th{background:#edf5f4}.hd-table td p{font-size:11pt;margin:0}.hd-table small{display:block;color:#64748b;font-size:9.5pt}.hd-table.hd-customs-table th,.hd-table.hd-customs-table td{border:1px solid #1e293b;text-align:center;vertical-align:middle;padding:8px 6px;font-size:11pt}.hd-table.hd-customs-table th{background:#f8fafc;font-weight:normal}.hd-table.hd-customs-table td.hd-customs-label{font-weight:normal;background:#fff}.hd-total{text-align:right;font-weight:bold;font-size:14pt;padding:8px 0;border-top:2px solid #0f766e}.hd-sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;text-align:center;margin-top:36px;font-size:12.5pt}.hd-sign span{display:block;font-weight:normal;font-size:11.5pt;margin-top:5px}img{max-width:100%;height:auto;vertical-align:middle}.docx-header{margin-bottom:10px}.docx-header img{max-height:96px;width:auto;max-width:100%;object-fit:contain}.docx-footer{margin-top:16px}.docx-header-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}.docx-layout-table{width:100%;border-collapse:collapse;border:0;margin:0 0 8px}.docx-layout-table td{border:0;padding:2px 4px;vertical-align:middle}.docx-checkbox{display:inline;font-family:"Segoe UI Symbol","DejaVu Sans","Times New Roman",serif}`;
 })();

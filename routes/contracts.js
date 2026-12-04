@@ -13,8 +13,11 @@ const { docDocxSangHtml } = require('../services/docWordMau');
 
 const router = express.Router();
 const BAY_NGAY_MS = 7 * 24 * 60 * 60 * 1000;
+const LOAI_HOP_LE = ['HOP_DONG', 'BANG_GIA', 'PHIEU_HAI_QUAN'];
 const escapeRegex = value => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const trimText = (value, max = 500) => String(value ?? '').trim().slice(0, max);
+const chuanHoaLoaiTaiLieu = (value, fallback = 'HOP_DONG') => (LOAI_HOP_LE.includes(value) ? value : fallback);
+const nhomPhieuMacDinh = loai => (loai === 'BANG_GIA' ? 'Bảng giá' : loai === 'PHIEU_HAI_QUAN' ? 'Phiếu Hải Quan' : 'Hợp đồng');
 
 function xacDinhPhamViHoSo(req) {
   const user = req.auth?.userRecord;
@@ -51,6 +54,20 @@ function chuanHoaThongTinCongTy(raw = {}) {
   };
 }
 
+function chuanHoaThongTinHaiQuan(raw = {}) {
+  return {
+    maDoanhNghiep: trimText(raw.maDoanhNghiep, 60),
+    tenDangNhapHaiQuan: trimText(raw.tenDangNhapHaiQuan, 100),
+    matKhauHaiQuan: trimText(raw.matKhauHaiQuan, 150),
+    dinhDanhMayTram: trimText(raw.dinhDanhMayTram, 100),
+    khoaTruyCapMayTram: trimText(raw.khoaTruyCapMayTram, 150),
+    taiKhoanQuanTri: trimText(raw.taiKhoanQuanTri, 100),
+    matKhauQuanTri: trimText(raw.matKhauQuanTri, 150),
+    soSerialCks: trimText(raw.soSerialCks, 150),
+    ngayHetHieuLucCks: trimText(raw.ngayHetHieuLucCks, 30)
+  };
+}
+
 function chuanHoaSanPhamHoSo(items = []) {
   if (!Array.isArray(items)) return [];
   return items.slice(0, 100).map(item => {
@@ -70,14 +87,17 @@ function chuanHoaSanPhamHoSo(items = []) {
 
 function chuanHoaDanhSachPhieu(phieuList = []) {
   if (!Array.isArray(phieuList)) return [];
-  return phieuList.slice(0, 15).map(phieu => ({
-    mauId: mongoose.isValidObjectId(phieu?.mauId) ? phieu.mauId : null,
-    tenMau: trimText(phieu?.tenMau, 180),
-    loai: phieu?.loai === 'BANG_GIA' ? 'BANG_GIA' : 'HOP_DONG',
-    nhomPhieu: trimText(phieu?.nhomPhieu || 'Hợp đồng', 80) || 'Hợp đồng',
-    noiDungTuyChinh: lamSachMau(phieu?.noiDungTuyChinh || ''),
-    noiDungDaDien: lamSachMau(phieu?.noiDungDaDien || '')
-  })).filter(phieu => phieu.tenMau);
+  return phieuList.slice(0, 15).map(phieu => {
+    const loai = chuanHoaLoaiTaiLieu(phieu?.loai);
+    return {
+      mauId: mongoose.isValidObjectId(phieu?.mauId) ? phieu.mauId : null,
+      tenMau: trimText(phieu?.tenMau, 180),
+      loai,
+      nhomPhieu: trimText(phieu?.nhomPhieu || nhomPhieuMacDinh(loai), 80) || nhomPhieuMacDinh(loai),
+      noiDungTuyChinh: lamSachMau(phieu?.noiDungTuyChinh || ''),
+      noiDungDaDien: lamSachMau(phieu?.noiDungDaDien || '')
+    };
+  }).filter(phieu => phieu.tenMau);
 }
 
 function taoMaHoSo(loai = 'HOP_DONG') {
@@ -86,7 +106,7 @@ function taoMaHoSo(loai = 'HOP_DONG') {
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const dd = String(now.getDate()).padStart(2, '0');
   const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
-  const prefix = loai === 'BANG_GIA' ? 'BG' : 'HS';
+  const prefix = loai === 'BANG_GIA' ? 'BG' : loai === 'PHIEU_HAI_QUAN' ? 'HQ' : 'HS';
   return `${prefix}-${yy}${mm}${dd}-${rand}`;
 }
 
@@ -94,7 +114,7 @@ router.get('/nccs', requirePermission('view_orders'), async (req, res) => {
   try {
     await damBaoMauMacDinh();
     const matchMau = { archivedAt: null };
-    if (['HOP_DONG', 'BANG_GIA'].includes(req.query.loai)) {
+    if (LOAI_HOP_LE.includes(req.query.loai)) {
       matchMau.loai = req.query.loai;
     }
     const [mauTheoNcc, nccTuSanPham] = await Promise.all([
@@ -126,7 +146,7 @@ router.get('/templates', requirePermission('view_orders'), async (req, res) => {
     const page = Math.min(10000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
     const limit = [20, 50, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 50;
     const filter = { archivedAt: null };
-    if (['HOP_DONG', 'BANG_GIA'].includes(req.query.loai)) filter.loai = req.query.loai;
+    if (LOAI_HOP_LE.includes(req.query.loai)) filter.loai = req.query.loai;
     const nccParam = String(req.query.ncc || '').trim();
     if (nccParam === '__CHUNG__') {
       filter.$or = [{ ncc: '' }, { ncc: { $exists: false } }];
@@ -191,7 +211,7 @@ router.post('/templates', requirePermission('manage_orders'), async (req, res) =
     const ten = trimText(req.body.ten, 150);
     const loai = trimText(req.body.loai, 30);
     const noiDung = lamSachMau(req.body.noiDung);
-    if (!ten || !noiDung || !['HOP_DONG', 'BANG_GIA'].includes(loai)) {
+    if (!ten || !noiDung || !LOAI_HOP_LE.includes(loai)) {
       return res.status(400).json({ success: false, message: 'Tên, loại hoặc nội dung mẫu không hợp lệ.' });
     }
     const thuTuParsed = Number.parseInt(req.body.thuTu, 10);
@@ -199,7 +219,7 @@ router.post('/templates', requirePermission('manage_orders'), async (req, res) =
       ten,
       loai,
       ncc: trimText(req.body.ncc, 100),
-      nhomPhieu: trimText(req.body.nhomPhieu || (loai === 'BANG_GIA' ? 'Bảng giá' : 'Hợp đồng'), 80),
+      nhomPhieu: trimText(req.body.nhomPhieu || nhomPhieuMacDinh(loai), 80),
       thuTu: Number.isInteger(thuTuParsed) ? Math.min(999, Math.max(0, thuTuParsed)) : 0,
       macDinhChon: req.body.macDinhChon !== false && req.body.macDinhChon !== 'false',
       moTa: trimText(req.body.moTa, 500),
@@ -218,17 +238,18 @@ router.put('/templates/:id', requirePermission('manage_orders'), async (req, res
       return res.status(400).json({ success: false, message: 'Mã mẫu tài liệu không hợp lệ.' });
     }
     const thuTuParsed = Number.parseInt(req.body.thuTu, 10);
+    const loaiCapNhat = trimText(req.body.loai, 30);
     const capNhat = {
       ten: trimText(req.body.ten, 150),
-      loai: trimText(req.body.loai, 30),
+      loai: loaiCapNhat,
       ncc: trimText(req.body.ncc, 100),
-      nhomPhieu: trimText(req.body.nhomPhieu || 'Hợp đồng', 80),
+      nhomPhieu: trimText(req.body.nhomPhieu || nhomPhieuMacDinh(loaiCapNhat), 80),
       thuTu: Number.isInteger(thuTuParsed) ? Math.min(999, Math.max(0, thuTuParsed)) : 0,
       macDinhChon: req.body.macDinhChon !== false && req.body.macDinhChon !== 'false',
       moTa: trimText(req.body.moTa, 500),
       noiDung: lamSachMau(req.body.noiDung)
     };
-    if (!capNhat.ten || !capNhat.noiDung || !['HOP_DONG', 'BANG_GIA'].includes(capNhat.loai)) {
+    if (!capNhat.ten || !capNhat.noiDung || !LOAI_HOP_LE.includes(capNhat.loai)) {
       return res.status(400).json({ success: false, message: 'Thông tin mẫu không hợp lệ.' });
     }
     const mau = await MauTaiLieu.findOneAndUpdate(
@@ -263,7 +284,7 @@ router.put('/nccs/rename', requirePermission('manage_orders'), async (req, res) 
   try {
     const oldNcc = trimText(req.body.oldNcc, 100);
     const newNcc = trimText(req.body.newNcc, 100);
-    const loai = ['HOP_DONG', 'BANG_GIA'].includes(req.body.loai) ? req.body.loai : '';
+    const loai = LOAI_HOP_LE.includes(req.body.loai) ? req.body.loai : '';
     if (!oldNcc || !newNcc) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập tên nhà cung cấp cũ và mới.' });
     }
@@ -283,7 +304,7 @@ router.delete('/nccs', requirePermission('manage_orders'), async (req, res) => {
   try {
     const ncc = trimText(req.body?.ncc ?? req.query?.ncc, 100);
     const loaiRaw = req.body?.loai ?? req.query?.loai;
-    const loai = ['HOP_DONG', 'BANG_GIA'].includes(loaiRaw) ? loaiRaw : '';
+    const loai = LOAI_HOP_LE.includes(loaiRaw) ? loaiRaw : '';
     const mode = (req.body?.mode ?? req.query?.mode) === 'archive' ? 'archive' : 'move';
     if (!ncc) {
       return res.status(400).json({ success: false, message: 'Thiếu tên nhà cung cấp cần xóa.' });
@@ -360,8 +381,8 @@ router.get('/archives', requirePermission('view_orders'), async (req, res) => {
     const ncc = trimText(req.query.ncc, 100);
     if (ncc) filter.ncc = new RegExp(`^${escapeRegex(ncc)}$`, 'i');
     const andConditions = [];
-    if (req.query.loai === 'BANG_GIA') {
-      andConditions.push({ loai: 'BANG_GIA' });
+    if (req.query.loai === 'BANG_GIA' || req.query.loai === 'PHIEU_HAI_QUAN') {
+      andConditions.push({ loai: req.query.loai });
     } else if (req.query.loai === 'HOP_DONG') {
       andConditions.push({ $or: [{ loai: 'HOP_DONG' }, { loai: { $exists: false } }] });
     }
@@ -374,14 +395,17 @@ router.get('/archives', requirePermission('view_orders'), async (req, res) => {
           { soTaiLieu: regex },
           { 'thongTinCongTy.congTy': regex },
           { 'thongTinCongTy.mst': regex },
-          { 'thongTinCongTy.khachHang': regex }
+          { 'thongTinCongTy.khachHang': regex },
+          { 'thongTinHaiQuan.maDoanhNghiep': regex },
+          { 'thongTinHaiQuan.tenDangNhapHaiQuan': regex },
+          { 'thongTinHaiQuan.soSerialCks': regex }
         ]
       });
     }
     if (andConditions.length) filter.$and = andConditions;
     const [items, total] = await Promise.all([
       HoSoHopDong.find(filter)
-        .select('maHoSo loai soTaiLieu ncc thongTinCongTy.congTy thongTinCongTy.mst thongTinCongTy.khachHang tongTien danhSachPhieu.tenMau danhSachPhieu.nhomPhieu danhSachPhieu.loai dinhDangXuatCuoi soLanXuat nguoiTao hetHanLuc createdAt updatedAt')
+        .select('maHoSo loai soTaiLieu ncc thongTinCongTy.congTy thongTinCongTy.mst thongTinCongTy.khachHang thongTinHaiQuan.maDoanhNghiep thongTinHaiQuan.tenDangNhapHaiQuan thongTinHaiQuan.soSerialCks thongTinHaiQuan.ngayHetHieuLucCks tongTien danhSachPhieu.tenMau danhSachPhieu.nhomPhieu danhSachPhieu.loai dinhDangXuatCuoi soLanXuat nguoiTao hetHanLuc createdAt updatedAt')
         .sort({ updatedAt: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -420,13 +444,14 @@ router.post('/archives', requirePermission('manage_orders'), async (req, res) =>
     const sanPham = chuanHoaSanPhamHoSo(req.body.sanPham);
     const tongTien = sanPham.reduce((sum, item) => sum + Number(item.thanhTien || 0), 0);
     const dinhDang = ['PDF', 'WORD'].includes(req.body.dinhDangXuatCuoi) ? req.body.dinhDangXuatCuoi : 'CHUA_XUAT';
-    const loai = req.body.loai === 'BANG_GIA' ? 'BANG_GIA' : 'HOP_DONG';
+    const loai = chuanHoaLoaiTaiLieu(req.body.loai);
     const doc = await HoSoHopDong.create({
       maHoSo: taoMaHoSo(loai),
       loai,
       soTaiLieu: trimText(req.body.soTaiLieu, 100),
       ncc: trimText(req.body.ncc, 100),
       thongTinCongTy: chuanHoaThongTinCongTy(req.body.thongTinCongTy),
+      thongTinHaiQuan: chuanHoaThongTinHaiQuan(req.body.thongTinHaiQuan),
       sanPham,
       tongTien,
       danhSachPhieu,
@@ -454,10 +479,11 @@ router.put('/archives/:id', requirePermission('manage_orders'), async (req, res)
     const sanPham = chuanHoaSanPhamHoSo(req.body.sanPham);
     const tongTien = sanPham.reduce((sum, item) => sum + Number(item.thanhTien || 0), 0);
     const updateDoc = {
-      loai: req.body.loai === 'BANG_GIA' ? 'BANG_GIA' : 'HOP_DONG',
+      loai: chuanHoaLoaiTaiLieu(req.body.loai),
       soTaiLieu: trimText(req.body.soTaiLieu, 100),
       ncc: trimText(req.body.ncc, 100),
       thongTinCongTy: chuanHoaThongTinCongTy(req.body.thongTinCongTy),
+      thongTinHaiQuan: chuanHoaThongTinHaiQuan(req.body.thongTinHaiQuan),
       sanPham,
       tongTien,
       danhSachPhieu
