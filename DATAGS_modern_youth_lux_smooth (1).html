@@ -821,49 +821,90 @@ body.task-kanban-docked .main-content { margin-right: var(--note-book-dock-width
   border-radius: 999px;
   background: #f43f5e;
   color: #fff;
+  font-family: var(--font-sans);
   font-size: 0.6rem;
   line-height: 15px;
   font-weight: 800;
 }
-.notification-nav-popup .task-list-popup-content {
-  width: min(390px, calc(100vw - 24px));
+#notificationPopup .task-list-popup-content {
+  width: min(440px, calc(100vw - 24px));
+  overflow: hidden;
+}
+#notificationPopup .modal-header {
+  padding: 0.9rem 1.2rem;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--border-color);
+}
+#notificationPopupTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+#notificationPopupTitle i {
+  color: var(--primary);
+  font-size: 1.05rem;
 }
 .notification-nav-list {
-  max-height: 360px;
+  max-height: 420px;
   overflow-y: auto;
-  padding: 0.35rem 1rem 0.85rem;
+  padding: 0.65rem 0.8rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-family: var(--font-sans);
 }
 .notification-nav-item {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
   width: 100%;
-  padding: 0.8rem 0;
-  border: 0;
-  border-bottom: 1px solid var(--border-color);
-  background: transparent;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--surface-2, var(--input-bg));
   color: inherit;
+  font-family: var(--font-sans);
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-.notification-nav-item:last-child { border-bottom: 0; }
+.notification-nav-item:hover {
+  background: var(--hover, rgba(14, 165, 233, 0.08));
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--border-color));
+}
 .notification-nav-item:hover .notification-nav-title { color: var(--primary); }
 .notification-nav-title {
   display: block;
+  font-family: var(--font-sans);
   color: var(--text-main);
-  font-size: 0.84rem;
-  font-weight: 800;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
 }
 .notification-nav-content {
   display: block;
-  margin-top: 0.25rem;
+  font-family: var(--font-sans);
+  margin-top: 0.2rem;
   color: var(--text-muted);
-  font-size: 0.76rem;
-  line-height: 1.4;
+  font-size: 0.84rem;
+  line-height: 1.45;
 }
 .notification-nav-meta {
-  display: block;
-  margin-top: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  margin-top: 0.1rem;
+  font-family: var(--font-sans);
   color: var(--text-subtle);
-  font-size: 0.68rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.35;
 }
 .supplier-payment-panel { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(520px, 1.7fr); gap: 1.2rem; width: 100%; }
 .supplier-payment-form, .supplier-payment-list { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.3rem; box-shadow: var(--shadow-sm), var(--glass-specular); }
@@ -4000,8 +4041,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <link rel="stylesheet" href="public/css/cards.css">
   <link rel="stylesheet" href="public/css/tables.css?v=unc-dup-1">
   <link rel="stylesheet" href="public/css/feedback.css">
-<link rel="stylesheet" href="public/css/login.css">
+<link rel="stylesheet" href="public/css/login.css?v=login-hide-quick-1">
   <link rel="stylesheet" href="public/css/theme-executive.css">
+  <link rel="stylesheet" href="public/css/dashboard.css?v=dashboard-v2-1">
 <link rel="stylesheet" href="public/css/unc-upload.css?v=unc-dup-1">
 <link rel="stylesheet" href="public/css/order-check.css?v=order-check-align-amounts-1">
 <link rel="stylesheet" href="public/css/support-documents.css?v=docs-text-box-1">
@@ -4011,6 +4053,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/tools-menu.css">
 <link rel="stylesheet" href="public/css/ai-agent-chat.css?v=goku-brand-12">
 <link rel="stylesheet" href="public/css/system-config.css?v=1">
+<link rel="stylesheet" href="public/css/tong-quan.css?v=tq-1">
 </head>
 <body>
 
@@ -4199,7 +4242,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.66</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.67</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4252,7 +4295,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.66</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.67</span></div>
     </div>
   </div>
 
@@ -6403,6 +6446,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         badge.hidden = count === 0;
       }
       renderNotificationTicker();
+      if (currentTab === 'overview') window.capNhatThongBaoTongQuan?.();
     }
 
     function renderNotificationTicker() {
@@ -6751,8 +6795,13 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.querySelector('.main-content')?.classList.toggle('trang-hop-dong', tab === 'contracts' || tab === 'quotes');
       document.querySelector('.main-content')?.classList.toggle('trang-ho-tro', tab === 'support');
       document.querySelector('.main-content')?.classList.toggle('trang-tai-lieu', tab === 'support-documents');
+      if (tab !== 'overview') {
+        document.getElementById('mainContainerBox')?.classList.remove('overview-page-active');
+        window.huyBieuDoTongQuan?.();
+      }
       if (tab !== 'dashboard') {
         document.getElementById('mainContainerBox')?.classList.remove('dashboard-page-active');
+        window.huyBieuDoDashboard?.();
         if (dashboardCharts.length) {
           dashboardCharts.forEach(bieuDo => bieuDo.destroy());
           dashboardCharts = [];
@@ -6773,7 +6822,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.querySelector('body > .task-create-modal')?.remove();
       updateBreadcrumb(tab);
       const headerStats = document.querySelector('.page-header-stats');
-      if (headerStats) headerStats.style.display = ['products', 'tasks', 'giao-nhan', 'tools', 'customer-debts', 'support', 'support-documents', 'supplier-payments', 'dashboard', 'chat', 'system-config'].includes(tab) ? 'none' : '';
+      if (headerStats) headerStats.style.display = ['overview', 'products', 'tasks', 'giao-nhan', 'tools', 'customer-debts', 'support', 'support-documents', 'supplier-payments', 'dashboard', 'chat', 'system-config'].includes(tab) ? 'none' : '';
       document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
       const mucChon = document.getElementById(`menu-${tab}`);
       mucChon?.classList.add('active');
@@ -7502,14 +7551,14 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     function persistTasks() {
       localStorage.setItem('datags_tasks', JSON.stringify(allTasks));
-      if (currentTab === 'overview') renderOverviewDashboard();
+      if (currentTab === 'overview') (window.capNhatCongViecTongQuan || renderOverviewDashboard)();
     }
 
     window.addEventListener('storage', event => {
       if (event.key !== 'datags_tasks' || !event.newValue) return;
       try {
         allTasks = JSON.parse(event.newValue) || [];
-        if (currentTab === 'overview') renderOverviewDashboard();
+        if (currentTab === 'overview') (window.capNhatCongViecTongQuan || renderOverviewDashboard)();
         if (currentTab === 'tasks') renderTaskManagement();
         if (document.body.classList.contains('task-kanban-docked')) renderTaskManagement();
       } catch (error) {
@@ -8298,7 +8347,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       task.receivedAt = new Date().toISOString();
       task.receiveHistory.push({ employee, createdAt: new Date().toISOString(), content: supportContent });
       persistTasks();
-      if (currentTab === 'overview') renderOverviewDashboard();
+      if (currentTab === 'overview') (window.capNhatCongViecTongQuan || renderOverviewDashboard)();
       if (currentTab === 'tasks') renderTaskManagement();
       try {
         if (task.supportLogId) {
@@ -8337,7 +8386,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const employee = currentUser?.name || currentUser?.username || 'Hệ thống';
       task.receiveHistory.push({ employee, createdAt: new Date().toISOString(), content: 'Nhân viên xác nhận hoàn thành hỗ trợ' });
       persistTasks();
-      if (currentTab === 'overview') renderOverviewDashboard();
+      if (currentTab === 'overview') (window.capNhatCongViecTongQuan || renderOverviewDashboard)();
       if (currentTab === 'tasks') renderTaskManagement();
       if (!task.supportLogId) return;
       try {
@@ -11455,7 +11504,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           const remaining = Number(item.remaining || 0);
           return `<tr><td style="text-align:center;">${index + 1}</td><td><span class="cell-main">${escapeHtml(item.ncc || 'Khác')}</span></td><td style="text-align:center;">${Number(item.newCount || 0)}/${Number(item.count || 0)}</td><td style="text-align:right;color:#f43f5e;font-weight:bold;">${cost.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tokenHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${dossierHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dossierFee}" aria-label="Phí Hồ Sơ ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dossierFee', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dsQui}" aria-label="DS Quí ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dsQui', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;color:#34d399;">${paid.toLocaleString('vi-VN')} đ</td><td id="nccDebtRemaining-${index}" class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${remaining.toLocaleString('vi-VN')} đ</td><td style="text-align:center;"><button class="btn btn-secondary" aria-label="Xem đăng ký ${escapeHtml(item.ncc || 'Khác')}" title="Xem đăng ký" style="padding:.3rem .5rem;font-size:.75rem;" onclick="loadNccRegistrationList(decodeURIComponent('${encodeURIComponent(item.ncc || 'Khác')}'))"><i class="fa-solid fa-list"></i></button></td></tr>`;
         }).join('');
-        document.getElementById('mainContainerBox').innerHTML = `<div class="overview-card" style="width:100%;"><div class="overview-card-title"><i class="fa-solid fa-building-circle-exclamation"></i> Công Nợ Thực Đóng Nhà Cung Cấp Theo Tháng</div><div class="ncc-debt-formula-note">Công thức Còn Lại = Tổng Thực Đóng NCC − Token Tạm Giữ − Phí Hồ Sơ − DS Quí − Phiếu Đã Thanh Toán Trong Kỳ (không thấp hơn 0 đồng).</div><div style="overflow-x:auto;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Đã Thanh Toán</th><th>Còn Lại</th><th>Thao tác</th></tr></thead><tbody>${summaryRows}</tbody></table></div><div id="nccDebtArchivePanel" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color);"></div><div id="nccRegistrationList" style="margin-top:1.2rem;"></div></div>`;
+        document.getElementById('mainContainerBox').innerHTML = `<div class="overview-card" style="width:100%;"><div class="overview-card-title"><i class="fa-solid fa-building-circle-exclamation"></i> Công Nợ Thực Đóng Nhà Cung Cấp Theo Tháng</div><div class="ncc-debt-formula-note">Công thức Còn Lại = Tổng Thực Đóng NCC − Token Tạm Giữ − Phí Hồ Sơ − DS Quí − Phiếu Đã Thanh Toán Trong Kỳ (số âm thể hiện đã thanh toán vượt công nợ kỳ này).</div><div style="overflow-x:auto;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Đã Thanh Toán</th><th>Còn Lại</th><th>Thao tác</th></tr></thead><tbody>${summaryRows}</tbody></table></div><div id="nccDebtArchivePanel" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color);"></div><div id="nccRegistrationList" style="margin-top:1.2rem;"></div></div>`;
         return;
       }
       const rows = getNccDebtRows();
@@ -11480,7 +11529,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         summary[ncc].totalAmount += cost - getTemporaryTokenHold(order);
         summary[ncc].dossierHold += getTemporaryDossierHold(order);
         summary[ncc].paid += getSupplierPaid(order);
-        summary[ncc].remaining += Math.max(0, cost - getSupplierPaid(order));
+        summary[ncc].remaining += cost - getSupplierPaid(order);
         summary[ncc].revenue += revenue;
       });
       const sortedSummary = Object.entries(summary).sort((a, b) => b[1].cost - a[1].cost);
@@ -11515,7 +11564,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu điều chỉnh công nợ NCC.');
         item[field] = value;
-        item.remaining = Math.max(0, Number(item.cost || 0) - Number(item.tokenHold || 0) - Number(item.dossierFee || 0) - Number(item.dsQui || 0) - Number(item.paid || 0));
+        item.remaining = Number(item.cost || 0) - Number(item.tokenHold || 0) - Number(item.dossierFee || 0) - Number(item.dsQui || 0) - Number(item.paid || 0);
         const remainingCell = document.getElementById(`nccDebtRemaining-${index}`);
         if (remainingCell) remainingCell.textContent = `${item.remaining.toLocaleString('vi-VN')} đ`;
         showAppToast('Đã lưu điều chỉnh công nợ NCC.');
@@ -11663,186 +11712,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       XLSX.writeFile(workbook, `CongNoNCC_${safeName}_${fromDate || 'all'}_${toDate || 'all'}.xlsx`);
     }
 
-    async function renderOverviewDashboard() {
-      const yeuCauId = ++tongQuanYeuCauId;
-      document.querySelectorAll('.overview-period-btn').forEach(button => button.classList.toggle('active', button.dataset.period === overviewPeriod));
-      const periodLabelElement = document.getElementById('overviewPeriodLabel');
-      if (periodLabelElement) periodLabelElement.textContent = `Khoảng thời gian: ${getOverviewPeriodLabel()}`;
-      let stats;
-      try {
-        const response = await fetch(`${API_URL}/stats?period=${encodeURIComponent(overviewPeriod)}`);
-        const result = await response.json();
-        if (yeuCauId !== tongQuanYeuCauId || currentTab !== 'overview') return;
-        if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tải thống kê tổng quan');
-        stats = result.data;
-      } catch (error) {
-        if (yeuCauId !== tongQuanYeuCauId || currentTab !== 'overview') return;
-        console.error('Lỗi tải thống kê tổng quan:', error);
-        document.getElementById('currentMonthRevenue').innerText = '--';
-        document.getElementById('totalOrdersCount').innerText = 'Lỗi tải dữ liệu';
-        document.getElementById('mainContainerBox').innerHTML = '<div class="loading-state error-state">Không thể tải thống kê tổng quan. Vui lòng thử lại.</div>';
-        showAppToast(error.message, 'Lỗi dashboard');
-        return;
-      }
-      const totalRev = Number(stats.current?.totalRevenue || 0);
-      const nccMonthlyRevMap = stats.nccSeries || {};
-      const periodLabel = getOverviewPeriodLabel();
-      const periodOrders = { length: Number(stats.current?.orderCount || 0) };
-      const previousOrders = stats.previous || { orderCount: 0, totalRevenue: 0 };
-      document.getElementById('currentMonthRevenue').innerText = totalRev.toLocaleString('vi-VN') + ' đ';
-      const activatedCount = Number(stats.current?.activatedCount || 0);
-      document.getElementById('totalOrdersCount').innerText = `${activatedCount.toLocaleString('vi-VN')}/${periodOrders.length.toLocaleString('vi-VN')} Đơn`;
-      renderOverviewComparison(totalRev, periodOrders.length, previousOrders);
-
-      const top10MonthArr = stats.topCustomers || [];
-      const top10YearArr = stats.topCustomers || [];
-
-      let top10MonthRows = top10MonthArr.length === 0 ? `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">Không có giao dịch</td></tr>` : top10MonthArr.map((item, idx) => `
-        <tr>
-          <td style="text-align: center;"><span class="status-badge" style="background: var(--hover); color: var(--primary);">#${idx + 1}</span></td>
-          <td><span class="cell-main" style="color: var(--primary);">${item.name}</span></td>
-          <td style="text-align: center;"><span class="status-badge status-active">${item.orderCount}</span></td>
-          <td style="text-align: right;"><span class="cell-main" style="color: #34d399; font-weight: bold;">${item.totalRev.toLocaleString('vi-VN')} đ</span></td>
-        </tr>
-      `).join('');
-
-      let top10YearRows = top10YearArr.length === 0 ? `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">Không có giao dịch</td></tr>` : top10YearArr.map((item, idx) => `
-        <tr>
-          <td style="text-align: center;"><span class="status-badge" style="background: var(--hover); color: var(--primary);">#${idx + 1}</span></td>
-          <td><span class="cell-main" style="color: var(--primary);">${item.name}</span></td>
-          <td style="text-align: center;"><span class="status-badge status-active">${item.orderCount}</span></td>
-          <td style="text-align: right;"><span class="cell-main" style="color: #34d399; font-weight: bold;">${item.totalRev.toLocaleString('vi-VN')} đ</span></td>
-        </tr>
-      `).join('');
-
-      const allNccList = Object.keys(nccMonthlyRevMap).sort();
-      let nccOptionsHtml = allNccList.map(n => `<option value="${n}">${n}</option>`).join('');
-
-      const assignmentTasks = (allTasks || []).filter(task => taskStatus(task) !== 'Hoàn thành' && task.showInOverview !== false).slice(0, 8).map(task => ({
-        ...task,
-        status: taskStatus(task),
-        statusClass: taskStatus(task) === 'Hoàn thành' ? 'status-completed' : ['Bắt đầu', 'Đang Hỗ trợ'].includes(taskStatus(task)) ? 'status-processing' : 'status-pending'
-      }));
-
-      const assignmentHtml = assignmentTasks.map(task => `
-        <div class="assignment-task">
-          <div class="assignment-task-header">
-            <div class="assignment-task-title">${escapeHtml(task.title || 'Công việc chưa đặt tên')}</div>
-            <span class="assignment-status ${task.statusClass}">${escapeHtml(task.status)}</span>
-            <span class="assignment-priority priority-${task.priority === 'Cao' ? 'high' : task.priority === 'Trung bình' ? 'medium' : 'low'}">${task.priority}</span>
-          </div>
-          <div class="assignment-task-description">${escapeHtml(task.description || 'Chưa có nội dung công việc')}</div>
-          <div class="assignment-meta">
-            ${task.supportCode ? `<span><strong>Mã hỗ trợ:</strong> ${escapeHtml(task.supportCode)}</span>` : ''}
-            <span><strong>Phụ trách:</strong> ${escapeHtml(task.owner || '--')}</span>
-            <span><strong>Người giao:</strong> ${escapeHtml(task.assignedBy || '--')}</span>
-            <span><strong>Hạn:</strong> ${task.due ? new Date(`${task.due}T00:00:00`).toLocaleDateString('vi-VN') : '--'}</span>
-          </div>
-          ${task.receivedBy ? `<div class="assignment-received-by"><i class="fa-solid fa-user-check"></i> Nhân viên nhận: <strong>${escapeHtml(task.receivedBy)}</strong></div>` : ''}
-          ${taskStatus(task) === 'Chưa bắt đầu' ? `<button type="button" class="btn btn-primary receive-task-btn" data-task-id="${escapeHtml(task.id)}" onclick="handleReceiveTask(this)" style="align-self:flex-start;padding:.45rem .7rem;font-size:.72rem;" title="Nhận việc"><i class="fa-solid fa-hand"></i> Nhận việc</button>` : ''}${taskStatus(task) === 'Đang Hỗ trợ' ? `<button type="button" class="btn btn-success complete-task-btn" data-task-id="${escapeHtml(task.id)}" onclick="handleCompleteTask(this)" style="align-self:flex-start;padding:.45rem .7rem;font-size:.72rem;" title="Hoàn thành"><i class="fa-solid fa-check"></i> Hoàn Thành</button>` : ''}
-        </div>
-      `).join('') || '<div class="cell-sub" style="padding:1rem;text-align:center;">Chưa có công việc được phân công.</div>';
-
-      document.getElementById('mainContainerBox').innerHTML = `
-        <div class="overview-grid">
-          <div class="overview-card overview-notification-card" style="display: flex; flex-direction: column;">
-            <div class="overview-card-title"><i class="fa-solid fa-bell"></i> Thông Báo</div>
-            ${renderOverviewNotificationPanel()}
-          </div>
-
-          <div class="overview-card overview-assignment-card">
-            <div class="overview-card-title" style="margin-bottom: 1rem;"><i class="fa-solid fa-list-check"></i> Khu Phân Công Công Việc <span style="color: var(--text-muted); font-weight: 600; font-size: 0.72rem;">(Giao việc - kiểm tra tiến độ từng việc)</span></div>
-            <div class="assignment-board">${assignmentHtml}</div>
-          </div>
-
-          <div class="overview-card">
-            <div class="overview-card-title">🏆 Top 10 Khách Hàng ${periodLabel}</div>
-            <div style="overflow-x: auto;">
-              <table>
-                <thead><tr><th style="width: 50px; text-align: center;">Top</th><th>Khách Hàng / Công Ty</th><th style="text-align: center;">Đơn</th><th style="text-align: right;">Doanh Thu</th></tr></thead>
-                <tbody>${top10MonthRows}</tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="overview-card">
-            <div class="overview-card-title">⭐ Top 10 Khách Hàng Theo Khoảng Chọn</div>
-            <div style="overflow-x: auto;">
-              <table>
-                <thead><tr><th style="width: 50px; text-align: center;">Top</th><th>Khách Hàng / Công Ty</th><th style="text-align: center;">Đơn</th><th style="text-align: right;">Doanh Thu</th></tr></thead>
-                <tbody>${top10YearRows}</tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="overview-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; flex-wrap: wrap; gap: 10px;">
-              <div class="overview-card-title" style="margin-bottom: 0;"><i class="fa-solid fa-chart-line"></i> Biểu Đồ Doanh Thu ${periodLabel} Theo NCC</div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <label class="form-label">Chọn NCC:</label>
-                <select id="chartNccSelect" class="form-select" style="width: 180px;" onchange="updateRevenueChart()">
-                  ${nccOptionsHtml}
-                </select>
-              </div>
-            </div>
-            <div style="position: relative; height: 300px; width: 100%;">
-              <canvas id="revenueChart"></canvas>
-            </div>
-          </div>
-        </div>
-      `;
-
-      window.currentNccMonthlyData = nccMonthlyRevMap;
-      if (allNccList.length > 0) {
-        await renderChart(allNccList[0], nccMonthlyRevMap[allNccList[0]], yeuCauId);
-      }
-    }
-
-    async function updateRevenueChart() {
-      const selectedNcc = document.getElementById('chartNccSelect').value;
-      const dataMap = window.currentNccMonthlyData[selectedNcc] || {};
-      await renderChart(selectedNcc, dataMap);
-    }
-
-    async function renderChart(nccName, monthlyData) {
-      const ctx = document.getElementById('revenueChart')?.getContext('2d');
-      if (!ctx) return;
-
-      try { await ensureChartJs(); } catch (error) { return alert(error.message); }
-
-      const sortedMonths = Object.keys(monthlyData).sort();
-      const values = sortedMonths.map(m => monthlyData[m]);
-
-      if (revenueChartInstance) {
-        revenueChartInstance.destroy();
-      }
-
-      revenueChartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: sortedMonths.length > 0 ? sortedMonths : ['Không có dữ liệu'],
-          datasets: [{
-            label: `Doanh thu (${nccName})`,
-            data: values.length > 0 ? values : [0],
-            backgroundColor: 'rgba(14, 165, 233, 0.6)',
-            borderColor: '#38bdf8',
-            borderWidth: 2,
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { labels: { color: getComputedStyle(document.body).getPropertyValue('--text-main') } }
-          },
-          scales: {
-            x: { ticks: { color: getComputedStyle(document.body).getPropertyValue('--text-muted') }, grid: { color: 'rgba(56, 189, 248, 0.05)' } },
-            y: { ticks: { color: getComputedStyle(document.body).getPropertyValue('--text-muted') }, grid: { color: 'rgba(56, 189, 248, 0.05)' } }
-          }
-        }
-      });
-    }
+    // Trang Tổng Quan được quản lý bởi public/js/tong-quan.js (window.renderOverviewDashboard)
 
     function setupOrdersTableHead() {
       document.getElementById('tableHead').innerHTML = `
@@ -12664,199 +12534,6 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         showAppToast('Đã gửi phiếu UNC, chờ quản lý duyệt.');
         applyFilters();
       } catch (error) { alert(`Không thể gửi phiếu UNC: ${error.message}`); }
-    }
-
-    async function renderDashboard(navigationId) {
-      const requestId = ++dashboardRequestId;
-      const container = document.getElementById('mainContainerBox');
-      container.classList.add('dashboard-page-active');
-      try {
-        const response = await fetch(`${API_URL}/dashboard`);
-        const result = await response.json();
-        if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tải Dashboard');
-        if (requestId !== dashboardRequestId || navigationId !== tabNavigationId || currentTab !== 'dashboard') return;
-        const hoatDong = result.data?.hoatDongNgay || {};
-        const homNay = hoatDong.homNay || {};
-        const homQua = hoatDong.homQua || {};
-        const theoNgay = result.data?.theoNgay || [];
-        const loiNhuan = result.data?.loiNhuanThang;
-        const coTaiChinh = homNay.loiNhuan !== undefined;
-        const hienThiTien = value => `${Number(value || 0).toLocaleString('vi-VN')} đ`;
-        const hienThiSo = value => Number(value || 0).toLocaleString('vi-VN');
-        // nghich = true: tăng là xấu (chi phí, công nợ)
-        const theKpi = (tieuDe, hienTai, truoc, nhanTruoc, laTien = true, nghich = false) => {
-          const chenhLech = Number(hienTai || 0) - Number(truoc || 0);
-          const lop = chenhLech === 0 ? 'flat' : ((chenhLech > 0) !== nghich ? 'up' : 'down');
-          const dinhDang = laTien ? hienThiTien : hienThiSo;
-          const metric = tieuDe.startsWith('Đơn hàng') ? 'orders' : tieuDe.startsWith('Doanh thu') ? 'revenue' : tieuDe.startsWith('Thực đóng') ? 'cost' : tieuDe.startsWith('Lợi nhuận') ? 'profit' : tieuDe.startsWith('Tiền đã thu') ? 'collected' : tieuDe.startsWith('Công nợ') ? 'debt' : 'completed';
-          return `<div class="stat-card dashboard-kpi dashboard-kpi-${metric}"><div class="stat-title">${tieuDe}</div><div class="stat-value">${dinhDang(hienTai)}</div><div class="stat-comparison ${lop}">So với ${nhanTruoc}: ${chenhLech > 0 ? '+' : ''}${dinhDang(chenhLech)}</div></div>`;
-        };
-        const nhomThe = (hienTai, truoc, nhanTruoc, nhanKy) => [
-          theKpi(`Đơn hàng ${nhanKy}`, hienTai.soDon, truoc.soDon, nhanTruoc, false),
-          theKpi(`Doanh thu ${nhanKy}`, hienTai.doanhThu, truoc.doanhThu, nhanTruoc),
-          ...(coTaiChinh ? [
-            theKpi('Thực đóng công ty (chi phí NCC)', hienTai.chiPhi, truoc.chiPhi, nhanTruoc, true, true),
-            theKpi('Lợi nhuận tạm tính', hienTai.loiNhuan, truoc.loiNhuan, nhanTruoc),
-            theKpi('Tiền đã thu', hienTai.daThu, truoc.daThu, nhanTruoc),
-            theKpi('Công nợ còn lại', hienTai.congNo, truoc.congNo, nhanTruoc, true, true)
-          ] : []),
-          theKpi('Đơn hoàn thành', hienTai.soDonHoanThanh, truoc.soDonHoanThanh, nhanTruoc, false)
-        ].join('');
-        const cacChiSoSoSanh = [['doanhThu', 'Doanh thu', '#38bdf8'], ...(coTaiChinh ? [['chiPhi', 'Chi phí NCC', '#f59e0b'], ['loiNhuan', 'Lợi nhuận', '#34d399'], ['daThu', 'Đã thu', '#a78bfa']] : [])];
-        const cauHinhSoSanh = (nhanTruoc, nhanNay, truoc, nay) => ({
-          type: 'bar',
-          data: { labels: cacChiSoSoSanh.map(m => m[1]), datasets: [
-            { label: nhanTruoc, data: cacChiSoSoSanh.map(m => Number(truoc[m[0]] || 0)), backgroundColor: 'rgba(148,163,184,0.55)' },
-            { label: nhanNay, data: cacChiSoSoSanh.map(m => Number(nay[m[0]] || 0)), backgroundColor: cacChiSoSoSanh.map(m => m[2]) }
-          ] }
-        });
-        const cauHinhDuong = (nhan, duLieuDong) => ({
-          type: 'line',
-          data: { labels: nhan, datasets: [
-            { label: 'Doanh thu', data: duLieuDong.map(i => Number(i.doanhThu || 0)), borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.12)', fill: true, tension: 0.3 },
-            ...(coTaiChinh ? [{ label: 'Lợi nhuận', data: duLieuDong.map(i => Number(i.loiNhuan || 0)), borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,0.12)', fill: true, tension: 0.3 }] : [])
-          ] }
-        });
-        const khungBieuDo = (id, tieuDe) => `<div class="dashboard-chart-card"><div class="dashboard-chart-title">${tieuDe}</div><div class="dashboard-chart-canvas"><canvas id="${id}"></canvas></div></div>`;
-        if (dashboardCharts.length) {
-          dashboardCharts.forEach(bieuDo => bieuDo.destroy());
-          dashboardCharts = [];
-        }
-        container.innerHTML = `
-          <div class="dashboard-page">
-          <div class="dashboard-tabs" role="tablist" aria-label="Dashboard">
-            <button type="button" role="tab" id="dashboardTabHoatDong" class="btn btn-primary" aria-selected="true" data-dashboard-tab="hoatdong"><i class="fa-solid fa-calendar-day"></i> Hoạt động hàng ngày</button>
-            <button type="button" role="tab" id="dashboardTabLoiNhuan" class="btn btn-secondary" aria-selected="false" data-dashboard-tab="loinhuan"><i class="fa-solid fa-chart-line"></i> Lợi nhuận hàng tháng</button>
-          </div>
-          <div class="overview-grid dashboard-overview-grid">
-            <section class="overview-card dashboard-panel" id="dashboardPanelHoatDong" role="tabpanel" aria-labelledby="dashboardHoatDongTitle">
-              <div class="overview-card-title dashboard-panel-title" id="dashboardHoatDongTitle"><i class="fa-solid fa-calendar-day"></i> Phân tích hoạt động hàng ngày</div>
-              <p class="cell-sub">Hôm nay (${new Date().toLocaleDateString('vi-VN')}) so với hôm qua; chỉ tính các đơn anh/chị có quyền xem.</p>
-              <div class="stats-grid" style="margin-top:1rem;">${nhomThe(homNay, homQua, 'hôm qua', 'hôm nay')}</div>
-              ${khungBieuDo('dashboardChartHomNay', 'So sánh hôm nay với hôm qua')}
-              ${khungBieuDo('dashboardChartTheoNgay', `${coTaiChinh ? 'Doanh thu và lợi nhuận' : 'Doanh thu'} theo ngày trong tháng`)}
-            </section>
-
-            <section class="overview-card dashboard-panel" id="dashboardPanelLoiNhuan" role="tabpanel" hidden style="display:none;" aria-labelledby="dashboardLoiNhuanTitle">
-              <div class="overview-card-title dashboard-panel-title" id="dashboardLoiNhuanTitle"><i class="fa-solid fa-chart-line"></i> Phân tích lợi nhuận hàng tháng</div>
-              ${loiNhuan ? `
-                <p class="cell-sub">Tháng này so với tháng trước. Lợi nhuận tạm tính = Doanh thu - Thực đóng công ty (chi phí NCC).</p>
-                <div class="stats-grid" style="margin-top:1rem;">${nhomThe(loiNhuan.thangNay, loiNhuan.thangTruoc, 'tháng trước', 'tháng này')}</div>
-                ${khungBieuDo('dashboardChartThang', 'So sánh tháng này với tháng trước')}
-                ${khungBieuDo('dashboardChartThang12', 'Doanh thu và lợi nhuận 12 tháng gần nhất')}
-              ` : '<div class="loading-state"><i class="fa-solid fa-lock"></i><span>Tài khoản chưa có quyền xem số liệu lợi nhuận.</span></div>'}
-            </section>
-          </div>
-          </div>
-        `;
-        const nhanThang = chuoi => String(chuoi || '').split('-').reverse().join('/');
-        const veBieuDoHoatDong = () => Promise.all([
-          veBieuDoDashboard('dashboardChartHomNay', cauHinhSoSanh('Hôm qua', 'Hôm nay', homQua, homNay), requestId),
-          veBieuDoDashboard('dashboardChartTheoNgay', cauHinhDuong(theoNgay.map(i => i.ngay.slice(8, 10)), theoNgay), requestId)
-        ]);
-        const veBieuDoLoiNhuan = () => Promise.all([
-          veBieuDoDashboard('dashboardChartThang', cauHinhSoSanh('Tháng trước', 'Tháng này', loiNhuan.thangTruoc, loiNhuan.thangNay), requestId),
-          veBieuDoDashboard('dashboardChartThang12', cauHinhDuong(loiNhuan.theoThang.map(i => nhanThang(i.thang)), loiNhuan.theoThang), requestId)
-        ]);
-        let daVeBieuDo = false;
-        container.querySelectorAll('[data-dashboard-tab]').forEach(nut => {
-          nut.addEventListener('click', async () => {
-            const laLoiNhuan = nut.dataset.dashboardTab === 'loinhuan';
-            const panelHoatDong = document.getElementById('dashboardPanelHoatDong');
-            const panelLoiNhuan = document.getElementById('dashboardPanelLoiNhuan');
-            panelHoatDong.style.display = laLoiNhuan ? 'none' : '';
-            panelLoiNhuan.style.display = laLoiNhuan ? '' : 'none';
-            panelLoiNhuan.hidden = !laLoiNhuan;
-            container.querySelectorAll('[data-dashboard-tab]').forEach(n => {
-              const active = n === nut;
-              n.className = `btn ${active ? 'btn-primary' : 'btn-secondary'}`;
-              n.setAttribute('aria-selected', active);
-            });
-            if (laLoiNhuan && loiNhuan && !daVeBieuDo) {
-              daVeBieuDo = true;
-              await veBieuDoLoiNhuan();
-            }
-          });
-        });
-        await veBieuDoHoatDong();
-      } catch (error) {
-        if (requestId !== dashboardRequestId || navigationId !== tabNavigationId || currentTab !== 'dashboard') return;
-        console.error('Lỗi tải Dashboard:', error);
-        container.innerHTML = `<div class="loading-state error-state">${escapeHtml(error.message || 'Không thể tải Dashboard')}</div>`;
-        showAppToast(error.message || 'Không thể tải Dashboard', 'Lỗi Dashboard');
-      }
-    }
-
-    async function veBieuDoDashboard(idCanvas, cauHinh, yeuCauId) {
-      const ctx = document.getElementById(idCanvas)?.getContext('2d');
-      if (!ctx) return;
-      try {
-        await ensureChartJs();
-      } catch (error) {
-        if (yeuCauId === dashboardRequestId && currentTab === 'dashboard') showAppToast(error.message, 'Lỗi biểu đồ Dashboard');
-        return;
-      }
-      if (yeuCauId !== dashboardRequestId || currentTab !== 'dashboard') return;
-      const mauChu = getComputedStyle(document.body).getPropertyValue('--text-muted');
-      dashboardCharts.push(new Chart(ctx, {
-        ...cauHinh,
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: getComputedStyle(document.body).getPropertyValue('--text-main') } } },
-          scales: {
-            x: { ticks: { color: mauChu }, grid: { color: 'rgba(52, 211, 153, 0.05)' } },
-            y: { ticks: { color: mauChu, callback: value => `${Number(value).toLocaleString('vi-VN')} đ` }, grid: { color: 'rgba(52, 211, 153, 0.08)' } }
-          }
-        }
-      }));
-    }
-
-    async function updateRevenueChart() {
-      const selectedNcc = document.getElementById('chartNccSelect').value;
-      const dataMap = window.currentNccMonthlyData[selectedNcc] || {};
-      await renderChart(selectedNcc, dataMap, tongQuanYeuCauId);
-    }
-
-    async function renderChart(nccName, monthlyData, yeuCauId) {
-      const ctx = document.getElementById('revenueChart')?.getContext('2d');
-      if (!ctx) return;
-
-      try { await ensureChartJs(); } catch (error) { if (yeuCauId === tongQuanYeuCauId) showAppToast(error.message, 'Lỗi biểu đồ doanh thu'); return; }
-      if (yeuCauId !== tongQuanYeuCauId || currentTab !== 'overview') return;
-
-      const sortedMonths = Object.keys(monthlyData).sort();
-      const values = sortedMonths.map(m => monthlyData[m]);
-
-      if (revenueChartInstance) {
-        revenueChartInstance.destroy();
-      }
-
-      revenueChartInstance = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels: sortedMonths.length > 0 ? sortedMonths : ['Không có dữ liệu'],
-          datasets: [{
-            label: `Doanh thu (${nccName})`,
-            data: values.length > 0 ? values : [0],
-            backgroundColor: 'rgba(14, 165, 233, 0.6)',
-            borderColor: '#38bdf8',
-            borderWidth: 2,
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { labels: { color: getComputedStyle(document.body).getPropertyValue('--text-main') } }
-          },
-          scales: {
-            x: { ticks: { color: getComputedStyle(document.body).getPropertyValue('--text-muted') }, grid: { color: 'rgba(56, 189, 248, 0.05)' } },
-            y: { ticks: { color: getComputedStyle(document.body).getPropertyValue('--text-muted') }, grid: { color: 'rgba(56, 189, 248, 0.05)' } }
-          }
-        }
-      });
     }
 
     function setupOrdersTableHead() {
@@ -16986,6 +16663,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/add-order-full-page.js"></script>
   <script src="public/js/ai-agent-chat.js?v=goku-brand-3"></script>
   <script src="public/js/system-config.js?v=1"></script>
+  <script src="public/js/dashboard.js?v=dashboard-v2-2"></script>
+  <script src="public/js/tong-quan.js?v=tq-1"></script>
   <button class="quick-create-order-float" id="btnQuickCreateOrder" onclick="handleQuickCreateClick(event)" onpointerdown="startQuickCreateDrag(event)" title="Kéo để di chuyển hoặc bấm để tạo đơn"><i class="fa-solid fa-bolt"></i><span>Tạo Đơn Hàng Nhanh</span></button>
   <div class="ai-chat-popup" id="aiChatPopup">
     <div class="chat-header">

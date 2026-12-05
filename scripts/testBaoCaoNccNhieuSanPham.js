@@ -44,6 +44,7 @@ async function kiemTra() {
   const pipelines = [];
   let boLoc;
   let locThanhToan;
+  let paidAmount = 100000;
   const context = {
     app: { get: (url, permission, callback) => { handler = callback; } },
     requirePermission: () => () => {},
@@ -64,7 +65,7 @@ async function kiemTra() {
     } },
     SupplierPayment: { aggregate: pipeline => {
       locThanhToan = pipeline;
-      return { option: async () => [{ _id: 'VINA-GS', paid: 100000 }] };
+      return { option: async () => [{ _id: 'VINA-GS', paid: paidAmount }] };
     } },
     SupplierDebtAdjustment: { find: () => ({ lean: async () => [{ supplier: 'VINA-GS', dossierFee: 50000, dsQui: 0 }] }) },
     console
@@ -75,7 +76,8 @@ async function kiemTra() {
   };
   vm.createContext(context);
   vm.runInContext(routeTong[0], context);
-  await handler({ query: { year: '2026', month: '1', q: 'VINA' } }, res);
+  const handlerTong = handler;
+  await handlerTong({ query: { year: '2026', month: '1', q: 'VINA' } }, res);
   assert.equal(res.body.success, true);
   assert.equal(res.body.data.rows[0].remaining, 350000);
   assert.equal(res.body.data.rows[0].paid, 100000);
@@ -97,6 +99,9 @@ async function kiemTra() {
   assert.equal(facet.items[1].$skip, 100);
   assert.equal(facet.items[2].$limit, 100);
   assert.equal(facet.items[3].$project.chiTietSanPham, 0);
+  paidAmount = 700000;
+  await handlerTong({ query: { year: '2026', month: '1', q: 'VINA' } }, res);
+  assert.equal(res.body.data.rows[0].remaining, -250000);
   const giaoDien = fs.readFileSync(path.join(__dirname, '..', 'DATAGS_modern_youth_lux_smooth (1).html'), 'utf8');
   assert.match(giaoDien, /if \(!order \|\| order\.laDonNhieuSanPham\)/);
   const xuatExcel = giaoDien.match(/    async function exportNccDebtToExcel\(\) \{[\s\S]*?(?=\n    async function exportSingleNccToExcel)/);

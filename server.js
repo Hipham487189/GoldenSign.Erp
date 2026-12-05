@@ -1290,9 +1290,46 @@ function getStatsRange(period) {
   return { start, end, previousStart: new Date(start.getTime() - duration), previousEnd: start };
 }
 
+function taoChuoiXuHuong(period, range, rows = []) {
+  const map = new Map((rows || []).map(item => [String(item._id || ''), item]));
+  const ketQua = [];
+  if (period === 'year') {
+    const startYear = range.start.getUTCFullYear();
+    const endMonth = range.end.getUTCFullYear() > startYear ? 11 : Math.max(0, new Date(range.end.getTime() - 1).getUTCMonth());
+    for (let m = 0; m <= endMonth; m += 1) {
+      const bucket = `${startYear}-${String(m + 1).padStart(2, '0')}`;
+      const row = map.get(bucket) || {};
+      ketQua.push({
+        moc: bucket,
+        nhan: `T${m + 1}`,
+        soDon: Number(row.soDon || 0),
+        soDonKichHoat: Number(row.soDonKichHoat || 0),
+        doanhThu: Number(row.doanhThu || 0)
+      });
+    }
+    return ketQua;
+  }
+  const batDau = period === 'day' ? new Date(range.end.getTime() - 7 * 24 * 60 * 60 * 1000) : range.start;
+  const cursor = new Date(batDau.getTime());
+  while (cursor < range.end) {
+    const bucket = cursor.toISOString().slice(0, 10);
+    const row = map.get(bucket) || {};
+    ketQua.push({
+      moc: bucket,
+      nhan: `${bucket.slice(8, 10)}/${bucket.slice(5, 7)}`,
+      soDon: Number(row.soDon || 0),
+      soDonKichHoat: Number(row.soDonKichHoat || 0),
+      doanhThu: Number(row.doanhThu || 0)
+    });
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return ketQua;
+}
+
 app.get('/api/orders/stats', requirePermission('view_orders'), async (req, res) => {
   try {
     const accessUser = await getAccessUser(req);
+    const coQuyenTaiChinh = Boolean(req.auth?.isSuperAdmin || canViewFinancialOrderFields(accessUser));
     const period = ['day', 'week', 'month', 'quarter', 'year'].includes(req.query.period) ? req.query.period : 'month';
     const range = getStatsRange(period);
     const baseMatch = buildOrderFilter(req.query, { scopeUser: accessUser });
@@ -1302,22 +1339,168 @@ app.get('/api/orders/stats', requirePermission('view_orders'), async (req, res) 
       registeredAtDate: { $gte: start, $lt: end }
     });
     const money = orderMoneyExpression('Thành Tiền');
-    const [current, previous, topCustomers, nccSeries] = await Promise.all([
+    const collectedExpr = {
+      $cond: [
+        { $ne: [{ $type: '$KH Thanh Toán' }, 'missing'] },
+        orderMoneyExpression('KH Thanh Toán'),
+        orderMoneyExpression('Thực Thu')
+      ]
+    };
+    const isActivatedExpr = { $regexMatch: { input: { $ifNull: ['$TÌNH TRẠNG', ''] }, regex: 'kích hoạt', options: 'i' } };
+    const isCompletedExpr = { $regexMatch: { input: { $ifNull: ['$TÌNH TRẠNG', ''] }, regex: 'hoàn tất|hoàn thành|đã thanh toán', options: 'i' } };
+    const isRejectedExpr = { $regexMatch: { input: { $ifNull: ['$TÌNH TRẠNG', ''] }, regex: 'từ chối|hủy', options: 'i' } };
+    const isInvoiceDoneExpr = {
+      $or: [
+        { $eq: ['$Xuất Hóa Đơn', true] },
+        { $regexMatch: { input: { $toString: { $ifNull: ['$Xuất Hóa Đơn', ''] } }, regex: 'đã xuất|đã phát hành|hoàn thành|có hóa đơn', options: 'i' } }
+      ]
+    };
+    const isUncPendingExpr = {
+      $or: [
+        { $regexMatch: { input: { $toString: { $ifNull: ['$Trạng Thái UNC', ''] } }, regex: 'chờ duyệt', options: 'i' } },
+        {
+          $gt: [
+            {
+              $size: {
+                $filter: {
+                  input: { $cond: [{ $isArray: '$phieuUnc' }, '$phieuUnc', []] },
+                  as: 'ph',
+                  cond: { $regexMatch: { input: { $toString: { $ifNull: ['$$ph.trangThai', ''] } }, regex: 'chờ duyệt', options: 'i' } }
+                }
+              }
+            },
+            0
+          ]
+        }
+      ]
+    };
+    const productQtyExpr = {
+      $cond: [
+        { $and: [{ $isArray: '$chiTietSanPham' }, { $gt: [{ $size: '$chiTietSanPham' }, 0] }] },
+        {
+          $sum: {
+            $map: {
+              input: '$chiTietSanPham',
+              as: 'sp',
+              in: { $max: [1, { $convert: { input: '$$sp.soLuong', to: 'double', onError: 1, onNull: 1 } }] }
+            }
+          }
+        },
+        1
+      ]
+    };
+    const lineItemsProject = {
+      $cond: [
+        { $and: [{ $isArray: '$chiTietSanPham' }, { $gt: [{ $size: '$chiTietSanPham' }, 0] }] },
+        {
+          $map: {
+            input: '$chiTietSanPham',
+            as: 'dong',
+            in: {
+              ncc: { $ifNull: ['$$dong.ncc', { $ifNull: ['$NCC', 'Khác'] }] },
+              loaiSanPham: { $ifNull: ['$$dong.loaiSanPham', { $ifNull: ['$Loại Sản Phẩm', { $ifNull: ['$LOẠI SẢN PHẨM', 'Chưa phân loại'] }] }] },
+              hinhThuc: { $ifNull: ['$$dong.hinhThuc', { $ifNull: ['$Hình Thức', { $ifNull: ['$HÌnh Thức', 'Khác'] }] }] },
+              soLuong: { $max: [1, { $convert: { input: '$$dong.soLuong', to: 'double', onError: 1, onNull: 1 } }] },
+              doanhThu: {
+                $multiply: [
+                  { $convert: { input: '$$dong.giaBan', to: 'double', onError: 0, onNull: 0 } },
+                  { $max: [1, { $convert: { input: '$$dong.soLuong', to: 'double', onError: 1, onNull: 1 } }] }
+                ]
+              }
+            }
+          }
+        },
+        [{
+          ncc: { $ifNull: ['$NCC', 'Khác'] },
+          loaiSanPham: { $ifNull: ['$Loại Sản Phẩm', { $ifNull: ['$LOẠI SẢN PHẨM', 'Chưa phân loại'] }] },
+          hinhThuc: { $ifNull: ['$Hình Thức', { $ifNull: ['$HÌnh Thức', 'Khác'] }] },
+          soLuong: 1,
+          doanhThu: money
+        }]
+      ]
+    };
+
+    const queries = [
       DonHang.aggregate([
         { $match: buildMatch(range.start, range.end) },
-        { $addFields: { debtValue: orderDebtExpression() } },
-        { $group: { _id: null, orderCount: { $sum: 1 }, totalRevenue: { $sum: money }, totalDebt: { $sum: '$debtValue' }, activatedCount: { $sum: { $cond: [{ $regexMatch: { input: { $ifNull: ['$TÌNH TRẠNG', ''] }, regex: 'kích hoạt', options: 'i' } }, 1, 0] } } } }
+        { $addFields: { debtValue: orderDebtExpression(), collectedValue: collectedExpr, productQty: productQtyExpr } },
+        {
+          $group: {
+            _id: null,
+            orderCount: { $sum: 1 },
+            totalRevenue: { $sum: money },
+            totalDebt: { $sum: '$debtValue' },
+            totalCollected: { $sum: '$collectedValue' },
+            activatedCount: { $sum: { $cond: [isActivatedExpr, 1, 0] } },
+            completedCount: { $sum: { $cond: [isCompletedExpr, 1, 0] } },
+            rejectedCount: { $sum: { $cond: [isRejectedExpr, 1, 0] } },
+            unpaidOrderCount: { $sum: { $cond: [{ $gt: ['$debtValue', 0] }, 1, 0] } },
+            invoicePendingCount: { $sum: { $cond: [isInvoiceDoneExpr, 0, 1] } },
+            uncPendingCount: { $sum: { $cond: [isUncPendingExpr, 1, 0] } },
+            totalProductQty: { $sum: '$productQty' },
+            khachHangTap: {
+              $addToSet: {
+                $trim: {
+                  input: {
+                    $toString: {
+                      $ifNull: ['$MST', { $ifNull: ['$Tên Khách Hàng', { $ifNull: ['$Tên Công Ty ', ''] }] }]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          $project: {
+            _id: 0,
+            orderCount: 1,
+            totalRevenue: 1,
+            totalDebt: 1,
+            totalCollected: 1,
+            activatedCount: 1,
+            completedCount: 1,
+            rejectedCount: 1,
+            unpaidOrderCount: 1,
+            invoicePendingCount: 1,
+            uncPendingCount: 1,
+            totalProductQty: 1,
+            distinctCustomerCount: {
+              $size: {
+                $filter: {
+                  input: '$khachHangTap',
+                  as: 'kh',
+                  cond: { $and: [{ $ne: ['$$kh', null] }, { $ne: ['$$kh', ''] }] }
+                }
+              }
+            }
+          }
+        }
       ]).option({ maxTimeMS: 15000 }),
       DonHang.aggregate([
         { $match: buildMatch(range.previousStart, range.previousEnd) },
-        { $group: { _id: null, orderCount: { $sum: 1 }, totalRevenue: { $sum: money } } }
+        {
+          $group: {
+            _id: null,
+            orderCount: { $sum: 1 },
+            totalRevenue: { $sum: money },
+            activatedCount: { $sum: { $cond: [isActivatedExpr, 1, 0] } }
+          }
+        }
       ]).option({ maxTimeMS: 15000 }),
       DonHang.aggregate([
         { $match: buildMatch(range.start, range.end) },
-        { $group: { _id: { $ifNull: ['$Tên Khách Hàng', '$Tên Công Ty '] }, totalRev: { $sum: money }, orderCount: { $sum: 1 } } },
+        {
+          $group: {
+            _id: { $ifNull: ['$Tên Khách Hàng', '$Tên Công Ty '] },
+            company: { $first: '$Tên Công Ty ' },
+            totalRev: { $sum: money },
+            orderCount: { $sum: 1 }
+          }
+        },
         { $sort: { totalRev: -1, _id: 1 } },
         { $limit: 10 },
-        { $project: { _id: 0, name: { $ifNull: ['$_id', 'Khách Lẻ'] }, totalRev: 1, orderCount: 1 } }
+        { $project: { _id: 0, name: { $ifNull: ['$_id', 'Khách Lẻ'] }, company: { $ifNull: ['$company', ''] }, totalRev: 1, orderCount: 1 } }
       ]).option({ maxTimeMS: 15000 }),
       DonHang.aggregate([
         { $match: buildMatch(range.start, range.end) },
@@ -1338,22 +1521,220 @@ app.get('/api/orders/stats', requirePermission('view_orders'), async (req, res) 
         { $unwind: '$dongDoanhThu' },
         { $group: { _id: { ncc: { $ifNull: ['$dongDoanhThu.ncc', 'Khác'] }, bucket: period === 'year' ? { $dateToString: { format: '%Y-%m', date: '$registeredAtDate' } } : { $dateToString: { format: '%Y-%m-%d', date: '$registeredAtDate' } } }, total: { $sum: '$dongDoanhThu.doanhThu' } } },
         { $sort: { '_id.ncc': 1, '_id.bucket': 1 } }
+      ]).option({ maxTimeMS: 15000 }),
+      DonHang.aggregate([
+        { $match: buildMatch(range.start, range.end) },
+        {
+          $facet: {
+            theoTrangThai: [
+              {
+                $group: {
+                  _id: {
+                    $let: {
+                      vars: { raw: { $trim: { input: { $toString: { $ifNull: ['$TÌNH TRẠNG', ''] } } } } },
+                      in: { $cond: [{ $eq: ['$$raw', ''] }, 'Chưa xác định', '$$raw'] }
+                    }
+                  },
+                  soDon: { $sum: 1 },
+                  doanhThu: { $sum: money }
+                }
+              },
+              { $sort: { soDon: -1, doanhThu: -1 } },
+              { $project: { _id: 0, trangThai: '$_id', soDon: 1, doanhThu: 1 } }
+            ],
+            theoThoiGian: [
+              {
+                $group: {
+                  _id: period === 'year'
+                    ? { $dateToString: { format: '%Y-%m', date: '$registeredAtDate' } }
+                    : { $dateToString: { format: '%Y-%m-%d', date: '$registeredAtDate' } },
+                  soDon: { $sum: 1 },
+                  soDonKichHoat: { $sum: { $cond: [isActivatedExpr, 1, 0] } },
+                  doanhThu: { $sum: money }
+                }
+              },
+              { $sort: { _id: 1 } }
+            ],
+            theoNcc: [
+              { $project: { dong: lineItemsProject } },
+              { $unwind: '$dong' },
+              {
+                $group: {
+                  _id: {
+                    $let: {
+                      vars: { raw: { $trim: { input: { $toString: { $ifNull: ['$dong.ncc', ''] } } } } },
+                      in: { $cond: [{ $eq: ['$$raw', ''] }, 'Khác', '$$raw'] }
+                    }
+                  },
+                  soLuong: { $sum: '$dong.soLuong' },
+                  donTap: { $addToSet: '$_id' },
+                  doanhThu: { $sum: '$dong.doanhThu' }
+                }
+              },
+              { $project: { _id: 0, ncc: '$_id', soLuong: 1, soDon: { $size: '$donTap' }, doanhThu: 1 } },
+              { $sort: { soLuong: -1, doanhThu: -1 } },
+              { $limit: 12 }
+            ],
+            theoLoaiSanPham: [
+              { $project: { dong: lineItemsProject } },
+              { $unwind: '$dong' },
+              {
+                $group: {
+                  _id: {
+                    $let: {
+                      vars: { raw: { $trim: { input: { $toString: { $ifNull: ['$dong.loaiSanPham', ''] } } } } },
+                      in: { $cond: [{ $eq: ['$$raw', ''] }, 'Chưa phân loại', '$$raw'] }
+                    }
+                  },
+                  soLuong: { $sum: '$dong.soLuong' },
+                  doanhThu: { $sum: '$dong.doanhThu' }
+                }
+              },
+              { $project: { _id: 0, loai: '$_id', soLuong: 1, doanhThu: 1 } },
+              { $sort: { soLuong: -1, doanhThu: -1 } },
+              { $limit: 10 }
+            ],
+            theoHinhThuc: [
+              { $project: { dong: lineItemsProject } },
+              { $unwind: '$dong' },
+              {
+                $group: {
+                  _id: {
+                    $let: {
+                      vars: { raw: { $trim: { input: { $toString: { $ifNull: ['$dong.hinhThuc', ''] } } } } },
+                      in: { $cond: [{ $eq: ['$$raw', ''] }, 'Khác', '$$raw'] }
+                    }
+                  },
+                  soLuong: { $sum: '$dong.soLuong' },
+                  doanhThu: { $sum: '$dong.doanhThu' }
+                }
+              },
+              { $project: { _id: 0, hinhThuc: '$_id', soLuong: 1, doanhThu: 1 } },
+              { $sort: { soLuong: -1, doanhThu: -1 } },
+              { $limit: 8 }
+            ],
+            theoNhanVien: [
+              {
+                $group: {
+                  _id: {
+                    $let: {
+                      vars: { raw: { $trim: { input: { $toString: { $ifNull: ['$Nhân Viên Đăng Ký', ''] } } } } },
+                      in: { $cond: [{ $eq: ['$$raw', ''] }, 'Chưa gán', '$$raw'] }
+                    }
+                  },
+                  soDon: { $sum: 1 },
+                  soDonKichHoat: { $sum: { $cond: [isActivatedExpr, 1, 0] } },
+                  doanhThu: { $sum: money }
+                }
+              },
+              { $project: { _id: 0, nhanVien: '$_id', soDon: 1, soDonKichHoat: 1, doanhThu: 1 } },
+              { $sort: { soDon: -1, doanhThu: -1 } },
+              { $limit: 8 }
+            ],
+            donGanDay: [
+              { $sort: { registeredAtDate: -1, _id: -1 } },
+              { $limit: 6 },
+              {
+                $project: {
+                  _id: 1,
+                  maDon: '$Mã Đơn Hàng',
+                  ngayDangKy: '$Ngày Đăng Ký',
+                  khachHang: '$Tên Khách Hàng',
+                  congTy: '$Tên Công Ty ',
+                  ncc: '$NCC',
+                  goi: '$Gói ',
+                  soSanPham: {
+                    $cond: [
+                      { $and: [{ $isArray: '$chiTietSanPham' }, { $gt: [{ $size: '$chiTietSanPham' }, 0] }] },
+                      { $size: '$chiTietSanPham' },
+                      1
+                    ]
+                  },
+                  thanhTien: money,
+                  tinhTrang: '$TÌNH TRẠNG',
+                  nhanVien: '$Nhân Viên Đăng Ký'
+                }
+              }
+            ]
+          }
+        }
       ]).option({ maxTimeMS: 15000 })
-    ]);
+    ];
+
+    if (period === 'day') {
+      const bayNgayTruoc = new Date(range.end.getTime() - 7 * 24 * 60 * 60 * 1000);
+      queries.push(
+        DonHang.aggregate([
+          { $match: buildMatch(bayNgayTruoc, range.end) },
+          {
+            $group: {
+              _id: { $dateToString: { format: '%Y-%m-%d', date: '$registeredAtDate' } },
+              soDon: { $sum: 1 },
+              soDonKichHoat: { $sum: { $cond: [isActivatedExpr, 1, 0] } },
+              doanhThu: { $sum: money }
+            }
+          },
+          { $sort: { _id: 1 } }
+        ]).option({ maxTimeMS: 15000 })
+      );
+    }
+
+    const [current, previous, topCustomers, nccSeries, phanTichFacet, xuHuongBayNgay] = await Promise.all(queries);
+    const facetData = phanTichFacet?.[0] || {};
+    const xuHuongRows = period === 'day' ? (xuHuongBayNgay || []) : (facetData.theoThoiGian || []);
+    const xuHuong = taoChuoiXuHuong(period, range, xuHuongRows);
+
     const series = {};
-    nccSeries.forEach(item => {
+    (nccSeries || []).forEach(item => {
       const ncc = String(item._id.ncc || 'Khác').trim() || 'Khác';
       if (!series[ncc]) series[ncc] = {};
       series[ncc][item._id.bucket] = (series[ncc][item._id.bucket] || 0) + (item.total || 0);
     });
+
+    const cur = current?.[0] || {};
+    const currentPayload = {
+      orderCount: Number(cur.orderCount || 0),
+      totalRevenue: Number(cur.totalRevenue || 0),
+      totalDebt: coQuyenTaiChinh ? Number(cur.totalDebt || 0) : 0,
+      activatedCount: Number(cur.activatedCount || 0),
+      completedCount: Number(cur.completedCount || 0),
+      rejectedCount: Number(cur.rejectedCount || 0),
+      invoicePendingCount: Number(cur.invoicePendingCount || 0),
+      totalProductQty: Number(cur.totalProductQty || 0),
+      distinctCustomerCount: Number(cur.distinctCustomerCount || 0)
+    };
+    if (coQuyenTaiChinh) {
+      currentPayload.totalCollected = Number(cur.totalCollected || 0);
+      currentPayload.unpaidOrderCount = Number(cur.unpaidOrderCount || 0);
+      currentPayload.uncPendingCount = Number(cur.uncPendingCount || 0);
+    }
+
+    const prev = previous?.[0] || {};
     res.json({
       success: true,
       data: {
         period,
-        current: current[0] || { orderCount: 0, totalRevenue: 0, totalDebt: 0, activatedCount: 0 },
-        previous: previous[0] || { orderCount: 0, totalRevenue: 0 },
-        topCustomers: topCustomers.map(item => ({ ...item, name: String(item.name || 'Khách Lẻ') })),
-        nccSeries: series
+        coQuyenTaiChinh,
+        capNhatLuc: new Date().toISOString(),
+        current: currentPayload,
+        previous: {
+          orderCount: Number(prev.orderCount || 0),
+          totalRevenue: Number(prev.totalRevenue || 0),
+          activatedCount: Number(prev.activatedCount || 0)
+        },
+        topCustomers: (topCustomers || []).map(item => ({
+          ...item,
+          name: String(item.name || 'Khách Lẻ'),
+          company: String(item.company || '')
+        })),
+        nccSeries: series,
+        xuHuong,
+        theoTrangThai: facetData.theoTrangThai || [],
+        theoNcc: facetData.theoNcc || [],
+        theoLoaiSanPham: facetData.theoLoaiSanPham || [],
+        theoHinhThuc: facetData.theoHinhThuc || [],
+        theoNhanVien: facetData.theoNhanVien || [],
+        donGanDay: facetData.donGanDay || []
       }
     });
   } catch (error) {
@@ -1399,11 +1780,46 @@ app.get('/api/orders/dashboard', requirePermission('view_orders'), async (req, r
       { $sort: { _id: 1 } }
     ];
     const tuNgayHomQua = new Date(batDauNgay.getTime() - 24 * 60 * 60 * 1000);
-    const [hoatDongHomNay, hoatDongHomQua, tongHopThang, tongHopNgay] = await Promise.all([
+    const [hoatDongHomNay, hoatDongHomQua, tongHopThang, tongHopNgay, thongKeTrangThaiThang, thongKeNccThang] = await Promise.all([
       DonHang.aggregate(pipelineTongHop(batDauNgay, ketThucNgay, null)).option({ maxTimeMS: 15000 }),
       DonHang.aggregate(pipelineTongHop(tuNgayHomQua, batDauNgay, null)).option({ maxTimeMS: 15000 }),
       DonHang.aggregate(pipelineTongHop(batDauThangLoiNhuan, ketThucThangLoiNhuan, { $dateToString: { format: '%Y-%m', date: '$registeredAtDate' } })).option({ maxTimeMS: 15000 }),
-      DonHang.aggregate(pipelineTongHop(batDauThang, ketThucThangHienTai, { $dateToString: { format: '%Y-%m-%d', date: '$registeredAtDate' } })).option({ maxTimeMS: 15000 })
+      DonHang.aggregate(pipelineTongHop(batDauThang, ketThucThangHienTai, { $dateToString: { format: '%Y-%m-%d', date: '$registeredAtDate' } })).option({ maxTimeMS: 15000 }),
+      DonHang.aggregate([
+        { $match: taoBoLocThoiGian(batDauThang, ketThucThangHienTai) },
+        { $group: {
+          _id: {
+            $switch: {
+              branches: [
+                { case: { $regexMatch: { input: { $ifNull: ['$TÌNH TRẠNG', ''] }, regex: 'hoàn thành|hoàn tất', options: 'i' } }, then: 'hoanThanh' },
+                { case: { $regexMatch: { input: { $ifNull: ['$TÌNH TRẠNG', ''] }, regex: 'kích hoạt', options: 'i' } }, then: 'daKichHoat' },
+                { case: { $regexMatch: { input: { $ifNull: ['$TÌNH TRẠNG', ''] }, regex: 'hủy|huỷ|cancel', options: 'i' } }, then: 'daHuy' }
+              ],
+              default: 'dangXuLy'
+            }
+          },
+          soLuong: { $sum: 1 }
+        } }
+      ]).option({ maxTimeMS: 15000 }),
+      DonHang.aggregate([
+        { $match: taoBoLocThoiGian(batDauThang, ketThucThangHienTai) },
+        { $project: {
+          dongDoanhThu: { $cond: [
+            { $isArray: '$chiTietSanPham' },
+            { $map: { input: '$chiTietSanPham', as: 'dong', in: {
+              ncc: '$$dong.ncc',
+              doanhThu: { $multiply: [
+                { $convert: { input: '$$dong.giaBan', to: 'double', onError: 0, onNull: 0 } },
+                { $convert: { input: '$$dong.soLuong', to: 'double', onError: 0, onNull: 0 } }
+              ] }
+            } } },
+            [{ ncc: '$NCC', doanhThu: orderMoneyExpression('Thành Tiền') }]
+          ] }
+        } },
+        { $unwind: '$dongDoanhThu' },
+        { $group: { _id: { $ifNull: ['$dongDoanhThu.ncc', 'Khác'] }, doanhThu: { $sum: '$dongDoanhThu.doanhThu' }, soLuong: { $sum: 1 } } },
+        { $sort: { doanhThu: -1, _id: 1 } }
+      ]).option({ maxTimeMS: 15000 })
     ]);
     const chuanHoa = (item = {}) => {
       const doanhThu = Number(item.doanhThu || 0);
@@ -1412,11 +1828,43 @@ app.get('/api/orders/dashboard', requirePermission('view_orders'), async (req, r
       if (coQuyenTaiChinh) Object.assign(ketQua, { chiPhi, loiNhuan: doanhThu - chiPhi, daThu: Number(item.daThu || 0), congNo: Number(item.congNo || 0) });
       return ketQua;
     };
+    const coCauTrangThaiThang = { hoanThanh: 0, daKichHoat: 0, dangXuLy: 0, daHuy: 0 };
+    thongKeTrangThaiThang.forEach(item => {
+      if (item && Object.prototype.hasOwnProperty.call(coCauTrangThaiThang, item._id)) {
+        coCauTrangThaiThang[item._id] += Number(item.soLuong || 0);
+      }
+    });
+    const nccMap = new Map();
+    thongKeNccThang.forEach(item => {
+      const tenNcc = String(item?._id || 'Khác').trim() || 'Khác';
+      const hienTaiNcc = nccMap.get(tenNcc) || { ncc: tenNcc, doanhThu: 0, soLuong: 0 };
+      hienTaiNcc.doanhThu += Number(item?.doanhThu || 0);
+      hienTaiNcc.soLuong += Number(item?.soLuong || 0);
+      nccMap.set(tenNcc, hienTaiNcc);
+    });
+    const danhSachNccSapXep = Array.from(nccMap.values()).sort((a, b) => (b.doanhThu - a.doanhThu) || (b.soLuong - a.soLuong) || a.ncc.localeCompare(b.ncc, 'vi'));
+    const coCauNccThang = danhSachNccSapXep.slice(0, 6).map(item => ({ ...item }));
+    if (danhSachNccSapXep.length > 6) {
+      const phanConLai = danhSachNccSapXep.slice(6);
+      const doanhThuKhac = phanConLai.reduce((tong, item) => tong + item.doanhThu, 0);
+      const soLuongKhac = phanConLai.reduce((tong, item) => tong + item.soLuong, 0);
+      if (soLuongKhac > 0 || doanhThuKhac !== 0) {
+        const mucKhac = coCauNccThang.find(item => item.ncc === 'Khác');
+        if (mucKhac) {
+          mucKhac.doanhThu += doanhThuKhac;
+          mucKhac.soLuong += soLuongKhac;
+        } else {
+          coCauNccThang.push({ ncc: 'Khác', doanhThu: doanhThuKhac, soLuong: soLuongKhac });
+        }
+      }
+    }
     const tongHopThangMap = new Map(tongHopThang.map(item => [item._id, item]));
     const tongHopNgayMap = new Map(tongHopNgay.map(item => [item._id, item]));
     const maThangNay = batDauThang.toISOString().slice(0, 7);
     const maThangTruoc = new Date(Date.UTC(hienTai.getUTCFullYear(), hienTai.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
     const soNgayTrongThang = new Date(Date.UTC(hienTai.getUTCFullYear(), hienTai.getUTCMonth() + 1, 0)).getUTCDate();
+    const thangNayChuanHoa = chuanHoa(tongHopThangMap.get(maThangNay));
+    const thangTruocChuanHoa = chuanHoa(tongHopThangMap.get(maThangTruoc));
     res.json({
       success: true,
       data: {
@@ -1428,9 +1876,17 @@ app.get('/api/orders/dashboard', requirePermission('view_orders'), async (req, r
           const ngay = new Date(Date.UTC(hienTai.getUTCFullYear(), hienTai.getUTCMonth(), index + 1)).toISOString().slice(0, 10);
           return { ngay, ...chuanHoa(tongHopNgayMap.get(ngay)) };
         }),
+        tongQuanThang: {
+          maThang: maThangNay,
+          thangNay: thangNayChuanHoa,
+          thangTruoc: thangTruocChuanHoa
+        },
+        coCauTrangThaiThang,
+        coCauNccThang,
+        capNhatLuc: new Date().toISOString(),
         loiNhuanThang: coQuyenTaiChinh ? {
-          thangNay: chuanHoa(tongHopThangMap.get(maThangNay)),
-          thangTruoc: chuanHoa(tongHopThangMap.get(maThangTruoc)),
+          thangNay: thangNayChuanHoa,
+          thangTruoc: thangTruocChuanHoa,
           theoThang: Array.from({ length: 12 }, (_, index) => {
             const thang = new Date(Date.UTC(hienTai.getUTCFullYear(), hienTai.getUTCMonth() - 11 + index, 1)).toISOString().slice(0, 7);
             return { thang, ...chuanHoa(tongHopThangMap.get(thang)) };
@@ -1537,7 +1993,7 @@ app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, re
       row.dossierFee = Number(adjustment?.dossierFee || 0);
       row.dsQui = Number(adjustment?.dsQui || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
-      row.remaining = Math.max(0, Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid);
+      row.remaining = Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid;
     });
     res.json({ success: true, data: { rows } });
   } catch (error) {
@@ -1745,7 +2201,7 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
       row.dossierFee = Number(adjustment?.dossierFee || 0);
       row.dsQui = Number(adjustment?.dsQui || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
-      row.remaining = Math.max(0, Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid);
+      row.remaining = Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid;
     });
 
     const detailPipeline = [

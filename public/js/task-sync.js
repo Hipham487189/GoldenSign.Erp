@@ -36,7 +36,7 @@
   }
 
   window.persistTasks = function () {
-    if (currentTab === 'overview') renderOverviewDashboard();
+    if (currentTab === 'overview') (window.capNhatCongViecTongQuan || renderOverviewDashboard)();
     pushChanges();
   };
 
@@ -52,7 +52,7 @@
       if (!changed) return;
       allTasks = result.data;
       synced = next;
-      if (currentTab === 'overview') renderOverviewDashboard();
+      if (currentTab === 'overview') (window.capNhatCongViecTongQuan || renderOverviewDashboard)();
       else if (currentTab === 'tasks') renderTaskManagement();
       if (document.body.classList.contains('task-kanban-docked')) renderTaskManagement();
       if (document.getElementById('taskListPopup')?.classList.contains('active')) renderTaskListPopup();

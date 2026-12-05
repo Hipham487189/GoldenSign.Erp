@@ -4,6 +4,7 @@ html body #loginScreen.login-screen {
   background: #0b1f1a; color: #f8fafc;
 }
 html body #loginScreen.login-screen.hidden { display: none; }
+#loginScreen:not(.hidden) ~ #btnQuickCreateOrder { display: none !important; }
 #loginScreen .lg-shell { position: relative; display: flex; width: 100%; min-height: 100%; align-items: center; justify-content: center; padding: 24px 16px; }
 
 #loginScreen .lg-visual {
