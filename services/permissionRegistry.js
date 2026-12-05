@@ -196,6 +196,7 @@ const API_RESOURCES = [
   ['/api/mst-lookup', 'orders'],
   ['/api/cau-hinh/cong-khai', 'dashboard'],
   ['/api/cau-hinh', 'configuration'],
+  ['/api/lich-admin', 'configuration'],
   ['/api/ai/huan-luyen', 'configuration'],
   ['/api/ai/chat', 'dashboard'],
   ['/api/sync', 'orders']
@@ -238,7 +239,9 @@ const MODEL_RESOURCES = {
   MauTaiLieu: 'orders',
   ThietLapLuongNhanVien: 'internalFinance',
   ExpenseRate: 'internalFinance',
-  SoGhiChu: 'tasks'
+  SoGhiChu: 'tasks',
+  LichAdmin: 'configuration',
+  BangLuongNhanVien: 'internalFinance'
 };
 
 const COLUMN_ALIASES = {

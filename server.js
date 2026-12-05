@@ -30,6 +30,7 @@ const SupplierPayment = require('./models/SupplierPayment');
 const SupplierDebtAdjustment = require('./models/SupplierDebtAdjustment');
 const SupplierDebtSnapshot = require('./models/SupplierDebtSnapshot');
 const EmployeePayment = require('./models/EmployeePayment');
+const ExpenseRate = require('./models/ExpenseRate');
 const AiHuanLuyenGoku = require('./models/AiHuanLuyenGoku');
 const aiHuanLuyenRoutes = require('./routes/ai-huan-luyen');
 const { requireAuth, requireAdmin, requirePermission, requireApiPermission, yeuCauCongCu } = require('./middleware/auth');
@@ -180,6 +181,7 @@ app.use('/api/ai/huan-luyen', requireAuth, requireAdmin, aiHuanLuyenRoutes);
 app.use('/api/cau-hinh', requireAuth, cauHinhRoutes);
 app.use('/api/tokens', requireAuth, require('./routes/tokens'));
 app.use('/api/loi-nhuan', requireAuth, require('./routes/loi-nhuan'));
+app.use('/api/lich-admin', requireAuth, requireAdmin, require('./routes/lich-admin'));
 app.use('/api/contracts', requireAuth, require('./routes/contracts'));
 
 app.post('/api/ai/chat', requireAuth, async (req, res) => {
@@ -275,12 +277,13 @@ app.post('/api/ai/chat', requireAuth, async (req, res) => {
       input: prompt
     });
     const { answer, action: parsedAction } = tachHanhDongTuPhanHoi(rawAnswer);
-    const action = chuanHoaActionTuNguCanh(parsedAction, {
+    const rawAction = chuanHoaActionTuNguCanh(parsedAction, {
       smartContext,
       message,
       ngayHienTai,
       canViewFinancials
     });
+    const action = rawAction?.type === 'create_lich_admin' && !isAdmin ? null : rawAction;
     return res.json({ success: true, answer, action, model });
   } catch (error) {
     res.status(error.statusCode || 500).json({ success: false, message: error.message || 'Không thể kết nối AI.' });
@@ -1941,6 +1944,34 @@ async function chiAdminCongNoNcc(req, res, next) {
 
 app.use('/api/orders/ncc-debts', chiAdminCongNoNcc);
 
+function laNccOneCa(tenNcc) {
+  return String(tenNcc || '').trim().toUpperCase().replace(/\s+/g, '') === 'ONE-CA';
+}
+
+async function layDonGiaPhiTamGiuHsOne(query = {}) {
+  const danhSach = await ExpenseRate.find({
+    tenChiPhiKey: { $in: ['phí tạm giữ hs one', 'phí tạm giũ hs one'] }
+  }).select('donGia tuNgay denNgay').sort({ tuNgay: -1 }).limit(50).lean();
+  if (!danhSach.length) return 0;
+
+  let ngayThamChieu = new Date();
+  if (query.toDate) {
+    const d = new Date(String(query.toDate));
+    if (!Number.isNaN(d.getTime())) ngayThamChieu = d;
+  } else if (query.year && String(query.year).toUpperCase() !== 'ALL') {
+    const nam = Number.parseInt(query.year, 10);
+    if (Number.isInteger(nam)) {
+      const thang = query.month && String(query.month).toUpperCase() !== 'ALL' ? Number.parseInt(query.month, 10) : 12;
+      if (Number.isInteger(thang) && thang >= 1 && thang <= 12) {
+        ngayThamChieu = new Date(Date.UTC(nam, thang, 0, 23, 59, 59, 999));
+      }
+    }
+  }
+
+  const mucPhi = danhSach.find(item => item.tuNgay <= ngayThamChieu && (!item.denNgay || item.denNgay >= ngayThamChieu)) || danhSach[0];
+  return Number(mucPhi?.donGia || 0);
+}
+
 app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, res) => {
   try {
     const accessUser = await getAccessUser(req);
@@ -1987,10 +2018,14 @@ app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, re
     ]).option({ maxTimeMS: 20000 }) : [];
     const thanhToanTheoNcc = new Map(thanhToan.map(item => [item._id, item.paid]));
     const periodKey = getNccDebtPeriodKey(req.query);
-    const adjustments = await SupplierDebtAdjustment.find({ periodKey }).lean();
+    const [adjustments, donGiaTamGiuHsOne] = await Promise.all([
+      SupplierDebtAdjustment.find({ periodKey }).lean(),
+      layDonGiaPhiTamGiuHsOne(req.query)
+    ]);
     const adjustmentsBySupplier = new Map(adjustments.map(item => [item.supplier, item]));
     rows.forEach(row => {
       const adjustment = adjustmentsBySupplier.get(row.ncc || 'Khác');
+      row.dossierHold = laNccOneCa(row.ncc) ? Math.round(Number(row.count || 0) * donGiaTamGiuHsOne) : 0;
       row.dossierFee = Number(adjustment?.dossierFee || 0);
       row.dsQui = Number(adjustment?.dsQui || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
@@ -2033,6 +2068,7 @@ app.post('/api/orders/ncc-debts/snapshots', requireAuth, requirePermission('mana
         newCount: number(item.newCount),
         cost: number(item.cost),
         tokenHold: number(item.tokenHold),
+        dossierHold: number(item.dossierHold),
         dossierFee: number(item.dossierFee),
         dsQui: number(item.dsQui),
         paid: number(item.paid),
@@ -2195,10 +2231,14 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
     ]).option({ maxTimeMS: 20000 });
     const thanhToanTheoNcc = new Map(thanhToan.map(item => [item._id, item.paid]));
     const periodKey = getNccDebtPeriodKey(req.query);
-    const adjustments = await SupplierDebtAdjustment.find({ periodKey }).lean();
+    const [adjustments, donGiaTamGiuHsOne] = await Promise.all([
+      SupplierDebtAdjustment.find({ periodKey }).lean(),
+      layDonGiaPhiTamGiuHsOne(req.query)
+    ]);
     const adjustmentsBySupplier = new Map(adjustments.map(item => [item.supplier, item]));
     rows.forEach(row => {
       const adjustment = adjustmentsBySupplier.get(row.ncc || 'Khác');
+      row.dossierHold = laNccOneCa(row.ncc) ? Math.round(Number(row.count || 0) * donGiaTamGiuHsOne) : 0;
       row.dossierFee = Number(adjustment?.dossierFee || 0);
       row.dsQui = Number(adjustment?.dsQui || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);

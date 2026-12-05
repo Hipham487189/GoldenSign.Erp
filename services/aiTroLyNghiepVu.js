@@ -13,7 +13,8 @@ const ALLOWED_ACTION_TYPES = new Set([
   'create_giao_nhan',
   'advance_giao_nhan',
   'create_invoice',
-  'create_task'
+  'create_task',
+  'create_lich_admin'
 ]);
 
 const STOP_WORDS = new Set([
@@ -41,10 +42,13 @@ function layThongTinNgayHienTaiVn(thoiDiem = new Date()) {
   const nam = vnDate.getUTCFullYear();
   const thang = String(vnDate.getUTCMonth() + 1).padStart(2, '0');
   const ngay = String(vnDate.getUTCDate()).padStart(2, '0');
+  const gio = String(vnDate.getUTCHours()).padStart(2, '0');
+  const phut = String(vnDate.getUTCMinutes()).padStart(2, '0');
   const thu = TEN_THU_VN[vnDate.getUTCDay()] || '';
   return {
     ngayVn: `${ngay}/${thang}/${nam}`,
     ngayIso: `${nam}-${thang}-${ngay}`,
+    gioVn: `${gio}:${phut}`,
     thu
   };
 }
@@ -902,7 +906,7 @@ function xayDungPromptTroLy({
     'TUYỆT ĐỐI chỉ sử dụng dữ liệu được cung cấp trong ngữ cảnh; không tự bịa mã đơn, MST, số tiền, ngày tháng hoặc ID.',
     '- Khi context có "orderStats", BẮT BUỘC dùng số liệu trong "orderStats" (khoangThoiGian, tongSoDon, theoTinhTrang, theoNhanVien, donMoiNhat) để trả lời câu hỏi thống kê/số lượng đơn hàng; không đếm theo mảng "orders" rỗng hoặc danh sách cục bộ.',
     '',
-    `THỜI GIAN HIỆN TẠI (MÚI GIỜ VIỆT NAM UTC+7): ${ngayHienTai.thu}, ngày ${ngayHienTai.ngayVn} (ISO: ${ngayHienTai.ngayIso}).`,
+    `THỜI GIAN HIỆN TẠI (MÚI GIỜ VIỆT NAM UTC+7): ${ngayHienTai.thu}, ngày ${ngayHienTai.ngayVn} lúc ${ngayHienTai.gioVn || '09:00'} (ISO: ${ngayHienTai.ngayIso}).`,
     `- Khi tạo đơn hàng ("ngayDangKy"), phiếu giao nhận ("ngayGui") hoặc UNC ("ngayThanhToan") mà người dùng KHÔNG nêu ngày cụ thể, BẮT BUỘC dùng đúng ngày hiện tại ở trên (${ngayHienTai.ngayVn} hoặc ${ngayHienTai.ngayIso} cho UNC).`,
     '- Không bao giờ tự đoán năm cũ/năm sai hoặc dùng ngày khác với thời gian hệ thống đã cung cấp.',
     '',
@@ -951,6 +955,13 @@ function xayDungPromptTroLy({
     '   Chỉ xuất khi xác định được duy nhất 1 đơn hàng từ dữ liệu.',
     '9) "create_task" (Giao việc / tạo ghi chú công việc):',
     '   data: {"title":"...","description":"...","owner":"...","due":"YYYY-MM-DD hoặc để trống","priority":"Cao|Trung bình|Thấp"}',
+    '10) "create_lich_admin" (Thêm sự kiện/lịch hẹn vào Lịch Admin — CHỈ xuất khi người dùng hiện tại có Vai trò là Admin):',
+    '   data: {"tieuDe":"...","ngayBatDau":"YYYY-MM-DDTHH:mm:00+07:00","ngayKetThuc":"YYYY-MM-DDTHH:mm:00+07:00 hoặc null","caNgay":false,"danhMuc":"hop|cong_viec|khach_hang|tai_chinh|ca_nhan|khac","mucDo":"binh_thuong|quan_trong|khan_cap","nhacTruocPhut":15,"diaDiem":"...","moTa":"..."}',
+    '   Quy tắc Lịch Admin:',
+    '   - Bắt buộc: tieuDe và ngayBatDau (ISO 8601 có múi giờ +07:00). Nếu người dùng nói "hôm nay", "ngày mai", "thứ 2 tới", "sáng mai 9h", "chiều 14h30", hãy tính chính xác ngày giờ theo THỜI GIAN HIỆN TẠI UTC+7; nếu chỉ nêu ngày mà không nêu giờ thì mặc định 09:00 (hoặc caNgay: true nếu nói "cả ngày").',
+    '   - danhMuc: "hop" (họp, trao đổi, gặp mặt), "khach_hang" (gặp/chăm sóc khách hàng), "tai_chinh" (thu chi, công nợ, thanh toán, thuế), "ca_nhan" (việc riêng), "cong_viec" (mặc định nếu không rõ), "khac".',
+    '   - nhacTruocPhut chỉ nhận một trong các số: -1 (không nhắc), 0 (đúng giờ), 5, 10, 15 (mặc định), 30, 60 (1 giờ), 120 (2 giờ), 1440 (1 ngày), 2880 (2 ngày).',
+    '   - Nếu người dùng KHÔNG phải Admin mà yêu cầu thêm Lịch Admin, không xuất action và trả lời lịch sự rằng chỉ Admin mới có quyền thêm Lịch Admin.',
     '',
     'Lịch sử hội thoại gần đây:',
     lichSuText,
@@ -1065,6 +1076,38 @@ function chuanHoaActionTuNguCanh(
     if (!String(data.ngayThanhToan || '').trim()) {
       data.ngayThanhToan = ngayHienTai.ngayIso;
     }
+  } else if (action.type === 'create_lich_admin') {
+    const chuanHoaNgayGioVn = (raw, macDinhGio = '09:00') => {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return `${s}T${macDinhGio}:00+07:00`;
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return `${s}:00+07:00`;
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(s)) return `${s}+07:00`;
+      return s;
+    };
+    const CAC_DANH_MUC_LICH = new Set(['hop', 'cong_viec', 'khach_hang', 'tai_chinh', 'ca_nhan', 'khac']);
+    const CAC_MUC_DO_LICH = new Set(['binh_thuong', 'quan_trong', 'khan_cap']);
+    const CAC_MOC_NHAC_LICH = new Set([-1, 0, 5, 10, 15, 30, 60, 120, 1440, 2880]);
+
+    data.tieuDe = String(data.tieuDe || '').trim().slice(0, 200);
+    data.caNgay = Boolean(data.caNgay);
+    data.ngayBatDau = chuanHoaNgayGioVn(data.ngayBatDau, data.caNgay ? '00:00' : '09:00') || `${ngayHienTai.ngayIso}T09:00:00+07:00`;
+    if (data.ngayKetThuc) {
+      const ketThucChuan = chuanHoaNgayGioVn(data.ngayKetThuc, data.caNgay ? '23:59' : '10:00');
+      const dBatDau = new Date(data.ngayBatDau);
+      const dKetThuc = new Date(ketThucChuan);
+      data.ngayKetThuc = !Number.isNaN(dKetThuc.getTime()) && !Number.isNaN(dBatDau.getTime()) && dKetThuc >= dBatDau
+        ? ketThucChuan
+        : null;
+    } else {
+      data.ngayKetThuc = null;
+    }
+    data.danhMuc = CAC_DANH_MUC_LICH.has(String(data.danhMuc || '')) ? String(data.danhMuc) : 'cong_viec';
+    data.mucDo = CAC_MUC_DO_LICH.has(String(data.mucDo || '')) ? String(data.mucDo) : 'binh_thuong';
+    const phut = Number(data.nhacTruocPhut);
+    data.nhacTruocPhut = Number.isInteger(phut) && CAC_MOC_NHAC_LICH.has(phut) ? phut : 15;
+    data.diaDiem = String(data.diaDiem || '').trim().slice(0, 300);
+    data.moTa = String(data.moTa || '').trim().slice(0, 3000);
   }
 
   return { ...action, data };

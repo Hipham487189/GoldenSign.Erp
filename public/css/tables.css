@@ -727,3 +727,82 @@ html[data-theme] body #mainContainerBox table.congno-ncc-table .congno-ncc-goi {
   .hoso-submit-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hoso-submit-section { padding: 0.75rem; }
 }
+
+/* Group NCC trong bảng Công Nợ Nhà Cung Cấp */
+.ncc-debt-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.ncc-group-row td {
+  background: rgba(20, 184, 166, 0.1);
+  font-weight: 700;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+body.light-mode .ncc-group-row td {
+  background: rgba(15, 118, 110, 0.06);
+}
+.ncc-group-row td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.ncc-group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--text-main);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ncc-group-toggle:hover {
+  color: var(--primary);
+}
+.ncc-group-caret {
+  color: var(--primary);
+  font-size: 0.75rem;
+  width: 14px;
+  text-align: center;
+}
+.ncc-group-name {
+  color: var(--text-main);
+  font-weight: 700;
+}
+.ncc-group-count {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.ncc-group-child td {
+  background: rgba(255, 255, 255, 0.02);
+}
+body.light-mode .ncc-group-child td {
+  background: rgba(15, 23, 42, 0.018);
+}
+.ncc-group-child td:first-child {
+  box-shadow: inset 3px 0 0 rgba(20, 184, 166, 0.28);
+  color: var(--text-subtle);
+  font-size: 0.8rem;
+}
+.ncc-group-child td:nth-child(2) {
+  padding-left: 1.6rem;
+}
+.ncc-group-child.is-last-child td {
+  border-bottom: 1px solid var(--border-strong);
+}
+.ncc-group-child.is-collapsed {
+  display: none;
+}
+.ncc-group-row .ncc-debt-remaining-value {
+  color: #60a5fa !important;
+  font-weight: 800 !important;
+  font-size: 0.92rem;
+}
+body.light-mode .ncc-group-row .ncc-debt-remaining-value {
+  color: #1d4ed8 !important;
+}

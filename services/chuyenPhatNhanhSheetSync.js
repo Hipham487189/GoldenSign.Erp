@@ -125,6 +125,7 @@ module.exports = {
   dongBoChuyenPhatNhanh,
   batDongBoChuyenPhatNhanh,
   layTinhTrangDongBo,
+  chuanHoaTimKiem,
   chuanHoaNgay,
   tinhThoiGianChoLanDongBo,
   taoMaGiaoNhan,

@@ -4039,7 +4039,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <link rel="stylesheet" href="public/css/components.css?v=goku-quick-2">
   <link rel="stylesheet" href="public/css/forms.css">
   <link rel="stylesheet" href="public/css/cards.css">
-  <link rel="stylesheet" href="public/css/tables.css?v=unc-dup-1">
+  <link rel="stylesheet" href="public/css/tables.css?v=ncc-group-4">
   <link rel="stylesheet" href="public/css/feedback.css">
 <link rel="stylesheet" href="public/css/login.css?v=login-hide-quick-1">
   <link rel="stylesheet" href="public/css/theme-executive.css">
@@ -4055,6 +4055,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/system-config.css?v=1">
 <link rel="stylesheet" href="public/css/tong-quan.css?v=tq-3">
 <link rel="stylesheet" href="public/css/loi-nhuan.css?v=ln-1">
+<link rel="stylesheet" href="public/css/lich-admin.css?v=la-1">
+<link rel="stylesheet" href="public/css/quan-ly-luong.css?v=qll-1">
 </head>
 <body>
 
@@ -4270,6 +4272,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       <li class="sidebar-item active" id="menu-overview" onclick="switchTab('overview')"><i class="fa-solid fa-chart-pie"></i> <span>Bảng Điều Khiển</span></li>
       <li class="sidebar-item" id="menu-dashboard" onclick="switchTab('dashboard')"><i class="fa-solid fa-chart-line"></i> <span>Dashboard</span></li>
       <li class="sidebar-item" id="menu-loi-nhuan" onclick="switchTab('loi-nhuan')"><i class="fa-solid fa-sack-dollar"></i> <span>Lợi Nhuận Công Ty</span></li>
+      <li class="sidebar-item" id="menu-lich-admin" onclick="switchTab('lich-admin')"><i class="fa-solid fa-calendar-days"></i> <span>Lịch Admin</span></li>
       <li class="sidebar-item" id="menu-tasks" onclick="switchTab('tasks')"><i class="fa-solid fa-list-check"></i> <span>Phân Công & Tiến Độ</span></li>
       <li class="sidebar-section-label" role="button" tabindex="0">Quản Lý Chung</li>
       <li class="sidebar-item" id="menu-giao-nhan" onclick="switchTab('giao-nhan')"><i class="fa-solid fa-truck-fast"></i> <span>Giao Nhận</span></li>
@@ -5520,7 +5523,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     const SAVED_TAB_KEY = 'datags_current_tab';
     function getSavedTab() {
       const saved = localStorage.getItem(SAVED_TAB_KEY);
-      const validTabs = ['overview', 'dashboard', 'loi-nhuan', 'orders', 'products', 'customer-debts', 'ncc-debts', 'tasks', 'giao-nhan', 'customers', 'employees', 'notifications', 'hoso', 'support-documents', 'supplier-payments', 'chat', 'tools', 'roles', 'users'];
+      const validTabs = ['overview', 'dashboard', 'loi-nhuan', 'lich-admin', 'orders', 'products', 'customer-debts', 'ncc-debts', 'tasks', 'giao-nhan', 'customers', 'employees', 'notifications', 'hoso', 'support-documents', 'supplier-payments', 'chat', 'tools', 'roles', 'users'];
       return (saved && validTabs.includes(saved)) ? saved : 'overview';
     }
     function saveTab(tab) {
@@ -6076,7 +6079,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const permissions = role.permissions || [];
       return permissions.includes('view_company_profit') || permissions.includes('manage_company_profit');
     }
-    function applyMenuPermissions() { const permissions = currentUser?.role?.permissions || []; const menuRules = { 'menu-orders': 'view_orders', 'menu-giao-nhan': 'view_orders', 'menu-contracts': 'view_orders', 'menu-quotes': 'view_orders', 'menu-debts': 'view_debts', 'menu-ncc-debts': 'view_debts', 'menu-tokens': 'view_internal_finance', 'menu-unc-management': 'view_debts', 'menu-employees': 'view_employees', 'menu-customers': 'view_customers', 'menu-notifications': 'view_notifications', 'menu-access': 'manage_users' }; Object.entries(menuRules).forEach(([menuId, permission]) => { const menu = document.getElementById(menuId); if (menu) menu.style.display = permissions.includes(permission) ? '' : 'none'; }); const menuCongCu = document.getElementById('menu-tools'); if (menuCongCu) menuCongCu.style.display = duocXemMenuCongCu() ? '' : 'none'; const customerDebtMenu = document.getElementById('menu-customer-debts'); const role = currentUser?.role; const tokenActions = role?.accessControl?.resources?.internalFinance?.actions || []; const tokenMenu = document.getElementById('menu-tokens'); if (tokenMenu) tokenMenu.style.display = role?.name === 'Admin' || permissions.includes('view_internal_finance') || permissions.includes('manage_internal_finance') || tokenActions.includes('view') || tokenActions.includes('edit') ? '' : 'none'; const loiNhuanMenu = document.getElementById('menu-loi-nhuan'); if (loiNhuanMenu) loiNhuanMenu.style.display = coQuyenXemLoiNhuan() ? '' : 'none'; const canViewOwnDebt = Boolean(currentUser?.employee?.name && (role?.dataScopes?.orders === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(role?.name))); const uncMenu = document.getElementById('menu-unc-management'); if (uncMenu && canViewOwnDebt && permissions.includes('view_orders')) uncMenu.style.display = ''; if (customerDebtMenu) customerDebtMenu.style.display = permissions.includes('view_debts') || canViewOwnDebt ? '' : 'none'; const nccMenu = document.getElementById('menu-ncc-debts'); if (nccMenu && role?.name !== 'Admin') nccMenu.style.display = 'none'; const sysCfgMenu = document.getElementById('menu-system-config'); if (sysCfgMenu) sysCfgMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; capNhatSidebarAccordion(); }
+    function applyMenuPermissions() { const permissions = currentUser?.role?.permissions || []; const menuRules = { 'menu-orders': 'view_orders', 'menu-giao-nhan': 'view_orders', 'menu-contracts': 'view_orders', 'menu-quotes': 'view_orders', 'menu-debts': 'view_debts', 'menu-ncc-debts': 'view_debts', 'menu-tokens': 'view_internal_finance', 'menu-unc-management': 'view_debts', 'menu-employees': 'view_employees', 'menu-customers': 'view_customers', 'menu-notifications': 'view_notifications', 'menu-access': 'manage_users' }; Object.entries(menuRules).forEach(([menuId, permission]) => { const menu = document.getElementById(menuId); if (menu) menu.style.display = permissions.includes(permission) ? '' : 'none'; }); const menuCongCu = document.getElementById('menu-tools'); if (menuCongCu) menuCongCu.style.display = duocXemMenuCongCu() ? '' : 'none'; const customerDebtMenu = document.getElementById('menu-customer-debts'); const role = currentUser?.role; const tokenActions = role?.accessControl?.resources?.internalFinance?.actions || []; const tokenMenu = document.getElementById('menu-tokens'); if (tokenMenu) tokenMenu.style.display = role?.name === 'Admin' || permissions.includes('view_internal_finance') || permissions.includes('manage_internal_finance') || tokenActions.includes('view') || tokenActions.includes('edit') ? '' : 'none'; const loiNhuanMenu = document.getElementById('menu-loi-nhuan'); if (loiNhuanMenu) loiNhuanMenu.style.display = coQuyenXemLoiNhuan() ? '' : 'none'; const lichAdminMenu = document.getElementById('menu-lich-admin'); if (lichAdminMenu) lichAdminMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; const gokuLichChip = document.getElementById('aiQuickChipLichAdmin'); if (gokuLichChip) gokuLichChip.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; const canViewOwnDebt = Boolean(currentUser?.employee?.name && (role?.dataScopes?.orders === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(role?.name))); const uncMenu = document.getElementById('menu-unc-management'); if (uncMenu && canViewOwnDebt && permissions.includes('view_orders')) uncMenu.style.display = ''; if (customerDebtMenu) customerDebtMenu.style.display = permissions.includes('view_debts') || canViewOwnDebt ? '' : 'none'; const nccMenu = document.getElementById('menu-ncc-debts'); if (nccMenu && role?.name !== 'Admin') nccMenu.style.display = 'none'; const sysCfgMenu = document.getElementById('menu-system-config'); if (sysCfgMenu) sysCfgMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; capNhatSidebarAccordion(); }
     function canViewColumn(table, column) { if (currentUser?.role?.name === 'Admin') return true; const roleHidden = currentUser?.role?.hiddenColumns?.[table] || []; const userHidden = currentUser?.hiddenColumns?.[table] || []; return ![...roleHidden, ...userHidden].includes(column); }
     const columnPermissionOptions = { orders: [['order','Mã đơn / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['company','Công ty / MST'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['finalCost','THỰC CÔNG NỢ CÔNG TY'],['status','Trạng thái'],['unc','UNC'],['invoice','Hóa đơn'],['qr','QR'],['actions','Hành động']], debts: [['order','Đơn hàng / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['mst','MST'],['company','Tên công ty'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['paid','Đã thanh toán'],['debt','Còn nợ'],['status','Trạng thái']] };
 
@@ -6747,6 +6750,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         overview: 'Tổng Quan',
         dashboard: 'Dashboard',
         'loi-nhuan': 'Lợi Nhuận Công Ty',
+        'lich-admin': 'Lịch Admin',
         orders: 'Quản Lý Đơn Hàng',
         'giao-nhan': 'Giao Nhận',
         products: 'Quản Lý Sản Phẩm',
@@ -6800,6 +6804,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         showAppToast('Bạn không có quyền truy cập trang Lợi Nhuận Công Ty.', 'Không có quyền');
         return;
       }
+      if (tab === 'lich-admin' && currentUser?.role?.name !== 'Admin' && !currentUser?.isSuperAdmin) {
+        showAppToast('Chỉ Admin được truy cập Lịch Admin.', 'Không có quyền');
+        return;
+      }
       closeMobileSidebar();
       if (currentTab === 'chat') window.restoreChatPage?.();
       if (tab === 'tasks' && document.body.classList.contains('task-kanban-docked')) dongGhimDanhSachCongViec(false);
@@ -6834,8 +6842,16 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         document.getElementById('mainContainerBox')?.classList.remove('loi-nhuan-page-active');
         window.huyBieuDoLoiNhuan?.();
       }
+      if (tab !== 'lich-admin') {
+        document.getElementById('mainContainerBox')?.classList.remove('lich-admin-page-active');
+        window.huyTrangLichAdmin?.();
+      }
       if (tab !== 'supplier-payments') document.getElementById('supplierPaymentActions')?.remove();
-      if (tab !== 'employees') document.getElementById('employeeHeaderAction')?.remove();
+      if (tab !== 'employees') {
+        document.getElementById('employeeHeaderAction')?.remove();
+        window.QuanLyLuong?.destroy?.();
+        employeeSubTab = 'list';
+      }
       if (tab !== 'notifications') document.getElementById('notificationHeaderAction')?.remove();
       if (tab !== 'hoso') document.getElementById('hosoHeaderAction')?.remove();
       if (tab !== 'support-documents') document.getElementById('supportDocumentsHeaderAction')?.remove();
@@ -6849,7 +6865,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.querySelector('body > .task-create-modal')?.remove();
       updateBreadcrumb(tab);
       const headerStats = document.querySelector('.page-header-stats');
-      if (headerStats) headerStats.style.display = ['overview', 'products', 'tasks', 'giao-nhan', 'tools', 'customer-debts', 'support', 'support-documents', 'supplier-payments', 'dashboard', 'loi-nhuan', 'chat', 'system-config'].includes(tab) ? 'none' : '';
+      if (headerStats) headerStats.style.display = ['overview', 'products', 'tasks', 'giao-nhan', 'tools', 'customer-debts', 'support', 'support-documents', 'supplier-payments', 'dashboard', 'loi-nhuan', 'lich-admin', 'chat', 'system-config'].includes(tab) ? 'none' : '';
       document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
       const mucChon = document.getElementById(`menu-${tab}`);
       mucChon?.classList.add('active');
@@ -6923,6 +6939,16 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         toolbarSection.style.display = 'none';
         paginationSection.style.display = 'none';
         await window.renderLoiNhuanCongTy?.(navigationId);
+      } else if (tab === 'lich-admin') {
+        document.getElementById('pageTitle').innerText = 'Lịch Admin';
+        document.getElementById('monthLabel').innerText = 'Lịch Công Việc';
+        document.getElementById('countLabel').innerText = 'Nhắc Hẹn';
+        btnAdd.style.display = 'none';
+        btnExport.style.display = 'none';
+        btnDownloadTemplate.style.display = 'none';
+        toolbarSection.style.display = 'none';
+        paginationSection.style.display = 'none';
+        await window.renderLichAdmin?.(navigationId);
       } else if (tab === 'chat') {
         document.getElementById('pageTitle').innerText = 'Chat Nhóm';
         document.getElementById('monthLabel').innerText = 'Trao đổi nội bộ';
@@ -7611,6 +7637,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
 
     let boHenNhacHenGhiChu = null;
+    let boHenNhacHenLichAdmin = null;
     const soGhiChu = { trang: 1, gioiHan: 20, trangThai: 'chua-hoan-thanh', danhSach: [], tongSo: 0, tongTrang: 1, dangTai: false, dangKiemTraNhacHen: false, loi: '', maYeuCau: 0 };
 
     function renderSoGhiChu() {
@@ -9451,11 +9478,42 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       if (title && !title.querySelector('.employee-modal-close')) title.insertAdjacentHTML('beforeend', '<button type="button" class="btn btn-secondary employee-modal-close" onclick="closeEmployeeForm()"><i class="fa-solid fa-xmark"></i> Thoát</button>');
       if (!form.querySelector('#employeeBankAccount')) form.querySelector('#employeeDepartment')?.closest('.form-group')?.insertAdjacentHTML('afterend', '<div class="form-group" style="margin-top:.8rem"><label class="form-label">Số Tài Khoản Ngân Hàng</label><input id="employeeBankAccount" class="form-input" placeholder="Nhập số tài khoản ngân hàng..."></div>');
     }
+    let employeeSubTab = 'list';
+    function chuyenTabNhanVien(subTab) {
+      const laAdmin = currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin;
+      employeeSubTab = laAdmin && subTab === 'salary' ? 'salary' : 'list';
+      renderEmployeeManagement();
+    }
     const renderEmployeeManagementView = renderEmployeeManagement;
     renderEmployeeManagement = function () {
       document.querySelector('body > .employee-form-panel.employee-modal')?.remove();
+      const laAdmin = currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin;
+      if (!laAdmin && employeeSubTab === 'salary') employeeSubTab = 'list';
+      const subTabBarHtml = laAdmin ? `
+        <div class="emp-subtabs" role="tablist" aria-label="Quản lý nhân viên">
+          <button type="button" class="emp-subtab-btn ${employeeSubTab === 'list' ? 'active' : ''}" onclick="chuyenTabNhanVien('list')"><i class="fa-solid fa-users"></i> Danh Sách Nhân Viên</button>
+          <button type="button" class="emp-subtab-btn ${employeeSubTab === 'salary' ? 'active' : ''}" onclick="chuyenTabNhanVien('salary')"><i class="fa-solid fa-money-check-dollar"></i> Quản Lý Lương</button>
+        </div>
+      ` : '';
+
+      if (employeeSubTab === 'salary' && laAdmin) {
+        document.getElementById('employeeHeaderAction')?.remove();
+        document.getElementById('monthLabel').innerText = 'Tổng Còn Lại Tháng';
+        document.getElementById('countLabel').innerText = 'Tổng Nhân Viên';
+        const container = document.getElementById('mainContainerBox');
+        if (!container) return;
+        container.innerHTML = `${subTabBarHtml}<div id="employeeSalaryHost"></div>`;
+        const host = document.getElementById('employeeSalaryHost');
+        if (host) window.QuanLyLuong?.render(host);
+        return;
+      }
+
+      document.getElementById('monthLabel').innerText = 'Nhân Viên Đang Hoạt Động';
+      document.getElementById('countLabel').innerText = 'Tổng Số Nhân Viên';
+      window.QuanLyLuong?.destroy?.();
       renderEmployeeManagementView();
       const container = document.getElementById('mainContainerBox');
+      if (container && subTabBarHtml) container.insertAdjacentHTML('afterbegin', subTabBarHtml);
       const form = container?.querySelector('.employee-form-panel');
       if (!container || !form) return;
       form.classList.add('employee-modal');
@@ -11532,6 +11590,109 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     let nccDebtFilterApplied = false;
     let nccDebtSummaryData = [];
+    const nccGroupExpanded = { one: false, 'ttc-huong': false, 'khanh-linh': false };
+
+    function chuanHoaTenNccNhom(tenNcc) {
+      return String(tenNcc || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    const NHOM_NCC_CONG_NO = [
+      {
+        id: 'one',
+        ten: 'Group ONE',
+        khop: ten => /(^|[^A-Z0-9])ONE([^A-Z0-9]|$)/i.test(String(ten || '').trim())
+      },
+      {
+        id: 'ttc-huong',
+        ten: 'Group TTC-Hương',
+        khop: ten => {
+          const k = chuanHoaTenNccNhom(ten);
+          return (k.includes('easy invoice') && k.includes('huong')) || /^i[\s-]*ca\s+gs$/i.test(k);
+        }
+      },
+      {
+        id: 'khanh-linh',
+        ten: 'Group Khánh Linh',
+        khop: ten => {
+          const k = String(ten || '').trim().toUpperCase().replace(/\s*-\s*/g, '-').replace(/\s+/g, ' ');
+          return ['NCCA', 'FPT', 'VIETTEL', 'WIN-CA', 'CA2', 'VIN-CA', 'EASY-CA', 'CA2-NCM', 'I-CA'].includes(k);
+        }
+      }
+    ];
+
+    function timNhomNcc(tenNcc) {
+      return NHOM_NCC_CONG_NO.find(nhom => nhom.khop(tenNcc)) || null;
+    }
+
+    function tinhTongNhomNcc(groupId) {
+      const nhom = NHOM_NCC_CONG_NO.find(n => n.id === groupId);
+      return (nccDebtSummaryData || []).reduce((acc, item) => {
+        if (!nhom || !nhom.khop(item?.ncc)) return acc;
+        acc.soNcc += 1;
+        acc.newCount += Number(item.newCount || 0);
+        acc.count += Number(item.count || 0);
+        acc.cost += Number(item.cost || 0);
+        acc.tokenHold += Number(item.tokenHold || 0);
+        acc.dossierHold += Number(item.dossierHold || 0);
+        acc.dossierFee += Number(item.dossierFee || 0);
+        acc.dsQui += Number(item.dsQui || 0);
+        acc.paid += Number(item.paid || 0);
+        acc.remaining += Number(item.remaining || 0);
+        return acc;
+      }, { soNcc: 0, newCount: 0, count: 0, cost: 0, tokenHold: 0, dossierHold: 0, dossierFee: 0, dsQui: 0, paid: 0, remaining: 0 });
+    }
+
+    function capNhatTongNhomNcc(groupId) {
+      const tong = tinhTongNhomNcc(groupId);
+      const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = `${Number(val || 0).toLocaleString('vi-VN')} đ`;
+      };
+      setTxt(`nccGroup-${groupId}-dossierFee`, tong.dossierFee);
+      setTxt(`nccGroup-${groupId}-dsQui`, tong.dsQui);
+      setTxt(`nccGroup-${groupId}-remaining`, tong.remaining);
+    }
+
+    function toggleNccGroup(groupId) {
+      nccGroupExpanded[groupId] = nccGroupExpanded[groupId] === false;
+      const expanded = nccGroupExpanded[groupId];
+      document.querySelectorAll(`.ncc-group-child[data-group-id="${groupId}"]`).forEach(tr => tr.classList.toggle('is-collapsed', !expanded));
+      document.querySelectorAll(`[data-group-icon="${groupId}"]`).forEach(icon => {
+        icon.className = `ncc-group-caret fa-solid ${expanded ? 'fa-chevron-down' : 'fa-chevron-right'}`;
+      });
+      capNhatNutMoTatCaGroup();
+    }
+
+    function capNhatNutMoTatCaGroup() {
+      const btn = document.getElementById('nccToggleAllGroupsBtn');
+      if (!btn) return;
+      const groupRows = Array.from(document.querySelectorAll('.ncc-group-row[data-group-id]'));
+      const conDong = groupRows.some(r => nccGroupExpanded[r.dataset.groupId] === false);
+      btn.innerHTML = conDong
+        ? '<i class="fa-solid fa-angles-down"></i> Mở tất cả Group'
+        : '<i class="fa-solid fa-angles-up"></i> Thu gọn tất cả';
+    }
+
+    function toggleAllNccGroups() {
+      const groupIds = Array.from(document.querySelectorAll('.ncc-group-row[data-group-id]')).map(r => r.dataset.groupId);
+      if (!groupIds.length) return;
+      const moTatCa = groupIds.some(id => nccGroupExpanded[id] === false);
+      groupIds.forEach(id => {
+        nccGroupExpanded[id] = moTatCa;
+        document.querySelectorAll(`.ncc-group-child[data-group-id="${id}"]`).forEach(tr => tr.classList.toggle('is-collapsed', !moTatCa));
+        document.querySelectorAll(`[data-group-icon="${id}"]`).forEach(icon => {
+          icon.className = `ncc-group-caret fa-solid ${moTatCa ? 'fa-chevron-down' : 'fa-chevron-right'}`;
+        });
+      });
+      capNhatNutMoTatCaGroup();
+    }
 
     function renderNccDebtManagement() {
       const searchValue = document.getElementById('nccDebtSearch')?.value || '';
@@ -11539,7 +11700,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const totalCost = nccDebtSummaryData.reduce((sum, item) => sum + Number(item.cost || 0), 0);
         document.getElementById('currentMonthRevenue').innerText = `${totalCost.toLocaleString('vi-VN')} đ`;
         document.getElementById('totalOrdersCount').innerText = `${nccDebtSummaryData.length} NCC`;
-        const summaryRows = nccDebtSummaryData.map((item, index) => {
+
+        const taoDongNcc = (item, index, sttText, groupId = '', isLastChild = false) => {
           const cost = Number(item.cost || 0);
           const tokenHold = Number(item.tokenHold || 0);
           const dossierHold = Number(item.dossierHold || 0);
@@ -11547,9 +11709,45 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           const dsQui = Number(item.dsQui || 0);
           const paid = Number(item.paid || 0);
           const remaining = Number(item.remaining || 0);
-          return `<tr><td style="text-align:center;">${index + 1}</td><td><span class="cell-main">${escapeHtml(item.ncc || 'Khác')}</span></td><td style="text-align:center;">${Number(item.newCount || 0)}/${Number(item.count || 0)}</td><td style="text-align:right;color:#f43f5e;font-weight:bold;">${cost.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tokenHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${dossierHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dossierFee}" aria-label="Phí Hồ Sơ ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dossierFee', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dsQui}" aria-label="DS Quí ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dsQui', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;color:#34d399;">${paid.toLocaleString('vi-VN')} đ</td><td id="nccDebtRemaining-${index}" class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${remaining.toLocaleString('vi-VN')} đ</td><td style="text-align:center;"><button class="btn btn-secondary" aria-label="Xem đăng ký ${escapeHtml(item.ncc || 'Khác')}" title="Xem đăng ký" style="padding:.3rem .5rem;font-size:.75rem;" onclick="loadNccRegistrationList(decodeURIComponent('${encodeURIComponent(item.ncc || 'Khác')}'))"><i class="fa-solid fa-list"></i></button></td></tr>`;
+          const isChild = Boolean(groupId);
+          const expanded = !isChild || nccGroupExpanded[groupId] !== false;
+          const cls = isChild ? `ncc-group-child${isLastChild ? ' is-last-child' : ''}${expanded ? '' : ' is-collapsed'}` : '';
+          const dataAttr = isChild ? ` data-group-id="${groupId}"` : '';
+          return `<tr class="${cls}"${dataAttr}><td style="text-align:center;">${sttText}</td><td><span class="cell-main">${escapeHtml(item.ncc || 'Khác')}</span></td><td style="text-align:center;">${Number(item.newCount || 0)}/${Number(item.count || 0)}</td><td style="text-align:right;color:#f43f5e;font-weight:bold;">${cost.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tokenHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${dossierHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dossierFee}" aria-label="Phí Hồ Sơ ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dossierFee', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dsQui}" aria-label="DS Quí ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dsQui', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;color:#34d399;">${paid.toLocaleString('vi-VN')} đ</td><td id="nccDebtRemaining-${index}" class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${remaining.toLocaleString('vi-VN')} đ</td><td style="text-align:center;"><button class="btn btn-secondary" aria-label="Xem đăng ký ${escapeHtml(item.ncc || 'Khác')}" title="Xem đăng ký" style="padding:.3rem .5rem;font-size:.75rem;" onclick="loadNccRegistrationList(decodeURIComponent('${encodeURIComponent(item.ncc || 'Khác')}'))"><i class="fa-solid fa-list"></i></button></td></tr>`;
+        };
+
+        const groupBuckets = new Map(NHOM_NCC_CONG_NO.map(n => [n.id, []]));
+        nccDebtSummaryData.forEach((item, index) => {
+          const nhom = timNhomNcc(item.ncc);
+          if (nhom) groupBuckets.get(nhom.id).push({ item, index });
+        });
+        const renderedGroups = new Set();
+        let sttCounter = 0;
+
+        const summaryRows = nccDebtSummaryData.map((item, index) => {
+          const nhom = timNhomNcc(item.ncc);
+          const groupEntries = nhom ? groupBuckets.get(nhom.id) : [];
+          if (nhom && groupEntries.length >= 2) {
+            if (renderedGroups.has(nhom.id)) return '';
+            renderedGroups.add(nhom.id);
+            sttCounter += 1;
+            const groupStt = sttCounter;
+            const expanded = nccGroupExpanded[nhom.id] !== false;
+            const tong = tinhTongNhomNcc(nhom.id);
+            const groupRow = `<tr class="ncc-group-row" data-group-id="${nhom.id}"><td style="text-align:center;">${groupStt}</td><td><button type="button" class="ncc-group-toggle" onclick="toggleNccGroup('${nhom.id}')"><i data-group-icon="${nhom.id}" class="ncc-group-caret fa-solid ${expanded ? 'fa-chevron-down' : 'fa-chevron-right'}"></i><span class="ncc-group-name">${escapeHtml(nhom.ten)}</span><span class="ncc-group-count">(${tong.soNcc} NCC)</span></button></td><td style="text-align:center;">${tong.newCount}/${tong.count}</td><td style="text-align:right;color:#f43f5e;font-weight:bold;">${tong.cost.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tong.tokenHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tong.dossierHold.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-dossierFee" style="text-align:right;">${tong.dossierFee.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-dsQui" style="text-align:right;">${tong.dsQui.toLocaleString('vi-VN')} đ</td><td style="text-align:right;color:#34d399;">${tong.paid.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-remaining" class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${tong.remaining.toLocaleString('vi-VN')} đ</td><td></td></tr>`;
+            const childRows = groupEntries.map((entry, subIdx) => taoDongNcc(entry.item, entry.index, '•', nhom.id, subIdx === groupEntries.length - 1)).join('');
+            return groupRow + childRows;
+          }
+          sttCounter += 1;
+          return taoDongNcc(item, index, sttCounter, '', false);
         }).join('');
-        document.getElementById('mainContainerBox').innerHTML = `<div class="overview-card" style="width:100%;"><div class="overview-card-title"><i class="fa-solid fa-building-circle-exclamation"></i> Công Nợ Thực Đóng Nhà Cung Cấp Theo Tháng</div><div class="ncc-debt-formula-note">Công thức Còn Lại = Tổng Thực Đóng NCC − Token Tạm Giữ − Phí Hồ Sơ − DS Quí − Phiếu Đã Thanh Toán Trong Kỳ (số âm thể hiện đã thanh toán vượt công nợ kỳ này).</div><div style="overflow-x:auto;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Đã Thanh Toán</th><th>Còn Lại</th><th>Thao tác</th></tr></thead><tbody>${summaryRows}</tbody></table></div><div id="nccDebtArchivePanel" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color);"></div><div id="nccRegistrationList" style="margin-top:1.2rem;"></div></div>`;
+
+        const hasAnyGroup = renderedGroups.size > 0;
+        const toggleAllBtnHtml = hasAnyGroup
+          ? '<button type="button" id="nccToggleAllGroupsBtn" class="btn btn-secondary" style="padding:.35rem .7rem;font-size:.78rem;" onclick="toggleAllNccGroups()"></button>'
+          : '';
+        document.getElementById('mainContainerBox').innerHTML = `<div class="overview-card" style="width:100%;"><div class="ncc-debt-head-row"><div class="overview-card-title" style="margin-bottom:0;"><i class="fa-solid fa-building-circle-exclamation"></i> Công Nợ Thực Đóng Nhà Cung Cấp Theo Tháng</div>${toggleAllBtnHtml}</div><div class="ncc-debt-formula-note">Công thức Còn Lại = Tổng Thực Đóng NCC − Token Tạm Giữ − Phí Hồ Sơ − DS Quí − Phiếu Đã Thanh Toán Trong Kỳ (số âm thể hiện đã thanh toán vượt công nợ kỳ này).</div><div style="overflow-x:auto;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Đã Thanh Toán</th><th>Còn Lại</th><th>Thao tác</th></tr></thead><tbody>${summaryRows}</tbody></table></div><div id="nccDebtArchivePanel" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color);"></div><div id="nccRegistrationList" style="margin-top:1.2rem;"></div></div>`;
+        if (hasAnyGroup) capNhatNutMoTatCaGroup();
         return;
       }
       const rows = getNccDebtRows();
@@ -11612,6 +11810,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         item.remaining = Number(item.cost || 0) - Number(item.tokenHold || 0) - Number(item.dossierFee || 0) - Number(item.dsQui || 0) - Number(item.paid || 0);
         const remainingCell = document.getElementById(`nccDebtRemaining-${index}`);
         if (remainingCell) remainingCell.textContent = `${item.remaining.toLocaleString('vi-VN')} đ`;
+        const nhom = timNhomNcc(item.ncc);
+        if (nhom) capNhatTongNhomNcc(nhom.id);
         showAppToast('Đã lưu điều chỉnh công nợ NCC.');
       } catch (error) {
         showAppToast(error.message, 'Lỗi lưu công nợ NCC');
@@ -16330,6 +16530,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         if (!currentUser) return;
         kiemTraNhacHenGhiChu();
         if (!boHenNhacHenGhiChu) boHenNhacHenGhiChu = window.setInterval(kiemTraNhacHenGhiChu, 60000);
+        if (currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin) {
+          window.kiemTraNhacHenLichAdmin?.();
+          if (!boHenNhacHenLichAdmin) boHenNhacHenLichAdmin = window.setInterval(() => window.kiemTraNhacHenLichAdmin?.(), 30000);
+        }
         window.refreshTasksFromServer?.();
       }, 1500);
       if (addOrderReturn) {
@@ -16706,11 +16910,13 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/support-hub.js"></script>
   <script src="public/js/employee-profile.js?v=profile-self-edit-2"></script>
   <script src="public/js/add-order-full-page.js"></script>
-  <script src="public/js/ai-agent-chat.js?v=goku-brand-3"></script>
+  <script src="public/js/ai-agent-chat.js?v=goku-brand-4"></script>
   <script src="public/js/system-config.js?v=1"></script>
   <script src="public/js/dashboard.js?v=dashboard-v2-2"></script>
   <script src="public/js/tong-quan.js?v=tq-1"></script>
   <script src="public/js/loi-nhuan.js?v=ln-1"></script>
+  <script src="public/js/lich-admin.js?v=la-1"></script>
+  <script src="public/js/quan-ly-luong.js?v=qll-1"></script>
   <button class="quick-create-order-float" id="btnQuickCreateOrder" onclick="handleQuickCreateClick(event)" onpointerdown="startQuickCreateDrag(event)" title="Kéo để di chuyển hoặc bấm để tạo đơn"><i class="fa-solid fa-bolt"></i><span>Tạo Đơn Hàng Nhanh</span></button>
   <div class="ai-chat-popup" id="aiChatPopup">
     <div class="chat-header">
@@ -16738,6 +16944,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_hoso')"><i class="fa-solid fa-folder-plus"></i><span>Nộp hồ sơ</span></button>
             <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_giao_nhan')"><i class="fa-solid fa-truck-fast"></i><span>Giao nhận</span></button>
             <button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_invoice')"><i class="fa-solid fa-file-invoice"></i><span>Xuất hóa đơn</span></button>
+            <button type="button" class="ai-quick-chip" id="aiQuickChipLichAdmin" onclick="AiAgentChat.useTemplate('create_lich_admin')"><i class="fa-solid fa-calendar-plus"></i><span>Thêm lịch</span></button>
           </div>
         </div>
       </div>

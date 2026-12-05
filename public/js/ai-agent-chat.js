@@ -13,7 +13,8 @@
     create_giao_nhan: { label: 'Tạo phiếu giao nhận', icon: 'fa-solid fa-truck-fast' },
     advance_giao_nhan: { label: 'Cập nhật giao nhận', icon: 'fa-solid fa-truck-ramp-box' },
     create_invoice: { label: 'Xuất hóa đơn', icon: 'fa-solid fa-file-invoice' },
-    create_task: { label: 'Tạo công việc', icon: 'fa-solid fa-list-check' }
+    create_task: { label: 'Tạo công việc', icon: 'fa-solid fa-list-check' },
+    create_lich_admin: { label: 'Thêm Lịch Admin', icon: 'fa-solid fa-calendar-plus' }
   };
 
   const TEMPLATES = {
@@ -22,7 +23,8 @@
     upload_unc: 'Up UNC cho đơn [Mã đơn DH...] (hãy đính kèm ảnh/PDF UNC bằng nút kẹp ghim hoặc Ctrl+V).',
     create_hoso: 'Nộp hồ sơ cho MST [MST], Công ty [Tên công ty], loại [Chữ ký số/Hóa đơn...], NCC [NCC].',
     create_giao_nhan: 'Tạo giao nhận cho khách [Tên KH], SĐT [SĐT], địa chỉ nhận [Địa chỉ], nội dung [Bàn giao token/hồ sơ...].',
-    create_invoice: 'Xuất hóa đơn cho đơn [Mã đơn DH... hoặc MST].'
+    create_invoice: 'Xuất hóa đơn cho đơn [Mã đơn DH... hoặc MST].',
+    create_lich_admin: 'Thêm lịch ngày [DD/MM/YYYY hoặc ngày mai] lúc [HH:mm]: [Tiêu đề lịch], địa điểm [Phòng họp/Meet], nhắc trước [15 phút/1 giờ].'
   };
 
   function esc(value) {
@@ -289,6 +291,25 @@
       }
     }
 
+    if (action.type === 'create_lich_admin') {
+      const dmMap = { hop: 'Họp / Trao đổi', cong_viec: 'Công việc', khach_hang: 'Khách hàng', tai_chinh: 'Tài chính / Thu chi', ca_nhan: 'Cá nhân', khac: 'Khác' };
+      const mdMap = { binh_thuong: 'Bình thường', quan_trong: 'Quan trọng', khan_cap: 'Khẩn cấp' };
+      const fmtDt = val => {
+        if (!val) return '';
+        const dt = new Date(val);
+        return Number.isNaN(dt.getTime()) ? String(val) : dt.toLocaleString('vi-VN', { hour12: false });
+      };
+      if (previewData.ngayBatDau) previewData.ngayBatDau = fmtDt(previewData.ngayBatDau);
+      if (previewData.ngayKetThuc) previewData.ngayKetThuc = fmtDt(previewData.ngayKetThuc);
+      previewData.caNgay = previewData.caNgay ? 'Có' : 'Không';
+      if (previewData.danhMuc) previewData.danhMuc = dmMap[previewData.danhMuc] || previewData.danhMuc;
+      if (previewData.mucDo) previewData.mucDo = mdMap[previewData.mucDo] || previewData.mucDo;
+      if (previewData.nhacTruocPhut !== undefined && previewData.nhacTruocPhut !== null) {
+        const p = Number(previewData.nhacTruocPhut);
+        previewData.nhacTruocPhut = p === -1 ? 'Không nhắc' : p === 0 ? 'Đúng giờ' : p >= 1440 ? `Trước ${p / 1440} ngày` : p >= 60 && p % 60 === 0 ? `Trước ${p / 60} giờ` : `Trước ${p} phút`;
+      }
+    }
+
     const entries = flattenFields(previewData);
 
     const fieldsHtml = entries.length
@@ -353,7 +374,16 @@
     orderCode: 'Mã đơn hàng',
     hoSoId: 'Mã hồ sơ',
     maPhieu: 'Mã phiếu',
-    soTien: 'Số tiền'
+    soTien: 'Số tiền',
+    tieuDe: 'Tiêu đề lịch',
+    ngayBatDau: 'Bắt đầu',
+    ngayKetThuc: 'Kết thúc',
+    caNgay: 'Cả ngày',
+    danhMuc: 'Danh mục',
+    mucDo: 'Mức độ',
+    nhacTruocPhut: 'Thông báo trước',
+    diaDiem: 'Địa điểm',
+    moTa: 'Ghi chú chi tiết'
   };
   const HIDDEN_INTERNAL_FIELDS = new Set(['sanPhamId', 'customerId', 'orderId', 'giaoNhanId']);
 
@@ -538,6 +568,31 @@
         throw new Error('Không tìm thấy trình tạo công việc.');
       }
 
+      case 'create_lich_admin': {
+        if (!isAdminUser()) {
+          throw new Error('Chỉ Admin mới có quyền thêm Lịch Admin.');
+        }
+        const nhacTruocPhut = d.nhacTruocPhut === undefined || d.nhacTruocPhut === null ? 15 : Number(d.nhacTruocPhut);
+        if (nhacTruocPhut !== -1 && 'Notification' in window && Notification.permission === 'default') {
+          try { await Notification.requestPermission(); } catch (_) {}
+        }
+        const res = await apiPostJson('/api/lich-admin', 'POST', {
+          tieuDe: d.tieuDe || '',
+          ngayBatDau: d.ngayBatDau || '',
+          ngayKetThuc: d.ngayKetThuc || null,
+          caNgay: Boolean(d.caNgay),
+          danhMuc: d.danhMuc || 'cong_viec',
+          mucDo: d.mucDo || 'binh_thuong',
+          nhacTruocPhut,
+          diaDiem: d.diaDiem || '',
+          moTa: d.moTa || ''
+        });
+        if (typeof window.renderLichAdmin === 'function' && window.currentTab === 'lich-admin') {
+          window.renderLichAdmin();
+        }
+        return `Đã thêm lịch "${res.data?.tieuDe || d.tieuDe || 'Thành công'}" vào Lịch Admin.`;
+      }
+
       default:
         throw new Error(`Tác vụ "${action.type}" chưa được hỗ trợ.`);
     }
@@ -602,7 +657,7 @@
     clearAttachment();
     const body = document.getElementById('aiChatBody');
     if (body) {
-      body.innerHTML = `<div class="goku-welcome-panel"><span class="goku-welcome-avatar"><i class="fa-solid fa-bolt"></i></span><div class="goku-welcome-card"><p>Xin chào! Tôi là <b>Goku AI</b>. Bạn muốn xử lý nhanh tác vụ nào hôm nay?</p><div class="ai-chat-quick-bar"><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_order')"><i class="fa-solid fa-cart-plus"></i><span>Nhập đơn</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('update_order')"><i class="fa-solid fa-pen-to-square"></i><span>Sửa đơn</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('upload_unc')"><i class="fa-solid fa-file-invoice-dollar"></i><span>Up UNC</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_hoso')"><i class="fa-solid fa-folder-plus"></i><span>Nộp hồ sơ</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_giao_nhan')"><i class="fa-solid fa-truck-fast"></i><span>Giao nhận</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_invoice')"><i class="fa-solid fa-file-invoice"></i><span>Xuất hóa đơn</span></button></div></div></div>`;
+      body.innerHTML = `<div class="goku-welcome-panel"><span class="goku-welcome-avatar"><i class="fa-solid fa-bolt"></i></span><div class="goku-welcome-card"><p>Xin chào! Tôi là <b>Goku AI</b>. Bạn muốn xử lý nhanh tác vụ nào hôm nay?</p><div class="ai-chat-quick-bar"><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_order')"><i class="fa-solid fa-cart-plus"></i><span>Nhập đơn</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('update_order')"><i class="fa-solid fa-pen-to-square"></i><span>Sửa đơn</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('upload_unc')"><i class="fa-solid fa-file-invoice-dollar"></i><span>Up UNC</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_hoso')"><i class="fa-solid fa-folder-plus"></i><span>Nộp hồ sơ</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_giao_nhan')"><i class="fa-solid fa-truck-fast"></i><span>Giao nhận</span></button><button type="button" class="ai-quick-chip" onclick="AiAgentChat.useTemplate('create_invoice')"><i class="fa-solid fa-file-invoice"></i><span>Xuất hóa đơn</span></button>${isAdminUser() ? '<button type="button" class="ai-quick-chip" id="aiQuickChipLichAdmin" onclick="AiAgentChat.useTemplate(\'create_lich_admin\')"><i class="fa-solid fa-calendar-plus"></i><span>Thêm lịch</span></button>' : ''}</div></div></div>`;
     }
   }
 
