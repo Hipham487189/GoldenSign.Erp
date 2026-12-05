@@ -4053,7 +4053,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/tools-menu.css">
 <link rel="stylesheet" href="public/css/ai-agent-chat.css?v=goku-brand-12">
 <link rel="stylesheet" href="public/css/system-config.css?v=1">
-<link rel="stylesheet" href="public/css/tong-quan.css?v=tq-1">
+<link rel="stylesheet" href="public/css/tong-quan.css?v=tq-3">
+<link rel="stylesheet" href="public/css/loi-nhuan.css?v=ln-1">
 </head>
 <body>
 
@@ -4242,7 +4243,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.67</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.68</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4268,6 +4269,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       <li class="sidebar-section-label" role="button" tabindex="0">Tổng Quan</li>
       <li class="sidebar-item active" id="menu-overview" onclick="switchTab('overview')"><i class="fa-solid fa-chart-pie"></i> <span>Bảng Điều Khiển</span></li>
       <li class="sidebar-item" id="menu-dashboard" onclick="switchTab('dashboard')"><i class="fa-solid fa-chart-line"></i> <span>Dashboard</span></li>
+      <li class="sidebar-item" id="menu-loi-nhuan" onclick="switchTab('loi-nhuan')"><i class="fa-solid fa-sack-dollar"></i> <span>Lợi Nhuận Công Ty</span></li>
       <li class="sidebar-item" id="menu-tasks" onclick="switchTab('tasks')"><i class="fa-solid fa-list-check"></i> <span>Phân Công & Tiến Độ</span></li>
       <li class="sidebar-section-label" role="button" tabindex="0">Quản Lý Chung</li>
       <li class="sidebar-item" id="menu-giao-nhan" onclick="switchTab('giao-nhan')"><i class="fa-solid fa-truck-fast"></i> <span>Giao Nhận</span></li>
@@ -4295,7 +4297,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.67</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.68</span></div>
     </div>
   </div>
 
@@ -5518,7 +5520,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     const SAVED_TAB_KEY = 'datags_current_tab';
     function getSavedTab() {
       const saved = localStorage.getItem(SAVED_TAB_KEY);
-      const validTabs = ['overview', 'dashboard', 'orders', 'products', 'customer-debts', 'ncc-debts', 'tasks', 'giao-nhan', 'customers', 'employees', 'notifications', 'hoso', 'support-documents', 'supplier-payments', 'chat', 'tools', 'roles', 'users'];
+      const validTabs = ['overview', 'dashboard', 'loi-nhuan', 'orders', 'products', 'customer-debts', 'ncc-debts', 'tasks', 'giao-nhan', 'customers', 'employees', 'notifications', 'hoso', 'support-documents', 'supplier-payments', 'chat', 'tools', 'roles', 'users'];
       return (saved && validTabs.includes(saved)) ? saved : 'overview';
     }
     function saveTab(tab) {
@@ -6058,7 +6060,23 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     function duocXemMenuCongCu() { const vaiTro = currentUser?.role; return Boolean(vaiTro && (vaiTro.name === 'Admin' || vaiTro.quyenCongCu?.menu !== false)); }
     function choPhepCongCu(ma) { const vaiTro = currentUser?.role; return duocXemMenuCongCu() && (vaiTro.name === 'Admin' || vaiTro.quyenCongCu?.[ma] !== false); }
-    function applyMenuPermissions() { const permissions = currentUser?.role?.permissions || []; const menuRules = { 'menu-orders': 'view_orders', 'menu-giao-nhan': 'view_orders', 'menu-contracts': 'view_orders', 'menu-quotes': 'view_orders', 'menu-debts': 'view_debts', 'menu-ncc-debts': 'view_debts', 'menu-tokens': 'view_internal_finance', 'menu-unc-management': 'view_debts', 'menu-employees': 'view_employees', 'menu-customers': 'view_customers', 'menu-notifications': 'view_notifications', 'menu-access': 'manage_users' }; Object.entries(menuRules).forEach(([menuId, permission]) => { const menu = document.getElementById(menuId); if (menu) menu.style.display = permissions.includes(permission) ? '' : 'none'; }); const menuCongCu = document.getElementById('menu-tools'); if (menuCongCu) menuCongCu.style.display = duocXemMenuCongCu() ? '' : 'none'; const customerDebtMenu = document.getElementById('menu-customer-debts'); const role = currentUser?.role; const tokenActions = role?.accessControl?.resources?.internalFinance?.actions || []; const tokenMenu = document.getElementById('menu-tokens'); if (tokenMenu) tokenMenu.style.display = role?.name === 'Admin' || permissions.includes('view_internal_finance') || permissions.includes('manage_internal_finance') || tokenActions.includes('view') || tokenActions.includes('edit') ? '' : 'none'; const canViewOwnDebt = Boolean(currentUser?.employee?.name && (role?.dataScopes?.orders === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(role?.name))); const uncMenu = document.getElementById('menu-unc-management'); if (uncMenu && canViewOwnDebt && permissions.includes('view_orders')) uncMenu.style.display = ''; if (customerDebtMenu) customerDebtMenu.style.display = permissions.includes('view_debts') || canViewOwnDebt ? '' : 'none'; const nccMenu = document.getElementById('menu-ncc-debts'); if (nccMenu && role?.name !== 'Admin') nccMenu.style.display = 'none'; const sysCfgMenu = document.getElementById('menu-system-config'); if (sysCfgMenu) sysCfgMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; capNhatSidebarAccordion(); }
+    function coQuyenXemLoiNhuan() {
+      const role = currentUser?.role;
+      if (!role) return false;
+      if (role.name === 'Admin' || currentUser?.isSuperAdmin) return true;
+      const rieng = currentUser?.quyenLoiNhuan || 'mac_dinh';
+      if (rieng === 'chan') return false;
+      if (rieng === 'xem' || rieng === 'quan_ly') return true;
+      if (role.accessControl?.version === 1) {
+        const quyTac = role.accessControl.resources?.loiNhuanCongTy;
+        if (!quyTac || quyTac.scope === 'none') return false;
+        const actions = quyTac.actions || [];
+        return actions.includes('full') || actions.includes('view') || actions.includes('export');
+      }
+      const permissions = role.permissions || [];
+      return permissions.includes('view_company_profit') || permissions.includes('manage_company_profit');
+    }
+    function applyMenuPermissions() { const permissions = currentUser?.role?.permissions || []; const menuRules = { 'menu-orders': 'view_orders', 'menu-giao-nhan': 'view_orders', 'menu-contracts': 'view_orders', 'menu-quotes': 'view_orders', 'menu-debts': 'view_debts', 'menu-ncc-debts': 'view_debts', 'menu-tokens': 'view_internal_finance', 'menu-unc-management': 'view_debts', 'menu-employees': 'view_employees', 'menu-customers': 'view_customers', 'menu-notifications': 'view_notifications', 'menu-access': 'manage_users' }; Object.entries(menuRules).forEach(([menuId, permission]) => { const menu = document.getElementById(menuId); if (menu) menu.style.display = permissions.includes(permission) ? '' : 'none'; }); const menuCongCu = document.getElementById('menu-tools'); if (menuCongCu) menuCongCu.style.display = duocXemMenuCongCu() ? '' : 'none'; const customerDebtMenu = document.getElementById('menu-customer-debts'); const role = currentUser?.role; const tokenActions = role?.accessControl?.resources?.internalFinance?.actions || []; const tokenMenu = document.getElementById('menu-tokens'); if (tokenMenu) tokenMenu.style.display = role?.name === 'Admin' || permissions.includes('view_internal_finance') || permissions.includes('manage_internal_finance') || tokenActions.includes('view') || tokenActions.includes('edit') ? '' : 'none'; const loiNhuanMenu = document.getElementById('menu-loi-nhuan'); if (loiNhuanMenu) loiNhuanMenu.style.display = coQuyenXemLoiNhuan() ? '' : 'none'; const canViewOwnDebt = Boolean(currentUser?.employee?.name && (role?.dataScopes?.orders === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(role?.name))); const uncMenu = document.getElementById('menu-unc-management'); if (uncMenu && canViewOwnDebt && permissions.includes('view_orders')) uncMenu.style.display = ''; if (customerDebtMenu) customerDebtMenu.style.display = permissions.includes('view_debts') || canViewOwnDebt ? '' : 'none'; const nccMenu = document.getElementById('menu-ncc-debts'); if (nccMenu && role?.name !== 'Admin') nccMenu.style.display = 'none'; const sysCfgMenu = document.getElementById('menu-system-config'); if (sysCfgMenu) sysCfgMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; capNhatSidebarAccordion(); }
     function canViewColumn(table, column) { if (currentUser?.role?.name === 'Admin') return true; const roleHidden = currentUser?.role?.hiddenColumns?.[table] || []; const userHidden = currentUser?.hiddenColumns?.[table] || []; return ![...roleHidden, ...userHidden].includes(column); }
     const columnPermissionOptions = { orders: [['order','Mã đơn / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['company','Công ty / MST'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['finalCost','THỰC CÔNG NỢ CÔNG TY'],['status','Trạng thái'],['unc','UNC'],['invoice','Hóa đơn'],['qr','QR'],['actions','Hành động']], debts: [['order','Đơn hàng / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['mst','MST'],['company','Tên công ty'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['paid','Đã thanh toán'],['debt','Còn nợ'],['status','Trạng thái']] };
 
@@ -6728,6 +6746,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const labels = {
         overview: 'Tổng Quan',
         dashboard: 'Dashboard',
+        'loi-nhuan': 'Lợi Nhuận Công Ty',
         orders: 'Quản Lý Đơn Hàng',
         'giao-nhan': 'Giao Nhận',
         products: 'Quản Lý Sản Phẩm',
@@ -6777,6 +6796,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         showAppToast('Chỉ Admin được truy cập Cấu Hình Hệ Thống.', 'Không có quyền');
         return;
       }
+      if (tab === 'loi-nhuan' && !coQuyenXemLoiNhuan()) {
+        showAppToast('Bạn không có quyền truy cập trang Lợi Nhuận Công Ty.', 'Không có quyền');
+        return;
+      }
       closeMobileSidebar();
       if (currentTab === 'chat') window.restoreChatPage?.();
       if (tab === 'tasks' && document.body.classList.contains('task-kanban-docked')) dongGhimDanhSachCongViec(false);
@@ -6807,6 +6830,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           dashboardCharts = [];
         }
       }
+      if (tab !== 'loi-nhuan') {
+        document.getElementById('mainContainerBox')?.classList.remove('loi-nhuan-page-active');
+        window.huyBieuDoLoiNhuan?.();
+      }
       if (tab !== 'supplier-payments') document.getElementById('supplierPaymentActions')?.remove();
       if (tab !== 'employees') document.getElementById('employeeHeaderAction')?.remove();
       if (tab !== 'notifications') document.getElementById('notificationHeaderAction')?.remove();
@@ -6822,7 +6849,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.querySelector('body > .task-create-modal')?.remove();
       updateBreadcrumb(tab);
       const headerStats = document.querySelector('.page-header-stats');
-      if (headerStats) headerStats.style.display = ['overview', 'products', 'tasks', 'giao-nhan', 'tools', 'customer-debts', 'support', 'support-documents', 'supplier-payments', 'dashboard', 'chat', 'system-config'].includes(tab) ? 'none' : '';
+      if (headerStats) headerStats.style.display = ['overview', 'products', 'tasks', 'giao-nhan', 'tools', 'customer-debts', 'support', 'support-documents', 'supplier-payments', 'dashboard', 'loi-nhuan', 'chat', 'system-config'].includes(tab) ? 'none' : '';
       document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
       const mucChon = document.getElementById(`menu-${tab}`);
       mucChon?.classList.add('active');
@@ -6886,6 +6913,16 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         toolbarSection.style.display = 'none';
         paginationSection.style.display = 'none';
         await renderDashboard(navigationId);
+      } else if (tab === 'loi-nhuan') {
+        document.getElementById('pageTitle').innerText = 'Lợi Nhuận Công Ty';
+        document.getElementById('monthLabel').innerText = 'Thực Thu & Chi Phí';
+        document.getElementById('countLabel').innerText = 'Lợi Nhuận Thực Tế';
+        btnAdd.style.display = 'none';
+        btnExport.style.display = 'none';
+        btnDownloadTemplate.style.display = 'none';
+        toolbarSection.style.display = 'none';
+        paginationSection.style.display = 'none';
+        await window.renderLoiNhuanCongTy?.(navigationId);
       } else if (tab === 'chat') {
         document.getElementById('pageTitle').innerText = 'Chat Nhóm';
         document.getElementById('monthLabel').innerText = 'Trao đổi nội bộ';
@@ -10325,13 +10362,21 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       }, 350);
     }
 
+    function nhanQuyenLoiNhuanTaiKhoan(user) {
+      if (user?.roleId?.name === 'Admin') return '<span class="phan-quyen-badge">Admin (Toàn quyền)</span>';
+      const rieng = user?.quyenLoiNhuan || 'mac_dinh';
+      if (rieng === 'quan_ly') return '<span class="phan-quyen-badge tao">Mở riêng · Quản lý</span>';
+      if (rieng === 'xem') return '<span class="phan-quyen-badge xem">Mở riêng · Chỉ xem</span>';
+      if (rieng === 'chan') return '<span class="phan-quyen-badge xoa">Đã chặn riêng</span>';
+      return '<span class="phan-quyen-badge khong">Theo vai trò</span>';
+    }
     function renderAccessManagementCu() {
       document.getElementById('currentMonthRevenue').innerText = `${danhSachVaiTro.total} vai trò`;
       document.getElementById('totalOrdersCount').innerText = `${danhSachTaiKhoan.total} tài khoản`;
       const roles = '<option value="">-- Chọn vai trò --</option>' + allRoles.map(role => `<option value="${role._id}" ${role.archivedAt ? 'disabled' : ''}>${escapeHtml(role.name)}${role.archivedAt ? ' (đã lưu trữ)' : ''}</option>`).join('');
       const employees = '<option value="">-- Chưa liên kết --</option>';
-      const rows = allUsers.length === 0 ? '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">Chưa có tài khoản nào</td></tr>' : allUsers.map(user => `<tr><td><span class="cell-main">${escapeHtml(user.username || '')}</span></td><td><span class="cell-main">${escapeHtml(user.employeeId?.name || '--')}</span><span class="cell-sub">${escapeHtml(user.employeeId?.email || '--')}</span></td><td><span class="status-badge status-yes">${escapeHtml(user.roleId?.name || '--')}</span></td><td><span class="status-badge ${user.isActive !== false ? 'status-active' : 'status-no'}">${user.isActive !== false ? 'Đang hoạt động' : 'Đang khóa'}</span></td><td><button class="btn btn-secondary notification-action-btn" onclick="editUser('${user._id}')"><i class="fa-solid fa-pen"></i></button> <button class="btn btn-danger notification-action-btn" onclick="deleteUser('${user._id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
-      document.getElementById('mainContainerBox').innerHTML = `<div class="access-management"><div class="access-form-panel"><div class="section-card-title"><i class="fa-solid fa-user-lock"></i> <span id="userFormTitle">Tạo Tài Khoản</span></div><div class="form-group"><label class="form-label">Tài Khoản</label><input id="userUsername" class="form-input" placeholder="Tên đăng nhập..."></div><div class="form-group" style="margin-top:.8rem"><label class="form-label">Mật Khẩu</label><input id="userPassword" type="password" class="form-input" placeholder="Nhập mật khẩu..."></div><div class="form-group" style="margin-top:.8rem"><label class="form-label">Vai Trò</label><select id="userRole" class="form-select">${roles}</select></div><div class="form-group" style="margin-top:.8rem"><label class="form-label">Nhân Viên Liên Kết</label><select id="userEmployee" class="form-select">${employees}</select><span class="cell-sub" style="margin-top:.4rem;">Liên kết theo họ tên và email trong hồ sơ nhân viên.</span></div><label class="notification-publish-toggle"><input id="userActive" type="checkbox" checked> Tài khoản đang hoạt động</label><div class="notification-form-actions"><button class="btn btn-secondary" onclick="resetUserForm()">Làm Mới</button><button class="btn btn-primary" onclick="saveUser()"><i class="fa-solid fa-floppy-disk"></i> Lưu Tài Khoản</button></div></div><div class="access-list-panel"><div class="section-card-title"><i class="fa-solid fa-shield-halved"></i> Tài Khoản & Vai Trò</div><div class="notification-table-wrap"><table><thead><tr><th>Tài Khoản</th><th>Nhân Viên / Email</th><th>Vai Trò</th><th>Trạng Thái</th><th>Thao Tác</th></tr></thead><tbody>${rows}</tbody></table></div><div class="access-role-list"><strong>Vai trò:</strong> ${allRoles.map(role => `<span class="status-badge status-no" title="${escapeHtml((role.permissions || []).join(', '))}">${escapeHtml(role.name)}</span>`).join(' ')}</div></div></div>`;
+      const rows = allUsers.length === 0 ? '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">Chưa có tài khoản nào</td></tr>' : allUsers.map(user => `<tr><td><span class="cell-main">${escapeHtml(user.username || '')}</span></td><td><span class="cell-main">${escapeHtml(user.employeeId?.name || '--')}</span><span class="cell-sub">${escapeHtml(user.employeeId?.email || '--')}</span></td><td><span class="status-badge status-yes">${escapeHtml(user.roleId?.name || '--')}</span></td><td>${nhanQuyenLoiNhuanTaiKhoan(user)}</td><td><span class="status-badge ${user.isActive !== false ? 'status-active' : 'status-no'}">${user.isActive !== false ? 'Đang hoạt động' : 'Đang khóa'}</span></td><td><button class="btn btn-secondary notification-action-btn" onclick="editUser('${user._id}')"><i class="fa-solid fa-pen"></i></button> <button class="btn btn-danger notification-action-btn" onclick="deleteUser('${user._id}')"><i class="fa-solid fa-trash"></i></button></td></tr>`).join('');
+      document.getElementById('mainContainerBox').innerHTML = `<div class="access-management"><div class="access-form-panel"><div class="section-card-title"><i class="fa-solid fa-user-lock"></i> <span id="userFormTitle">Tạo Tài Khoản</span></div><div class="form-group"><label class="form-label">Tài Khoản</label><input id="userUsername" class="form-input" placeholder="Tên đăng nhập..."></div><div class="form-group" style="margin-top:.8rem"><label class="form-label">Mật Khẩu</label><input id="userPassword" type="password" class="form-input" placeholder="Nhập mật khẩu..."></div><div class="form-group" style="margin-top:.8rem"><label class="form-label">Vai Trò</label><select id="userRole" class="form-select">${roles}</select></div><div class="form-group" style="margin-top:.8rem"><label class="form-label">Nhân Viên Liên Kết</label><select id="userEmployee" class="form-select">${employees}</select><span class="cell-sub" style="margin-top:.4rem;">Liên kết theo họ tên và email trong hồ sơ nhân viên.</span></div><div class="form-group" style="margin-top:.8rem"><label class="form-label">Quyền Trang Lợi Nhuận Công Ty (Riêng tài khoản)</label><select id="userProfitPermission" class="form-select"><option value="mac_dinh">Theo vai trò (mặc định không mở)</option><option value="xem">Mở riêng — Chỉ xem &amp; Xuất Excel</option><option value="quan_ly">Mở riêng — Toàn quyền quản lý</option><option value="chan">Chặn riêng tài khoản này</option></select><span class="cell-sub" style="margin-top:.4rem;">Cho phép mở trang Lợi Nhuận Công Ty cho riêng tài khoản này mà không cần mở cho cả vai trò.</span></div><label class="notification-publish-toggle"><input id="userActive" type="checkbox" checked> Tài khoản đang hoạt động</label><div class="notification-form-actions"><button class="btn btn-secondary" onclick="resetUserForm()">Làm Mới</button><button class="btn btn-primary" onclick="saveUser()"><i class="fa-solid fa-floppy-disk"></i> Lưu Tài Khoản</button></div></div><div class="access-list-panel"><div class="section-card-title"><i class="fa-solid fa-shield-halved"></i> Tài Khoản & Vai Trò</div><div class="notification-table-wrap"><table><thead><tr><th>Tài Khoản</th><th>Nhân Viên / Email</th><th>Vai Trò</th><th>Lợi Nhuận Cty</th><th>Trạng Thái</th><th>Thao Tác</th></tr></thead><tbody>${rows}</tbody></table></div><div class="access-role-list"><strong>Vai trò:</strong> ${allRoles.map(role => `<span class="status-badge status-no" title="${escapeHtml((role.permissions || []).join(', '))}">${escapeHtml(role.name)}</span>`).join(' ')}</div></div></div>`;
     }
     function accessControlTuVaiTro(vaiTro) {
       if (vaiTro?.accessControl?.version === 1) return JSON.parse(JSON.stringify(vaiTro.accessControl));
@@ -10596,9 +10641,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
     function editRole(id) { const role = allRoles.find(item => item._id === id); if (!role) return; editingRoleId = id; document.getElementById('roleFormTitle').textContent = 'Chỉnh Sửa Vai Trò'; document.getElementById('roleName').value = role.name || ''; document.getElementById('roleDescription').value = role.description || ''; document.getElementById('canhBaoVaiTroCu').hidden = role.accessControl?.version === 1; const policy = accessControlTuVaiTro(role); document.querySelectorAll('#roleAccessControl [data-role-resource]').forEach(input => { input.checked = Boolean(policy.resources?.[input.dataset.roleResource]?.actions?.includes(input.dataset.roleAction)); }); document.querySelectorAll('#roleAccessControl [data-role-column]').forEach(input => { const taiNguyen = input.dataset.roleColumn; const khoaCot = input.dataset.columnKey; const quyenTaiNguyen = policy.resources?.[taiNguyen]; const cacCotQuyen = quyenTaiNguyen?.columns || {}; let duocSua = false; let duocXem = false; if (Object.prototype.hasOwnProperty.call(cacCotQuyen, khoaCot)) { const quyen = cacCotQuyen[khoaCot] || []; duocSua = quyen === 'edit' || quyen.includes?.('edit') || quyen.edit; duocXem = quyen === true || quyen === 'view' || quyen.includes?.('view') || quyen.view || duocSua; } else { const thongTinCot = (permissionRegistryData?.resources?.[taiNguyen]?.columns || []).find(c => c.key === khoaCot); if (thongTinCot?.macDinhSua) { const actions = quyenTaiNguyen?.actions || []; duocSua = actions.includes('full') || actions.includes('edit'); duocXem = duocSua || actions.includes('view'); } } input.checked = Boolean(input.dataset.columnAction === 'edit' ? duocSua : duocXem); }); document.querySelectorAll('[data-role-scope]').forEach(input => { input.value = policy.resources?.[input.dataset.roleScope]?.scope || 'none'; }); }
     async function deleteRole(id) { if (!confirm('Lưu trữ vai trò này?')) return; try { const response = await fetch(`${API_AUTH_URL}/roles/${id}`, { method: 'DELETE' }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu trữ vai trò.'); editingRoleId = null; if (await loadAccessData() && currentTab === 'access') renderAccessManagement(); } catch (loi) { alert(loi.message || 'Không thể lưu trữ hoặc tải lại vai trò.'); } }
-    function resetUserForm() { editingUserId = null; document.getElementById('userFormTitle').textContent = 'Tạo Tài Khoản'; document.getElementById('userUsername').value = ''; document.getElementById('userUsername').readOnly = false; document.getElementById('userPassword').value = ''; document.querySelectorAll('#userRole option[data-hien-tai]').forEach(o => o.remove()); document.getElementById('userRole').selectedIndex = 0; document.getElementById('userEmployee').selectedIndex = 0; document.getElementById('userActive').checked = true; document.querySelectorAll('.hidden-column-permission-user').forEach(input => { input.checked = false; }); }
-    async function saveUser() { const username = document.getElementById('userUsername').value.trim(); const password = document.getElementById('userPassword').value; if (!username || (!editingUserId && !password)) return alert('Vui lòng nhập tài khoản và mật khẩu.'); const payload = { username, password, roleId: document.getElementById('userRole').value, employeeId: document.getElementById('userEmployee').value || null, isActive: document.getElementById('userActive').checked }; if (!payload.roleId) return alert('Vui lòng chọn vai trò cho tài khoản.'); const id = editingUserId; const vaiTro = allRoles.find(v => v._id === payload.roleId); if (vaiTro?.name === 'Admin' && (!id || allUsers.find(u => u._id === id)?.roleId?._id !== payload.roleId) && !confirm('Vai trò Admin có quyền quản trị hệ thống. Anh có chắc muốn cấp vai trò này?')) return; try { const response = await fetch(id ? `${API_AUTH_URL}/users/${id}` : `${API_AUTH_URL}/users`, { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu tài khoản.'); editingUserId = null; if (await loadAccessData() && currentTab === 'access') renderAccessManagement(); alert('Đã lưu tài khoản. Nhân viên nên đăng nhập lại để cập nhật vai trò.'); } catch (loi) { alert(loi.message || 'Không thể lưu hoặc tải lại tài khoản.'); } }
-    function editUser(id) { const user = allUsers.find(item => item._id === id); if (!user) return; ++maTimNhanVien; clearTimeout(boDemTimNhanVien); editingUserId = id; document.getElementById('userFormTitle').textContent = 'Chỉnh Sửa Tài Khoản'; document.getElementById('userUsername').value = user.username || ''; document.getElementById('userUsername').readOnly = true; document.getElementById('userPassword').value = ''; const chonVaiTro = document.getElementById('userRole'); chonVaiTro.querySelectorAll('option[data-hien-tai]').forEach(o => o.remove()); if (user.roleId?._id && !allRoles.some(v => v._id === user.roleId._id)) { const luaChon = new Option(`${user.roleId.name} (vai trò hiện tại)`, user.roleId._id); luaChon.dataset.hienTai = '1'; luaChon.disabled = true; chonVaiTro.add(luaChon); } chonVaiTro.value = user.roleId?._id || ''; const chon = document.getElementById('userEmployee'); chon.innerHTML = '<option value="">-- Chưa liên kết --</option>'; if (user.employeeId?._id) chon.add(new Option(`${user.employeeId.name || ''}${user.employeeId.email ? ' - ' + user.employeeId.email : ''}`, user.employeeId._id)); chon.value = user.employeeId?._id || ''; document.getElementById('userActive').checked = user.isActive !== false; }
+    function resetUserForm() { editingUserId = null; document.getElementById('userFormTitle').textContent = 'Tạo Tài Khoản'; document.getElementById('userUsername').value = ''; document.getElementById('userUsername').readOnly = false; document.getElementById('userPassword').value = ''; document.querySelectorAll('#userRole option[data-hien-tai]').forEach(o => o.remove()); document.getElementById('userRole').selectedIndex = 0; document.getElementById('userEmployee').selectedIndex = 0; const profitPerm = document.getElementById('userProfitPermission'); if (profitPerm) profitPerm.value = 'mac_dinh'; document.getElementById('userActive').checked = true; document.querySelectorAll('.hidden-column-permission-user').forEach(input => { input.checked = false; }); }
+    async function saveUser() { const username = document.getElementById('userUsername').value.trim(); const password = document.getElementById('userPassword').value; if (!username || (!editingUserId && !password)) return alert('Vui lòng nhập tài khoản và mật khẩu.'); const payload = { username, password, roleId: document.getElementById('userRole').value, employeeId: document.getElementById('userEmployee').value || null, quyenLoiNhuan: document.getElementById('userProfitPermission')?.value || 'mac_dinh', isActive: document.getElementById('userActive').checked }; if (!payload.roleId) return alert('Vui lòng chọn vai trò cho tài khoản.'); const id = editingUserId; const vaiTro = allRoles.find(v => v._id === payload.roleId); if (vaiTro?.name === 'Admin' && (!id || allUsers.find(u => u._id === id)?.roleId?._id !== payload.roleId) && !confirm('Vai trò Admin có quyền quản trị hệ thống. Anh có chắc muốn cấp vai trò này?')) return; try { const response = await fetch(id ? `${API_AUTH_URL}/users/${id}` : `${API_AUTH_URL}/users`, { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu tài khoản.'); editingUserId = null; if (await loadAccessData() && currentTab === 'access') renderAccessManagement(); alert('Đã lưu tài khoản. Nhân viên nên đăng nhập lại để cập nhật vai trò.'); } catch (loi) { alert(loi.message || 'Không thể lưu hoặc tải lại tài khoản.'); } }
+    function editUser(id) { const user = allUsers.find(item => item._id === id); if (!user) return; ++maTimNhanVien; clearTimeout(boDemTimNhanVien); editingUserId = id; document.getElementById('userFormTitle').textContent = 'Chỉnh Sửa Tài Khoản'; document.getElementById('userUsername').value = user.username || ''; document.getElementById('userUsername').readOnly = true; document.getElementById('userPassword').value = ''; const chonVaiTro = document.getElementById('userRole'); chonVaiTro.querySelectorAll('option[data-hien-tai]').forEach(o => o.remove()); if (user.roleId?._id && !allRoles.some(v => v._id === user.roleId._id)) { const luaChon = new Option(`${user.roleId.name} (vai trò hiện tại)`, user.roleId._id); luaChon.dataset.hienTai = '1'; luaChon.disabled = true; chonVaiTro.add(luaChon); } chonVaiTro.value = user.roleId?._id || ''; const chon = document.getElementById('userEmployee'); chon.innerHTML = '<option value="">-- Chưa liên kết --</option>'; if (user.employeeId?._id) chon.add(new Option(`${user.employeeId.name || ''}${user.employeeId.email ? ' - ' + user.employeeId.email : ''}`, user.employeeId._id)); chon.value = user.employeeId?._id || ''; const profitPerm = document.getElementById('userProfitPermission'); if (profitPerm) profitPerm.value = user.quyenLoiNhuan || 'mac_dinh'; document.getElementById('userActive').checked = user.isActive !== false; }
     async function deleteUser(id) { if (!confirm('Khóa tài khoản này?')) return; try { const response = await fetch(`${API_AUTH_URL}/users/${id}`, { method: 'DELETE' }); const result = await response.json(); if (!response.ok || !result.success) throw new Error(result.message || 'Không thể khóa tài khoản.'); editingUserId = null; if (await loadAccessData() && currentTab === 'access') renderAccessManagement(); } catch (loi) { alert(loi.message || 'Không thể khóa hoặc tải lại tài khoản.'); } }
 
     function resetNotificationForm() { document.getElementById('notificationFormTitle').textContent = 'Tạo Thông Báo Mới'; document.getElementById('notificationAnnouncer').value = ''; document.getElementById('notificationTitle').value = ''; document.getElementById('notificationContent').innerHTML = ''; document.getElementById('notificationPriority').value = 'normal'; document.getElementById('notificationPublished').checked = true; document.getElementById('notificationShowOnBanner').checked = false; document.getElementById('notificationAttachment').value = ''; window.editingNotificationId = null; }
@@ -16665,6 +16710,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/system-config.js?v=1"></script>
   <script src="public/js/dashboard.js?v=dashboard-v2-2"></script>
   <script src="public/js/tong-quan.js?v=tq-1"></script>
+  <script src="public/js/loi-nhuan.js?v=ln-1"></script>
   <button class="quick-create-order-float" id="btnQuickCreateOrder" onclick="handleQuickCreateClick(event)" onpointerdown="startQuickCreateDrag(event)" title="Kéo để di chuyển hoặc bấm để tạo đơn"><i class="fa-solid fa-bolt"></i><span>Tạo Đơn Hàng Nhanh</span></button>
   <div class="ai-chat-popup" id="aiChatPopup">
     <div class="chat-header">

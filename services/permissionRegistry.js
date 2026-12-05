@@ -122,6 +122,11 @@ const RESOURCES = {
   employees: { label: 'Nhân viên', actions: ACTIONS, scopeKey: 'employees' },
   debts: { label: 'Công nợ nghiệp vụ', actions: ACTIONS, scopeKey: 'debts' },
   internalFinance: { label: 'Tài chính nội bộ', actions: ACTIONS, scopeKey: 'internalFinance' },
+  loiNhuanCongTy: {
+    label: 'Lợi Nhuận Công Ty',
+    actions: ['view', 'create', 'edit', 'delete', 'export', 'configure'],
+    scopeKey: 'loiNhuanCongTy'
+  },
   notifications: { label: 'Thông báo', actions: ACTIONS, scopeKey: 'notifications' },
   tasks: { label: 'Ghi chú công việc', actions: ACTIONS, scopeKey: 'tasks' },
   support: { label: 'Hỗ trợ', actions: ACTIONS, scopeKey: 'support' },
@@ -151,7 +156,9 @@ const LEGACY_PERMISSIONS = {
   manage_roles: ['permissions:view', 'permissions:edit', 'permissions:configure'],
   manage_financials: ['internalFinance:view', 'internalFinance:edit', 'internalFinance:approve', 'internalFinance:export'],
   view_internal_finance: ['internalFinance:view', 'internalFinance:export'],
-  manage_internal_finance: ['internalFinance:create', 'internalFinance:edit', 'internalFinance:delete', 'internalFinance:approve', 'internalFinance:import']
+  manage_internal_finance: ['internalFinance:create', 'internalFinance:edit', 'internalFinance:delete', 'internalFinance:approve', 'internalFinance:import'],
+  view_company_profit: ['loiNhuanCongTy:view', 'loiNhuanCongTy:export'],
+  manage_company_profit: ['loiNhuanCongTy:view', 'loiNhuanCongTy:create', 'loiNhuanCongTy:edit', 'loiNhuanCongTy:delete', 'loiNhuanCongTy:export', 'loiNhuanCongTy:configure']
 };
 
 const API_RESOURCES = [
@@ -161,6 +168,7 @@ const API_RESOURCES = [
   ['/api/employee-payments', 'internalFinance'],
   ['/api/payments', 'internalFinance'],
   ['/api/orders/unc', 'orders'],
+  ['/api/loi-nhuan', 'loiNhuanCongTy'],
   ['/api/tokens', 'internalFinance'],
   ['/api/contracts/templates', 'orders'],
   ['/api/contracts/nccs', 'orders'],
@@ -224,6 +232,9 @@ const MODEL_RESOURCES = {
   SupplierDebtSnapshot: 'internalFinance',
   TokenKho: 'internalFinance',
   TokenGiaoDich: 'internalFinance',
+  DanhMucLoiNhuan: 'loiNhuanCongTy',
+  GiaoDichLoiNhuan: 'loiNhuanCongTy',
+  CauHinhLoiNhuan: 'loiNhuanCongTy',
   MauTaiLieu: 'orders',
   ThietLapLuongNhanVien: 'internalFinance',
   ExpenseRate: 'internalFinance',
@@ -412,6 +423,11 @@ function chinhSachApi(path, method) {
   if (taiNguyen === 'internalFinance') {
     return { taiNguyen, thaoTac: method === 'GET' ? (duongDan.includes('/export') ? 'export' : 'view') : method === 'POST' ? 'create' : method === 'DELETE' ? 'delete' : 'edit' };
   }
+  if (taiNguyen === 'loiNhuanCongTy') {
+    if (method === 'GET') return { taiNguyen, thaoTac: duongDan.includes('/export') ? 'export' : 'view' };
+    if (method === 'PUT' && duongDan.endsWith('/cau-hinh')) return { taiNguyen, thaoTac: 'configure' };
+    return { taiNguyen, thaoTac: method === 'POST' ? 'create' : method === 'DELETE' ? 'delete' : 'edit' };
+  }
   let thaoTac = method === 'GET' ? 'view' : method === 'POST' ? 'create' : method === 'DELETE' ? 'delete' : 'edit';
   if (duongDan.endsWith('/export')) thaoTac = 'export';
   else if (duongDan.includes('/import')) thaoTac = 'import';
@@ -503,4 +519,18 @@ function layDanhSachTaiNguyen() {
   ]));
 }
 
-module.exports = { RESOURCES, LEGACY_PERMISSIONS, CONG_CU, duocXemCongCu, duocDungCongCu, choPhepCongCuTheoCauHinh, loiQuyenCongCu, quyenTheoChinhSach, quyenMa, quyenCot, quyenSuaCot, cotTuongUng, phamViDuLieu, chinhSachApi, layRegistry, loiAccessControl };
+function quyenLoiNhuanTaiKhoan(userRecord, thaoTac = 'view') {
+  const vaiTro = userRecord?.roleId || userRecord?.role;
+  if (!vaiTro) return false;
+  if (vaiTro.name === 'Admin') return true;
+  const rieng = userRecord?.quyenLoiNhuan || 'mac_dinh';
+  if (rieng === 'chan') return false;
+  if (rieng === 'quan_ly') return true;
+  if (rieng === 'xem') return ['view', 'export'].includes(thaoTac);
+  if (vaiTro.accessControl?.version === 1) {
+    if (phamViDuLieu(vaiTro, 'loiNhuanCongTy') === 'none') return false;
+  }
+  return quyenTheoChinhSach(vaiTro, 'loiNhuanCongTy', thaoTac);
+}
+
+module.exports = { RESOURCES, LEGACY_PERMISSIONS, CONG_CU, duocXemCongCu, duocDungCongCu, choPhepCongCuTheoCauHinh, loiQuyenCongCu, quyenTheoChinhSach, quyenMa, quyenCot, quyenSuaCot, cotTuongUng, phamViDuLieu, chinhSachApi, layRegistry, loiAccessControl, quyenLoiNhuanTaiKhoan };

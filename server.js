@@ -179,6 +179,7 @@ const cauHinhRoutes = require('./routes/cau-hinh');
 app.use('/api/ai/huan-luyen', requireAuth, requireAdmin, aiHuanLuyenRoutes);
 app.use('/api/cau-hinh', requireAuth, cauHinhRoutes);
 app.use('/api/tokens', requireAuth, require('./routes/tokens'));
+app.use('/api/loi-nhuan', requireAuth, require('./routes/loi-nhuan'));
 app.use('/api/contracts', requireAuth, require('./routes/contracts'));
 
 app.post('/api/ai/chat', requireAuth, async (req, res) => {

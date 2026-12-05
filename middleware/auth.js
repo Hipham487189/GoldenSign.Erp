@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const { quyenMa, quyenTheoChinhSach, phamViDuLieu, chinhSachApi, duocXemCongCu, choPhepCongCuTheoCauHinh } = require('../services/permissionRegistry');
+const { quyenMa, quyenTheoChinhSach, phamViDuLieu, chinhSachApi, duocXemCongCu, choPhepCongCuTheoCauHinh, quyenLoiNhuanTaiKhoan } = require('../services/permissionRegistry');
 if (!process.env.JWT_SECRET) throw new Error('Thiếu cấu hình JWT_SECRET; máy chủ không thể khởi động an toàn.');
 const JWT_SECRET = process.env.JWT_SECRET;
 const userCache = new Map();
@@ -13,7 +13,7 @@ async function requireAuth(req, res, next) {
 		let user = cached && cached.expires > Date.now() ? cached.user : null;
 		if (!user) {
 			user = await User.findById(req.auth.userId)
-				.select('username isActive roleId employeeId doiMatKhauLuc')
+				.select('username isActive roleId employeeId doiMatKhauLuc quyenLoiNhuan')
 				.populate('roleId')
 				.populate('employeeId', 'name department isActive')
 				.lean();
@@ -58,6 +58,14 @@ function yeuCauCongCu(ma) {
 		next();
 	};
 }
+function yeuCauQuyenLoiNhuan(thaoTac = 'view') {
+	return (req, res, next) => {
+		if (!quyenLoiNhuanTaiKhoan(req.auth?.userRecord, thaoTac)) {
+			return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập chức năng Lợi Nhuận Công Ty' });
+		}
+		return next();
+	};
+}
 function requireApiPermission(req, res, next) {
 	requireAuth(req, res, () => {
 		const duongDan = req.originalUrl.split('?')[0].replace(/\/+$/, '');
@@ -66,6 +74,13 @@ function requireApiPermission(req, res, next) {
 		}
 		const chinhSach = chinhSachApi(req.originalUrl, req.method);
 		if (!chinhSach) return res.status(403).json({ success: false, message: 'API chưa được đăng ký quyền truy cập' });
+		if (chinhSach.taiNguyen === 'loiNhuanCongTy') {
+			if (!quyenLoiNhuanTaiKhoan(req.auth?.userRecord, chinhSach.thaoTac)) {
+				return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập chức năng Lợi Nhuận Công Ty' });
+			}
+			req.apiPolicy = chinhSach;
+			return next();
+		}
 		const role = req.auth?.userRecord?.roleId;
 		if (!quyenTheoChinhSach(role, chinhSach.taiNguyen, chinhSach.thaoTac)) {
 			return res.status(403).json({ success: false, message: 'Bạn không có quyền thực hiện thao tác này' });
@@ -84,4 +99,4 @@ function xoaCacheNguoiDungTheoVaiTro(roleId) {
 		if (String(cached.user?.roleId?._id || cached.user?.roleId || '') === id) userCache.delete(userId);
 	}
 }
-module.exports = { JWT_SECRET, requireAuth, requirePermission, requireAdmin, requireApiPermission, yeuCauCongCu, xoaCacheNguoiDung, xoaCacheNguoiDungTheoVaiTro };
+module.exports = { JWT_SECRET, requireAuth, requirePermission, requireAdmin, requireApiPermission, yeuCauCongCu, yeuCauQuyenLoiNhuan, xoaCacheNguoiDung, xoaCacheNguoiDungTheoVaiTro };
