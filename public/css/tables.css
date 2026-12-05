@@ -806,3 +806,119 @@ body.light-mode .ncc-group-child td {
 body.light-mode .ncc-group-row .ncc-debt-remaining-value {
   color: #1d4ed8 !important;
 }
+
+/* Phân bổ thanh toán NCC theo Group */
+.sgp-box {
+  margin-top: 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--ui-radius-md);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+.sgp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--table-th-bg);
+  border-bottom: 1px solid var(--border-color);
+}
+.sgp-head strong {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--text-main);
+}
+.sgp-sub {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.sgp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.sgp-btn {
+  padding: 0.3rem 0.6rem !important;
+  font-size: 0.74rem !important;
+  min-height: 30px !important;
+}
+.sgp-table-wrap {
+  max-height: 250px;
+  overflow-y: auto;
+}
+.sgp-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sgp-table th,
+.sgp-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.8rem;
+}
+.sgp-table th.is-num,
+.sgp-table td.is-num {
+  text-align: right;
+  white-space: nowrap;
+}
+.sgp-debt-pos {
+  color: var(--status-warning);
+  font-weight: 700;
+}
+.sgp-debt-zero {
+  color: var(--text-muted);
+}
+.sgp-fill-one {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sgp-fill-one:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+.sgp-alloc-input {
+  width: 140px;
+  text-align: right;
+  padding: 0.35rem 0.5rem !important;
+  min-height: 32px !important;
+  margin-left: auto;
+}
+.sgp-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--table-th-bg);
+  font-size: 0.8rem;
+  color: var(--text-main);
+}
+.sgp-match {
+  color: var(--status-success);
+  font-weight: 700;
+}
+.sgp-diff {
+  color: var(--status-warning);
+  font-weight: 700;
+}
+.sgp-loading,
+.sgp-error {
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.82rem;
+}
+.sgp-error {
+  color: var(--status-danger);
+}

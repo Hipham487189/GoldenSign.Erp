@@ -29,6 +29,7 @@ const SupportLog = require('./models/SupportLog');
 const SupplierPayment = require('./models/SupplierPayment');
 const SupplierDebtAdjustment = require('./models/SupplierDebtAdjustment');
 const SupplierDebtSnapshot = require('./models/SupplierDebtSnapshot');
+const UncNccTraPhi = require('./models/UncNccTraPhi');
 const EmployeePayment = require('./models/EmployeePayment');
 const ExpenseRate = require('./models/ExpenseRate');
 const AiHuanLuyenGoku = require('./models/AiHuanLuyenGoku');
@@ -183,6 +184,7 @@ app.use('/api/tokens', requireAuth, require('./routes/tokens'));
 app.use('/api/loi-nhuan', requireAuth, require('./routes/loi-nhuan'));
 app.use('/api/lich-admin', requireAuth, requireAdmin, require('./routes/lich-admin'));
 app.use('/api/contracts', requireAuth, require('./routes/contracts'));
+app.use('/api/unc-ncc-tra-phi', requireAuth, require('./routes/unc-ncc-tra-phi'));
 
 app.post('/api/ai/chat', requireAuth, async (req, res) => {
   try {
@@ -2012,16 +2014,22 @@ app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, re
       { $sort: { cost: -1, ncc: 1 } }
     ];
     const rows = await DonHang.aggregate(pipeline).option({ maxTimeMS: 20000 });
-    const thanhToan = rows.length ? await SupplierPayment.aggregate([
-      { $match: { ...boLocThanhToan, supplier: { $in: rows.map(row => row.ncc) } } },
-      { $group: { _id: '$supplier', paid: { $sum: '$amount' } } }
-    ]).option({ maxTimeMS: 20000 }) : [];
-    const thanhToanTheoNcc = new Map(thanhToan.map(item => [item._id, item.paid]));
+    const supplierNames = rows.map(row => row.ncc);
     const periodKey = getNccDebtPeriodKey(req.query);
-    const [adjustments, donGiaTamGiuHsOne] = await Promise.all([
+    const [thanhToan, nccTraPhiRows, adjustments, donGiaTamGiuHsOne] = await Promise.all([
+      rows.length ? SupplierPayment.aggregate([
+        { $match: { ...boLocThanhToan, supplier: { $in: supplierNames } } },
+        { $group: { _id: '$supplier', paid: { $sum: '$amount' } } }
+      ]).option({ maxTimeMS: 20000 }) : Promise.resolve([]),
+      rows.length ? UncNccTraPhi.aggregate([
+        { $match: { ...boLocThanhToan, trangThai: 'Đã Duyệt', supplier: { $in: supplierNames } } },
+        { $group: { _id: '$supplier', total: { $sum: '$amount' } } }
+      ]).option({ maxTimeMS: 20000 }) : Promise.resolve([]),
       SupplierDebtAdjustment.find({ periodKey }).lean(),
       layDonGiaPhiTamGiuHsOne(req.query)
     ]);
+    const thanhToanTheoNcc = new Map(thanhToan.map(item => [item._id, item.paid]));
+    const nccTraPhiTheoNcc = new Map(nccTraPhiRows.map(item => [item._id, item.total]));
     const adjustmentsBySupplier = new Map(adjustments.map(item => [item.supplier, item]));
     rows.forEach(row => {
       const adjustment = adjustmentsBySupplier.get(row.ncc || 'Khác');
@@ -2029,7 +2037,8 @@ app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, re
       row.dossierFee = Number(adjustment?.dossierFee || 0);
       row.dsQui = Number(adjustment?.dsQui || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
-      row.remaining = Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid;
+      row.nccTraPhi = Number(nccTraPhiTheoNcc.get(row.ncc) || 0);
+      row.remaining = Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid + row.nccTraPhi;
     });
     res.json({ success: true, data: { rows } });
   } catch (error) {
@@ -2072,6 +2081,7 @@ app.post('/api/orders/ncc-debts/snapshots', requireAuth, requirePermission('mana
         dossierFee: number(item.dossierFee),
         dsQui: number(item.dsQui),
         paid: number(item.paid),
+        nccTraPhi: number(item.nccTraPhi),
         remaining: number(item.remaining)
       };
     });
@@ -2225,16 +2235,22 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
       return res.status(400).json({ success: false, message: 'Không có dữ liệu công nợ NCC để xuất.' });
     }
 
-    const thanhToan = await SupplierPayment.aggregate([
-      { $match: { ...boLocThanhToan, supplier: { $in: rows.map(row => row.ncc) } } },
-      { $group: { _id: '$supplier', paid: { $sum: '$amount' } } }
-    ]).option({ maxTimeMS: 20000 });
-    const thanhToanTheoNcc = new Map(thanhToan.map(item => [item._id, item.paid]));
+    const supplierNames = rows.map(row => row.ncc);
     const periodKey = getNccDebtPeriodKey(req.query);
-    const [adjustments, donGiaTamGiuHsOne] = await Promise.all([
+    const [thanhToan, nccTraPhiRows, adjustments, donGiaTamGiuHsOne] = await Promise.all([
+      SupplierPayment.aggregate([
+        { $match: { ...boLocThanhToan, supplier: { $in: supplierNames } } },
+        { $group: { _id: '$supplier', paid: { $sum: '$amount' } } }
+      ]).option({ maxTimeMS: 20000 }),
+      UncNccTraPhi.aggregate([
+        { $match: { ...boLocThanhToan, trangThai: 'Đã Duyệt', supplier: { $in: supplierNames } } },
+        { $group: { _id: '$supplier', total: { $sum: '$amount' } } }
+      ]).option({ maxTimeMS: 20000 }),
       SupplierDebtAdjustment.find({ periodKey }).lean(),
       layDonGiaPhiTamGiuHsOne(req.query)
     ]);
+    const thanhToanTheoNcc = new Map(thanhToan.map(item => [item._id, item.paid]));
+    const nccTraPhiTheoNcc = new Map(nccTraPhiRows.map(item => [item._id, item.total]));
     const adjustmentsBySupplier = new Map(adjustments.map(item => [item.supplier, item]));
     rows.forEach(row => {
       const adjustment = adjustmentsBySupplier.get(row.ncc || 'Khác');
@@ -2242,7 +2258,8 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
       row.dossierFee = Number(adjustment?.dossierFee || 0);
       row.dsQui = Number(adjustment?.dsQui || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
-      row.remaining = Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid;
+      row.nccTraPhi = Number(nccTraPhiTheoNcc.get(row.ncc) || 0);
+      row.remaining = Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid + row.nccTraPhi;
     });
 
     const detailPipeline = [
@@ -2303,6 +2320,7 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
       { header: 'Phí Hồ Sơ', key: 'dossierFee', width: 18, style: { numFmt: '#,##0' } },
       { header: 'DS Quí', key: 'dsQui', width: 18, style: { numFmt: '#,##0' } },
       { header: 'Đã Thanh Toán', key: 'paid', width: 18, style: { numFmt: '#,##0' } },
+      { header: 'NCC Trả Phí', key: 'nccTraPhi', width: 18, style: { numFmt: '#,##0' } },
       { header: 'Còn Lại', key: 'remaining', width: 18, style: { numFmt: '#,##0' } }
     ];
     styleHeader(summarySheet);
@@ -2316,6 +2334,7 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
         dossierFee: Number(item.dossierFee || 0),
         dsQui: Number(item.dsQui || 0),
         paid: Number(item.paid || 0),
+        nccTraPhi: Number(item.nccTraPhi || 0),
         remaining: Number(item.remaining || 0)
       }).commit();
     }
@@ -3862,6 +3881,74 @@ app.post('/api/supplier-payments', requireAuth, requirePermission('manage_intern
       createdBy: req.auth?.username || 'Hệ thống'
     });
     res.status(201).json({ success: true, data: payment });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/supplier-payments/group', requireAuth, requirePermission('manage_internal_finance'), async (req, res) => {
+  try {
+    const paymentDate = String(req.body.paymentDate || '').trim();
+    const paymentPeriod = getPaymentPeriod(paymentDate, req.body.paymentPeriod);
+    if (!paymentDate || !paymentPeriod) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập ngày và kỳ thanh toán hợp lệ.' });
+    }
+
+    const rawAllocations = Array.isArray(req.body.allocations) ? req.body.allocations : [];
+    if (!rawAllocations.length || rawAllocations.length > 30) {
+      return res.status(400).json({ success: false, message: 'Danh sách phân bổ NCC không hợp lệ (1–30 NCC).' });
+    }
+
+    const allocations = rawAllocations.map(item => ({
+      supplier: String(item?.supplier || '').trim().slice(0, 160),
+      amount: Math.round(Number(item?.amount || 0))
+    }));
+    if (allocations.some(item => !item.supplier || !Number.isFinite(item.amount) || item.amount <= 0)) {
+      return res.status(400).json({ success: false, message: 'Mỗi NCC được phân bổ phải có tên và số tiền lớn hơn 0.' });
+    }
+
+    const rawImageData = String(req.body.imageData || '');
+    if (rawImageData.length > 8 * 1024 * 1024) {
+      return res.status(400).json({ success: false, message: 'Hình ảnh thanh toán không được vượt quá 8MB.' });
+    }
+    const imageName = String(req.body.imageName || '').trim();
+    const imageData = rawImageData ? await luuTepNang({ dataUrl: rawImageData, fileName: imageName || `sup-pay-${Date.now()}`, prefix: 'sup-pay' }) : '';
+
+    const groupName = String(req.body.groupName || '').trim().slice(0, 80);
+    const rawNote = String(req.body.note || '').trim();
+    const note = groupName && !rawNote.includes(`[${groupName}]`)
+      ? `[${groupName}]${rawNote ? ` ${rawNote}` : ''}`
+      : rawNote;
+
+    const employee = String(req.body.employee || '').trim();
+    const enteredBy = String(req.body.enteredBy || req.auth?.username || '').trim();
+    const paymentMethod = String(req.body.paymentMethod || '').trim();
+    const createdBy = req.auth?.username || 'Hệ thống';
+
+    const docs = allocations.map(item => ({
+      supplier: item.supplier,
+      paymentDate,
+      paymentPeriod,
+      amount: item.amount,
+      employee,
+      enteredBy,
+      paymentMethod,
+      imageData,
+      imageName,
+      note,
+      createdBy
+    }));
+
+    const created = await SupplierPayment.insertMany(docs, { ordered: true });
+    const totalAmount = allocations.reduce((sum, item) => sum + item.amount, 0);
+    res.status(201).json({
+      success: true,
+      data: {
+        createdCount: created.length,
+        totalAmount,
+        items: created
+      }
+    });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }
