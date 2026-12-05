@@ -93,11 +93,29 @@
     const select = document.getElementById('untpSupplier');
     if (!select) return;
     const cur = select.value;
-    const suppliers = [...new Set((window.allProducts || []).map(p => String(p?.NCC || '').trim()).filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b, 'vi'));
+    const list = new Set();
+    const products = (typeof allProducts !== 'undefined' && Array.isArray(allProducts))
+      ? allProducts
+      : (Array.isArray(window.allProducts) ? window.allProducts : []);
+    products.forEach(p => {
+      const name = String(p?.NCC || '').trim();
+      if (name) list.add(name);
+    });
+    const standalone = document.getElementById('standalonePaymentSupplier');
+    if (standalone) {
+      Array.from(standalone.options || []).forEach(opt => {
+        const v = String(opt.value || '').trim();
+        if (v && !v.startsWith('__GROUP__:')) list.add(v);
+      });
+    }
+    const hasNex = [...list].some(s => s.toUpperCase() === 'NEX');
+    if (!hasNex) list.add('NEX');
+
+    const suppliers = [...list].sort((a, b) => a.localeCompare(b, 'vi'));
+    const defaultNex = suppliers.find(s => s.toUpperCase() === 'NEX') || 'NEX';
     select.innerHTML = '<option value="">-- Chọn NCC chuyển tiền về --</option>'
       + suppliers.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
-    select.value = cur;
+    select.value = (cur && suppliers.includes(cur)) ? cur : defaultNex;
   }
 
   function ensureFormInModal(form) {
@@ -159,9 +177,10 @@
           </div>
         </div>
       `;
-      const historyEl = form.querySelector('#supplierPaymentHistory');
+      const modalBody = form.querySelector('.supplier-payment-modal-content') || form.querySelector('.modal-content') || form;
+      const historyEl = modalBody.querySelector('#supplierPaymentHistory');
       if (historyEl) historyEl.insertAdjacentHTML('beforebegin', html);
-      else form.insertAdjacentHTML('beforeend', html);
+      else modalBody.insertAdjacentHTML('beforeend', html);
 
       const dropzone = form.querySelector('#untpDropzone');
       const fileInput = form.querySelector('#untpFileInput');
