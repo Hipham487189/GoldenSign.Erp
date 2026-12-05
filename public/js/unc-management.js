@@ -35,7 +35,9 @@
       'Mã Giao Dịch UNC': don.phieu.maGiaoDich || '',
       phanBo: don.phieu.phanBo || [],
       daChuyenNcc: don.phieu.daChuyenNcc === true,
-      hasUncImage: don.phieu.coTep
+      hasUncImage: don.phieu.coTep,
+      canhBaoTrungUnc: don.phieu.canhBaoTrungUnc || null,
+      nccHienThi: Array.isArray(don.phieu.nccList) && don.phieu.nccList.length ? don.phieu.nccList.join(', ') : (don.NCC || '')
     }));
     return true;
   }
@@ -105,7 +107,16 @@
     const nguoiDangKy = escapeHtml(tenNguoiDangKy);
     const tenCongTy = escapeHtml(order['Tên Công Ty '] || '--');
     const mst = escapeHtml(order.MST || '--');
-    return `<tr><td>${escapeHtml(order['Mã Đơn Hàng'] || '--')}</td><td><span class="unc-customer-name">${tenKhachHang}</span><small class="unc-register-person" style="--unc-register-color:${mauDangKy}"><span aria-hidden="true"></span>${nguoiDangKy}</small></td><td><span class="unc-company-name">${tenCongTy}</span><small class="unc-mst">MST: ${mst}</small></td><td>${escapeHtml(moi ? '—' : (order.NCC || '--'))}</td><td style="text-align:right;">${Number(order['Số Tiền UNC'] || 0).toLocaleString('vi-VN')} đ</td><td><div>${escapeHtml(order['Tên File UNC'] || '--')}</div>${ckMeta}</td><td>${escapeHtml(order['Ngày Thanh Toán UNC'] ? new Date(order['Ngày Thanh Toán UNC']).toLocaleDateString('vi-VN') : '--')}<small class="cell-sub">Kỳ ${escapeHtml(order['Kỳ Thanh Toán UNC'] || '--')}</small></td><td>${escapeHtml(order['Ngày Upload UNC'] ? new Date(order['Ngày Upload UNC']).toLocaleString('vi-VN') : '--')}</td><td><span class="status-badge ${statusClass}">${escapeHtml(status)}</span>${nguoiDuyet}${rejectionNote}</td><td><div class="unc-action-buttons">${viewBtn}${historyBtn}${reviewBtns}${editBtns}${transferBtn}</div></td></tr>`;
+    const dupInfo = order.canhBaoTrungUnc?.coTrung ? order.canhBaoTrungUnc : null;
+    const dupRowClass = dupInfo ? ' class="unc-row-duplicate"' : '';
+    const dupDonText = (dupInfo?.cacDonTrung || []).slice(0, 3).map(d => {
+      const donLabel = d.maDon || '--';
+      const mstLabel = d.mst ? ` (${d.mst})` : '';
+      const tienLabel = d.soTien ? ` · ${Number(d.soTien).toLocaleString('vi-VN')} đ` : '';
+      return `${donLabel}${mstLabel}${tienLabel}`;
+    }).join('; ');
+    const dupBadge = dupInfo ? `<div class="unc-dup-flag"><div class="unc-dup-flag-title"><i class="fa-solid fa-triangle-exclamation"></i> CẢNH BÁO TRÙNG UNC</div>${dupDonText ? `<div class="unc-dup-flag-meta">Trùng: ${escapeHtml(dupDonText)}</div>` : ''}${dupInfo.lyDoXacNhan ? `<div class="unc-dup-flag-reason">Lý do gửi: ${escapeHtml(dupInfo.lyDoXacNhan)}</div>` : ''}</div>` : '';
+    return `<tr${dupRowClass}><td>${escapeHtml(order['Mã Đơn Hàng'] || '--')}</td><td><span class="unc-customer-name">${tenKhachHang}</span><small class="unc-register-person" style="--unc-register-color:${mauDangKy}"><span aria-hidden="true"></span>${nguoiDangKy}</small></td><td><span class="unc-company-name">${tenCongTy}</span><small class="unc-mst">MST: ${mst}</small></td><td>${escapeHtml(order.nccHienThi || order.NCC || '--')}</td><td style="text-align:right;">${Number(order['Số Tiền UNC'] || 0).toLocaleString('vi-VN')} đ</td><td><div>${escapeHtml(order['Tên File UNC'] || '--')}</div>${ckMeta}</td><td>${escapeHtml(order['Ngày Thanh Toán UNC'] ? new Date(order['Ngày Thanh Toán UNC']).toLocaleDateString('vi-VN') : '--')}<small class="cell-sub">Kỳ ${escapeHtml(order['Kỳ Thanh Toán UNC'] || '--')}</small></td><td>${escapeHtml(order['Ngày Upload UNC'] ? new Date(order['Ngày Upload UNC']).toLocaleString('vi-VN') : '--')}</td><td><span class="status-badge ${statusClass}">${escapeHtml(status)}</span>${nguoiDuyet}${rejectionNote}${dupBadge}</td><td><div class="unc-action-buttons">${viewBtn}${historyBtn}${reviewBtns}${editBtns}${transferBtn}</div></td></tr>`;
   }
 
   function paintUncManagement() {
@@ -198,7 +209,18 @@
     }
   };
 
+  function xacNhanDuyetPhieuTrung(order) {
+    if (!order?.canhBaoTrungUnc?.coTrung) return true;
+    const cacDon = (order.canhBaoTrungUnc.cacDonTrung || []).map(d => `- ${d.maDon || '--'} (${d.mst || '--'} · ${Number(d.soTien || 0).toLocaleString('vi-VN')} đ)`).join('\n');
+    const lyDo = order.canhBaoTrungUnc.lyDoXacNhan || '(Không ghi lý do)';
+    return window.confirm(`⚠ CẢNH BÁO: Phiếu UNC này có dấu hiệu TRÙNG!\n\n${cacDon || 'Có đơn trùng thông tin UNC.'}\n\nLý do người gửi: ${lyDo}\n\nAnh có chắc chắn muốn DUYỆT phiếu này không?`);
+  }
+
   window.updateUncMoi = async function (orderId, maPhieu, trangThai) {
+    if (trangThai === 'Đã Duyệt') {
+      const order = uncOrders.find(item => String(item._id) === String(orderId) && String(item.maPhieu || '') === String(maPhieu || ''));
+      if (!xacNhanDuyetPhieuTrung(order)) return;
+    }
     const lyDoTuChoi = trangThai === 'Từ Chối' ? window.prompt('Nhập nguyên nhân từ chối phiếu UNC:') : '';
     if (lyDoTuChoi === null) return;
     if (trangThai === 'Từ Chối' && !lyDoTuChoi.trim()) return alert('Vui lòng nhập nguyên nhân từ chối.');
@@ -241,6 +263,10 @@
   };
 
   window.updateUncStatus = async function (orderId, status) {
+    if (status === 'Đã Duyệt') {
+      const order = uncOrders.find(item => item.loaiUnc === 'cu' && String(item._id) === String(orderId));
+      if (!xacNhanDuyetPhieuTrung(order)) return;
+    }
     const rejectionNote = status === 'Từ Chối' ? window.prompt('Nhập nguyên nhân từ chối phiếu UNC:') : '';
     if (status === 'Từ Chối' && rejectionNote === null) return;
     if (status === 'Từ Chối' && !rejectionNote.trim()) return alert('Vui lòng nhập nguyên nhân từ chối.');
@@ -294,6 +320,7 @@
             }))
         : '';
       const payload = {
+        cheDoSua: true,
         'Số Tiền UNC': amount,
         'Ngày Thanh Toán UNC': paymentDate,
         'Kỳ Thanh Toán UNC': paymentPeriod,
@@ -305,12 +332,23 @@
         payload['Ảnh UNC'] = imageData;
         payload['Tên File UNC'] = file.name;
       }
-      const response = await fetch(`${API_URL}/unc/${encodeURIComponent(orderId)}`, {
+      let response = await fetch(`${API_URL}/unc/${encodeURIComponent(orderId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const result = await response.json();
+      let result = await response.json();
+      if (response.status === 409 && result.code === 'UNC_TRUNG_CAN_XAC_NHAN') {
+        const lyDoTrungUnc = window.prompt(`${result.message}\n\nNhập lý do xác nhận lưu (tối thiểu 5 ký tự):`);
+        if (lyDoTrungUnc === null) return;
+        if (lyDoTrungUnc.trim().length < 5) return alert('Lý do xác nhận phải có ít nhất 5 ký tự.');
+        response = await fetch(`${API_URL}/unc/${encodeURIComponent(orderId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, xacNhanTrungUnc: true, lyDoTrungUnc: lyDoTrungUnc.trim() })
+        });
+        result = await response.json();
+      }
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể cập nhật phiếu UNC.');
       closePaymentUploadModal();
       await loadUncOrders();
@@ -361,21 +399,33 @@
             });
         tep = { ten: file.name, duLieu };
       }
-      const response = await fetch(`${API_URL}/unc-nhieu-san-pham/${encodeURIComponent(orderId)}/${encodeURIComponent(maPhieu)}`, {
+      const bodyObj = {
+        soTien,
+        ngay: document.getElementById('editUncDate')?.value || '',
+        kyThanhToan: document.getElementById('editUncPeriod')?.value || '',
+        tenNganHang: document.getElementById('editUncBank')?.value.trim() || '',
+        maGiaoDich: document.getElementById('editUncRef')?.value.trim() || '',
+        ghiChu: document.getElementById('editUncNote')?.value.trim() || '',
+        phanBo,
+        ...(tep ? { tep } : {})
+      };
+      let response = await fetch(`${API_URL}/unc-nhieu-san-pham/${encodeURIComponent(orderId)}/${encodeURIComponent(maPhieu)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          soTien,
-          ngay: document.getElementById('editUncDate')?.value || '',
-          kyThanhToan: document.getElementById('editUncPeriod')?.value || '',
-          tenNganHang: document.getElementById('editUncBank')?.value.trim() || '',
-          maGiaoDich: document.getElementById('editUncRef')?.value.trim() || '',
-          ghiChu: document.getElementById('editUncNote')?.value.trim() || '',
-          phanBo,
-          ...(tep ? { tep } : {})
-        })
+        body: JSON.stringify(bodyObj)
       });
-      const result = await response.json();
+      let result = await response.json();
+      if (response.status === 409 && result.code === 'UNC_TRUNG_CAN_XAC_NHAN') {
+        const lyDoTrungUnc = window.prompt(`${result.message}\n\nNhập lý do xác nhận lưu (tối thiểu 5 ký tự):`);
+        if (lyDoTrungUnc === null) return;
+        if (lyDoTrungUnc.trim().length < 5) return alert('Lý do xác nhận phải có ít nhất 5 ký tự.');
+        response = await fetch(`${API_URL}/unc-nhieu-san-pham/${encodeURIComponent(orderId)}/${encodeURIComponent(maPhieu)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...bodyObj, xacNhanTrungUnc: true, lyDoTrungUnc: lyDoTrungUnc.trim() })
+        });
+        result = await response.json();
+      }
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể cập nhật phiếu UNC.');
       closePaymentUploadModal();
       await loadUncOrders();

@@ -1355,10 +1355,11 @@ body.light-mode .page-heading-copy .app-breadcrumb { color: var(--text-secondary
   #toolbarSection[style*="display: flex"] { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 8px 10px; }
   #ordersFilterGroup { flex-wrap: nowrap; gap: 4px; min-width: 0; }
   #actionButtonsGroup { flex-wrap: nowrap; gap: 4px; }
-  #ordersFilterGroup #searchInput { width: 145px !important; }
+  #ordersFilterGroup #searchInput { width: 135px !important; }
   #ordersFilterGroup #filterNhanVien { width: 105px !important; }
-  #ordersFilterGroup #filterStatus { width: 125px !important; }
-  #ordersFilterGroup #filterPaymentStatus { width: 170px !important; }
+  #ordersFilterGroup #filterNcc { width: 115px !important; }
+  #ordersFilterGroup #filterStatus { width: 120px !important; }
+  #ordersFilterGroup #filterPaymentStatus { width: 150px !important; }
   #ordersFilterGroup #filterYear,
   #ordersFilterGroup #filterMonth { width: 90px !important; }
   #ordersFilterGroup #fromDate,
@@ -3997,11 +3998,11 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <link rel="stylesheet" href="public/css/components.css?v=goku-quick-2">
   <link rel="stylesheet" href="public/css/forms.css">
   <link rel="stylesheet" href="public/css/cards.css">
-  <link rel="stylesheet" href="public/css/tables.css">
+  <link rel="stylesheet" href="public/css/tables.css?v=unc-dup-1">
   <link rel="stylesheet" href="public/css/feedback.css">
 <link rel="stylesheet" href="public/css/login.css">
   <link rel="stylesheet" href="public/css/theme-executive.css">
-<link rel="stylesheet" href="public/css/unc-upload.css?v=unc-ai-1">
+<link rel="stylesheet" href="public/css/unc-upload.css?v=unc-dup-1">
 <link rel="stylesheet" href="public/css/order-check.css?v=order-check-align-amounts-1">
 <link rel="stylesheet" href="public/css/support-documents.css?v=docs-text-box-1">
 <link rel="stylesheet" href="public/css/support-hub.css">
@@ -4198,7 +4199,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.65</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.66</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4251,7 +4252,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.65</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.66</span></div>
     </div>
   </div>
 
@@ -4421,6 +4422,11 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         <!-- Dropdown Lọc Nhân Viên -->
         <select id="filterNhanVien" class="form-select" style="width: 150px;" onchange="applyFilters()">
           <option value="ALL">-- Nhân Viên --</option>
+        </select>
+
+        <!-- Dropdown Lọc Nhà Cung Cấp -->
+        <select id="filterNcc" class="form-select" style="width: 145px;" onchange="applyFilters()">
+          <option value="ALL">-- Nhà Cung Cấp --</option>
         </select>
 
         <select id="filterStatus" class="form-select" style="width: 160px;" onchange="applyFilters()">
@@ -6213,6 +6219,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       return {
         q: document.getElementById('searchInput')?.value.trim() || '',
         employee: document.getElementById('filterNhanVien')?.value || 'ALL',
+        ncc: document.getElementById('filterNcc')?.value || 'ALL',
         status: document.getElementById('filterStatus')?.value || 'ALL',
         paymentStatus: document.getElementById('filterPaymentStatus')?.value || 'ALL',
         year: document.getElementById('filterYear')?.value || 'ALL',
@@ -12194,10 +12201,12 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const yearSelect = document.getElementById('filterYear');
         const paymentSelect = document.getElementById('filterPaymentStatus');
         const employeeSelect = document.getElementById('filterNhanVien');
+        const nccSelect = document.getElementById('filterNcc');
         orderPaymentMethods = chuanHoaDanhSachHinhThucThanhToan(result.data.paymentMethods || []);
         const selectedYear = yearSelect?.value || String(new Date().getFullYear());
         const selectedPayment = paymentSelect?.value || 'ALL';
         const selectedEmployee = employeeSelect?.value || 'ALL';
+        const selectedNcc = nccSelect?.value || 'ALL';
         if (!yearSelect || !paymentSelect || !employeeSelect) return;
         yearSelect.innerHTML = '<option value="ALL">-- Năm --</option>';
         (result.data.years || []).forEach(year => yearSelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(String(year))}">Năm ${escapeHtml(String(year))}</option>`));
@@ -12206,6 +12215,12 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         employeeSelect.innerHTML = '<option value="ALL">-- Nhân Viên --</option>';
         employeeNames.forEach(employee => employeeSelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(employee)}">${escapeHtml(employee)}</option>`));
         employeeSelect.value = employeeNames.includes(String(selectedEmployee)) ? selectedEmployee : 'ALL';
+        if (nccSelect) {
+          const nccList = [...new Set((result.data.nccs || []).map(ncc => String(ncc).trim()).filter(Boolean))];
+          nccSelect.innerHTML = '<option value="ALL">-- Nhà Cung Cấp --</option>';
+          nccList.forEach(ncc => nccSelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(ncc)}">${escapeHtml(ncc)}</option>`));
+          nccSelect.value = nccList.includes(String(selectedNcc)) ? selectedNcc : 'ALL';
+        }
         paymentSelect.innerHTML = '<option value="ALL">-- Hình Thức Thanh Toán --</option>';
         orderPaymentMethods.forEach(method => paymentSelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(method)}">${escapeHtml(method)}</option>`));
         paymentSelect.value = orderPaymentMethods.includes(String(selectedPayment)) ? selectedPayment : 'ALL';
@@ -12446,6 +12461,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     function resetTimeFilter() {
       document.getElementById('searchInput').value = '';
       document.getElementById('filterNhanVien').value = 'ALL';
+      const nccEl = document.getElementById('filterNcc');
+      if (nccEl) nccEl.value = 'ALL';
       document.getElementById('filterStatus').value = 'ALL';
       document.getElementById('filterPaymentStatus').value = 'ALL';
       document.getElementById('filterYear').value = 'ALL';
@@ -13286,10 +13303,12 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const yearSelect = document.getElementById('filterYear');
         const paymentSelect = document.getElementById('filterPaymentStatus');
         const employeeSelect = document.getElementById('filterNhanVien');
+        const nccSelect = document.getElementById('filterNcc');
         orderPaymentMethods = chuanHoaDanhSachHinhThucThanhToan(result.data.paymentMethods || []);
         const selectedYear = yearSelect?.value || String(new Date().getFullYear());
         const selectedPayment = paymentSelect?.value || 'ALL';
         const selectedEmployee = employeeSelect?.value || 'ALL';
+        const selectedNcc = nccSelect?.value || 'ALL';
         if (!yearSelect || !paymentSelect || !employeeSelect) return;
         yearSelect.innerHTML = '<option value="ALL">-- Năm --</option>';
         (result.data.years || []).forEach(year => yearSelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(String(year))}">Năm ${escapeHtml(String(year))}</option>`));
@@ -13298,6 +13317,12 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         employeeSelect.innerHTML = '<option value="ALL">-- Nhân Viên --</option>';
         employeeNames.forEach(employee => employeeSelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(employee)}">${escapeHtml(employee)}</option>`));
         employeeSelect.value = employeeNames.includes(String(selectedEmployee)) ? selectedEmployee : 'ALL';
+        if (nccSelect) {
+          const nccList = [...new Set((result.data.nccs || []).map(ncc => String(ncc).trim()).filter(Boolean))];
+          nccSelect.innerHTML = '<option value="ALL">-- Nhà Cung Cấp --</option>';
+          nccList.forEach(ncc => nccSelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(ncc)}">${escapeHtml(ncc)}</option>`));
+          nccSelect.value = nccList.includes(String(selectedNcc)) ? selectedNcc : 'ALL';
+        }
         paymentSelect.innerHTML = '<option value="ALL">-- Hình Thức Thanh Toán --</option>';
         orderPaymentMethods.forEach(method => paymentSelect.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(method)}">${escapeHtml(method)}</option>`));
         paymentSelect.value = orderPaymentMethods.includes(String(selectedPayment)) ? selectedPayment : 'ALL';
@@ -13539,6 +13564,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     function resetTimeFilter() {
       document.getElementById('searchInput').value = '';
       document.getElementById('filterNhanVien').value = 'ALL';
+      const nccEl = document.getElementById('filterNcc');
+      if (nccEl) nccEl.value = 'ALL';
       document.getElementById('filterStatus').value = 'ALL';
       document.getElementById('filterPaymentStatus').value = 'ALL';
       document.getElementById('filterYear').value = 'ALL';
@@ -16943,10 +16970,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     };
   </script>
   <script src="public/js/file-compressor.js"></script>
-  <script src="public/js/unc-management.js?v=unc-admin-edit-1"></script>
+  <script src="public/js/unc-management.js?v=unc-dup-1"></script>
   <script src="public/js/token-management.js?v=token-8"></script>
   <script src="public/js/contracts.js?v=contract-16"></script>
-  <script src="public/js/unc-upload.js?v=unc-period-1"></script>
+  <script src="public/js/unc-upload.js?v=unc-dup-1"></script>
   <script src="public/js/order-check.js?v=order-check-ncc-3"></script>
   <script src="public/js/payment-date.js"></script>
   <script src="public/js/employee-debts.js"></script>

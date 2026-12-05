@@ -245,6 +245,34 @@ html[data-theme] body #mainContainerBox table.congno-ncc-table .congno-ncc-goi {
   background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
 }
+.unc-management-table tr.unc-row-duplicate td {
+  background: color-mix(in srgb, #ef4444 7%, transparent);
+}
+.unc-dup-flag {
+  margin-top: 6px;
+  padding: 0.42rem 0.55rem;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  max-width: 245px;
+  white-space: normal;
+  word-break: break-word;
+}
+.unc-dup-flag-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 800;
+}
+.unc-dup-flag-meta,
+.unc-dup-flag-reason {
+  margin-top: 2px;
+  color: var(--text);
+  font-weight: 600;
+}
 #mainContainerBox table.product-table thead th {
   position: sticky;
   top: 0;

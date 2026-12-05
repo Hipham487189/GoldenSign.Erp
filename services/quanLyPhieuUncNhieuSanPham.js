@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const { kiemTraNgay, kiemTraPhanBoUnc, duyetPhieuUnc } = require('./chiTietDonHang');
+const { chuanHoaMaGiaoDich, tinhMaBamTepDataUrl } = require('./kiemTraTrungUnc');
 
 function kiemTraTepUnc(duLieu) {
   if (typeof duLieu !== 'string') throw new Error('Dữ liệu tệp UNC không hợp lệ.');
@@ -50,14 +51,19 @@ function taoPhieuUnc(danhSach, thongTin) {
   }
   const { phanBo, chuaPhanBo } = kiemTraPhanBoUnc(thongTin.soTien, thongTin.phanBo, danhSach.map(dong => dong && dong.maDong));
   if (!phanBo.length) throw new Error('Vui lòng chọn ít nhất một dòng sản phẩm và nhập số tiền thanh toán.');
+  const maGiaoDichChuan = chuanHoaMaGiaoDich(maGiaoDich);
+  const maBamTep = tep?.duLieu ? tinhMaBamTepDataUrl(tep.duLieu) : '';
   return {
     maPhieu: randomUUID(),
     soTien: thongTin.soTien,
     ngay: thongTin.ngay,
     kyThanhToan,
+    ngayGui: new Date(),
     ghiChu: (thongTin.ghiChu || '').trim(),
     ...(tenNganHang ? { tenNganHang } : {}),
     ...(maGiaoDich ? { maGiaoDich } : {}),
+    ...(maGiaoDichChuan ? { maGiaoDichChuan } : {}),
+    ...(maBamTep ? { maBamTep } : {}),
     ...(tep ? { tep } : {}),
     phanBo,
     chuaPhanBo,

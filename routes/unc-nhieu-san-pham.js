@@ -14,7 +14,12 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
   function baoLoi(res, loi) {
     const ma = loi.statusCode || (loi.name === 'ValidationError' ? 400 : 500);
     if (ma >= 500) console.error('Lỗi xử lý UNC nhiều sản phẩm:', loi.message);
-    return res.status(ma).json({ success: false, message: ma >= 500 ? 'Không thể xử lý phiếu UNC.' : loi.message });
+    return res.status(ma).json({
+      success: false,
+      ...(ma < 500 && loi.code ? { code: loi.code } : {}),
+      ...(ma < 500 && loi.data ? { data: loi.data } : {}),
+      message: ma >= 500 ? 'Không thể xử lý phiếu UNC.' : loi.message
+    });
   }
 
   async function layQuyen(req, res, thaoTac) {
@@ -55,10 +60,11 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
           phieuUnc: { $slice: [{ $cond: [{ $isArray: '$phieuUnc' }, '$phieuUnc', []] }, (page - 1) * limit, limit + 1] }
         } },
         { $project: { tongPhieu: 1, phieuUnc: { $map: { input: '$phieuUnc', as: 'p', in: {
-          maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay', kyThanhToan: '$$p.kyThanhToan', ghiChu: '$$p.ghiChu',
+          maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay', kyThanhToan: '$$p.kyThanhToan', ngayGui: '$$p.ngayGui', ghiChu: '$$p.ghiChu',
           tenNganHang: '$$p.tenNganHang', maGiaoDich: '$$p.maGiaoDich',
           phanBo: '$$p.phanBo', chuaPhanBo: '$$p.chuaPhanBo', trangThai: '$$p.trangThai',
-          lyDoTuChoi: '$$p.lyDoTuChoi', nguoiDuyet: '$$p.nguoiDuyet', tenTep: '$$p.tep.ten'
+          lyDoTuChoi: '$$p.lyDoTuChoi', nguoiDuyet: '$$p.nguoiDuyet', tenTep: '$$p.tep.ten',
+          canhBaoTrungUnc: '$$p.canhBaoTrungUnc'
         } } } } }
       ]).option({ maxTimeMS: 15000 });
       if (!don) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
@@ -83,10 +89,13 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
     try {
       const filter = await layQuyen(req, res, 'gui');
       if (!filter) return;
-      const phieu = await luuPhieuUnc(h.Order, filter, req.body);
+      const phieu = await luuPhieuUnc(h.Order, filter, req.body, req.auth?.username);
+      const lyDoLichSu = phieu.canhBaoTrungUnc?.coTrung
+        ? `Gửi phiếu UNC mới (Xác nhận trùng: ${phieu.canhBaoTrungUnc.lyDoXacNhan})`
+        : 'Gửi phiếu UNC mới';
       await h.ghiLichSu(filter._id, req, 'CREATE', [
         { field: `UNC.${phieu.maPhieu}`, from: '', to: `${phieu.soTien} VNĐ • ${phieu.ngay}` }
-      ], 'Gửi phiếu UNC mới');
+      ], lyDoLichSu);
       return res.status(201).json({ success: true, data: phieu });
     } catch (loi) { return baoLoi(res, loi); }
   });
@@ -100,7 +109,7 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
         sourceUncId: req.params.maPhieu
       });
       if (daChuyenNcc) return res.status(409).json({ success: false, message: 'Phiếu UNC đã chuyển sang Thanh Toán NCC, không thể chỉnh sửa.' });
-      const ketQua = await suaPhieuUnc(h.Order, filter, req.params.maPhieu, req.body);
+      const ketQua = await suaPhieuUnc(h.Order, filter, req.params.maPhieu, req.body, req.auth?.username);
       const { before, daHoanTac, ...phieu } = ketQua;
       await h.ghiLichSu(filter._id, req, 'UPDATE', [
         { field: `UNC.${req.params.maPhieu}`, from: JSON.stringify(before), to: JSON.stringify(phieu) }

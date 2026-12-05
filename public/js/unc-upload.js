@@ -6,6 +6,27 @@
   let pasteHandler = null;
   let lanDocAi = 0;
   let tepUncDaNen = null;
+  let maBamTepHienTai = '';
+  let ketQuaTrungUnc = null;
+  let lanKiemTraTrung = 0;
+  let henKiemTraTrung = null;
+  let orderIdDangMo = '';
+
+  function datLaiTrangThaiTrungUnc() {
+    maBamTepHienTai = '';
+    ketQuaTrungUnc = null;
+    lanKiemTraTrung += 1;
+    if (henKiemTraTrung) {
+      clearTimeout(henKiemTraTrung);
+      henKiemTraTrung = null;
+    }
+    const box = document.getElementById('paymentUploadDupWarning');
+    if (box) {
+      box.hidden = true;
+      box.className = 'payment-upload-dup-warning';
+      box.replaceChildren();
+    }
+  }
 
   function xoaPreviewUrl() {
     if (previewObjectUrl) {
@@ -13,6 +34,7 @@
       previewObjectUrl = '';
     }
     tepUncDaNen = null;
+    maBamTepHienTai = '';
   }
 
   function uocLuongBytesDataUrl(dataUrl) {
@@ -31,6 +53,8 @@
 
   window.closePaymentUploadModal = function () {
     lanDocAi += 1;
+    orderIdDangMo = '';
+    datLaiTrangThaiTrungUnc();
     xoaPreviewUrl();
     if (pasteHandler && typeof document.removeEventListener === 'function') {
       document.removeEventListener('paste', pasteHandler);
@@ -89,6 +113,93 @@
     return dataUrl;
   }
 
+  function hienThiCanhBaoTrung(ketQua) {
+    const box = document.getElementById('paymentUploadDupWarning');
+    if (!box) return;
+    if (!ketQua || !ketQua.coTrung) {
+      box.hidden = true;
+      box.className = 'payment-upload-dup-warning';
+      box.replaceChildren();
+      return;
+    }
+    const khoaCu = box.dataset.matchKey || '';
+    const khoaMoi = (ketQua.danhSachTrung || []).map(x => `${x.orderId}|${x.maDon}|${x.soTien}|${x.ngay}`).join(';');
+    const daTichCu = khoaCu === khoaMoi && Boolean(document.getElementById('paymentUploadDupConfirm')?.checked);
+    const lyDoCu = khoaCu === khoaMoi ? String(document.getElementById('paymentUploadDupReason')?.value || '') : '';
+
+    const itemsHtml = (ketQua.danhSachTrung || []).map(item => {
+      const lyDo = Array.isArray(item.lyDoTrung) ? item.lyDoTrung.join(', ') : '';
+      const ngayText = item.ngay ? item.ngay.split('-').reverse().join('/') : '--';
+      const tienText = item.soTien ? `${Number(item.soTien).toLocaleString('vi-VN')} đ` : '--';
+      return `<div class="payment-upload-dup-item"><div><strong>${escapeHtml(item.maDon || '--')}</strong> · ${escapeHtml(item.tenCongTy || '--')} (MST: ${escapeHtml(item.mst || '--')})</div><div><span>${tienText} · Ngày ${escapeHtml(ngayText)} · <b>${escapeHtml(item.trangThai || '--')}</b></span></div><small>${escapeHtml(lyDo)}</small></div>`;
+    }).join('');
+
+    box.className = `payment-upload-dup-warning ${ketQua.chanCung ? 'is-blocked' : 'is-warning'}`;
+    box.dataset.matchKey = khoaMoi;
+    if (ketQua.chanCung) {
+      box.innerHTML = `<div class="payment-upload-dup-title"><i class="fa-solid fa-ban"></i> Phát hiện UNC trùng trên chính đơn hàng này — Không thể gửi trùng</div><div class="payment-upload-dup-list">${itemsHtml}</div><p class="payment-upload-dup-note">${escapeHtml(ketQua.thongBao || 'Vui lòng kiểm tra lại phiếu UNC đã gửi trên đơn này.')}</p>`;
+    } else {
+      box.innerHTML = `<div class="payment-upload-dup-title"><i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo: Phiếu UNC có dấu hiệu trùng với đơn hàng khác</div><div class="payment-upload-dup-list">${itemsHtml}</div><div class="payment-upload-dup-confirm"><label><input id="paymentUploadDupConfirm" type="checkbox"> <span>Tôi xác nhận gửi phiếu này dù trùng (VD: chuyển khoản gộp nhiều đơn)</span></label><input id="paymentUploadDupReason" class="form-input" type="text" maxlength="300" placeholder="Nhập lý do bắt buộc (tối thiểu 5 ký tự, VD: Khách CK gộp đơn DH... và DH...)"><small class="payment-upload-dup-note">Phiếu sẽ được gắn cờ cảnh báo đỏ để Admin đối chiếu khi duyệt.</small></div>`;
+      const confirmEl = document.getElementById('paymentUploadDupConfirm');
+      const reasonEl = document.getElementById('paymentUploadDupReason');
+      if (confirmEl) confirmEl.checked = daTichCu;
+      if (reasonEl) reasonEl.value = lyDoCu;
+    }
+    box.hidden = false;
+  }
+
+  async function kiemTraTrungUnc(guiTep = false) {
+    const modal = document.getElementById('paymentUploadModal');
+    const box = document.getElementById('paymentUploadDupWarning');
+    if (!modal || !box || !orderIdDangMo) return;
+    if (henKiemTraTrung) {
+      clearTimeout(henKiemTraTrung);
+      henKiemTraTrung = null;
+    }
+    const maLan = ++lanKiemTraTrung;
+    const soTien = Number(document.getElementById('paymentUploadAmount')?.value || 0) || 0;
+    const ngay = document.getElementById('paymentUploadDate')?.value || '';
+    const tenNganHang = document.getElementById('paymentUploadBank')?.value.trim() || '';
+    const maGiaoDich = document.getElementById('paymentUploadRef')?.value.trim() || '';
+    const ghiChu = document.getElementById('paymentUploadNote')?.value.trim() || '';
+    const duLieuTep = guiTep && !maBamTepHienTai && tepUncDaNen?.dataUrl ? tepUncDaNen.dataUrl : '';
+    if (!maBamTepHienTai && !duLieuTep && !maGiaoDich && !(soTien > 0 && ngay)) {
+      ketQuaTrungUnc = null;
+      hienThiCanhBaoTrung(null);
+      return;
+    }
+    try {
+      const response = await fetch(`${API_URL}/unc/kiem-tra-trung`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: orderIdDangMo,
+          soTien,
+          ngay,
+          tenNganHang,
+          maGiaoDich,
+          ghiChu,
+          ...(maBamTepHienTai ? { maBamTep: maBamTepHienTai } : {}),
+          ...(duLieuTep ? { duLieuTep } : {})
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (maLan !== lanKiemTraTrung || !document.getElementById('paymentUploadModal')) return;
+      if (!response.ok || !result.success || !result.data) return;
+      if (result.data.maBamTep) maBamTepHienTai = result.data.maBamTep;
+      ketQuaTrungUnc = result.data;
+      hienThiCanhBaoTrung(result.data);
+    } catch (_) {
+      /* Fallback kiểm tra trùng ở bước submit nếu mất kết nối tạm thời. */
+    }
+  }
+
+  function lenLichKiemTraTrung() {
+    if (!document.getElementById('paymentUploadDupWarning')) return;
+    if (henKiemTraTrung) clearTimeout(henKiemTraTrung);
+    henKiemTraTrung = setTimeout(() => kiemTraTrungUnc(false), 400);
+  }
+
   async function docUncBangAi(file) {
     const maLanDoc = ++lanDocAi;
     const modal = document.getElementById('paymentUploadModal');
@@ -111,6 +222,7 @@
       if (!response.ok || !result.success || !result.data) {
         throw new Error(result.message || 'AI chưa đọc được thông tin từ chứng từ.');
       }
+      if (result.data.maBamTep) maBamTepHienTai = result.data.maBamTep;
       const { soTien, maGiaoDich, tenNganHang, noiDungChuyenKhoan, ngayThanhToan } = result.data;
       const amountEl = document.getElementById('paymentUploadAmount');
       const dateEl = document.getElementById('paymentUploadDate');
@@ -154,6 +266,10 @@
     } catch (error) {
       if (maLanDoc !== lanDocAi || !document.getElementById('paymentUploadModal')) return;
       capNhatTrangThaiAi('error', `<i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(error.message || 'Không thể đọc tự động.')} (Vẫn có thể nhập tay bình thường)`);
+    } finally {
+      if (maLanDoc === lanDocAi && document.getElementById('paymentUploadModal')) {
+        kiemTraTrungUnc(!maBamTepHienTai);
+      }
     }
   }
 
@@ -174,6 +290,7 @@
       }
       dropzone?.classList.remove('has-preview');
       capNhatTrangThaiAi('');
+      lenLichKiemTraTrung();
       return;
     }
 
@@ -229,9 +346,15 @@
     closePaymentUploadModal();
     const order = filteredOrders.find(item => String(item._id) === String(orderId)) || allOrders.find(item => String(item._id) === String(orderId));
     if (!order) return;
+    orderIdDangMo = String(order._id || orderId || '');
     const customer = order['Tên Khách Hàng'] || order['Tên Công Ty '] || '--';
     const nhieuSanPham = Array.isArray(order.chiTietSanPham);
-    document.body.insertAdjacentHTML('beforeend', `<div class="modal payment-upload-modal active" id="paymentUploadModal" onclick="if(event.target === this) closePaymentUploadModal()"><div class="modal-content"><div class="modal-header"><h3><i class="fa-solid fa-cloud-arrow-up"></i> Gửi phiếu UNC</h3><button type="button" class="modal-close-btn" onclick="closePaymentUploadModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="payment-upload-order">Đơn <strong>${escapeHtml(order['Mã Đơn Hàng'] || '--')}</strong> - ${escapeHtml(customer)}</div><div class="payment-upload-form"><div class="payment-upload-row"><div class="form-group"><label class="form-label">Số tiền UNC <span style="color:#f43f5e">*</span></label><input id="paymentUploadAmount" class="form-input" type="number" min="1" step="1" placeholder="VD: 1688000"></div><div class="form-group"><label class="form-label">Ngày thanh toán <span style="color:#f43f5e">*</span></label><input id="paymentUploadDate" class="form-input" type="date" value="${todayIso()}" onchange="document.getElementById('paymentUploadPeriod').value=this.value.slice(0,7)"></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Kỳ Thanh Toán <span style="color:#f43f5e">*</span></label><input id="paymentUploadPeriod" class="form-input" type="month" value="${todayIso().slice(0, 7)}"></div><div class="form-group"><label class="form-label">Tên ngân hàng</label><input id="paymentUploadBank" class="form-input" placeholder="VD: Vietcombank, ACB, MB..."></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Mã giao dịch / Tham chiếu</label><input id="paymentUploadRef" class="form-input" placeholder="VD: FT26331..., 55250..."></div><div class="form-group"><label class="form-label">Nội dung chuyển khoản / Ghi chú</label><input id="paymentUploadNote" class="form-input" placeholder="VD: DH1126-00026 thanh toan..."></div></div><div class="form-group"><label class="form-label">Ảnh UNC / giấy báo Có</label><div class="payment-upload-dropzone" onclick="document.getElementById('paymentUploadFile').click()"><div id="paymentUploadPlaceholder" class="payment-upload-placeholder"><i class="fa-solid fa-cloud-arrow-up"></i><span>Kéo thả, dán ảnh (Ctrl+V) hoặc bấm để chọn tệp</span><small id="paymentUploadFileName">PNG, JPG, PDF tối đa 3MB</small></div><div id="paymentUploadPreview" class="payment-upload-preview" hidden></div><input id="paymentUploadFile" type="file" accept="image/*,.pdf" hidden onchange="showPaymentUploadFile(this)"></div><div id="paymentUploadAiStatus" class="payment-upload-ai-status" hidden></div></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closePaymentUploadModal()">Hủy</button><button type="button" class="btn btn-primary" onclick="submitPaymentUpload('${escapeHtml(order._id)}')"><i class="fa-solid fa-paper-plane"></i> Gửi yêu cầu</button></div></div></div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div class="modal payment-upload-modal active" id="paymentUploadModal" onclick="if(event.target === this) closePaymentUploadModal()"><div class="modal-content"><div class="modal-header"><h3><i class="fa-solid fa-cloud-arrow-up"></i> Gửi phiếu UNC</h3><button type="button" class="modal-close-btn" onclick="closePaymentUploadModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="payment-upload-order">Đơn <strong>${escapeHtml(order['Mã Đơn Hàng'] || '--')}</strong> - ${escapeHtml(customer)}</div><div class="payment-upload-form"><div class="payment-upload-row"><div class="form-group"><label class="form-label">Số tiền UNC <span style="color:#f43f5e">*</span></label><input id="paymentUploadAmount" class="form-input" type="number" min="1" step="1" placeholder="VD: 1688000"></div><div class="form-group"><label class="form-label">Ngày thanh toán <span style="color:#f43f5e">*</span></label><input id="paymentUploadDate" class="form-input" type="date" value="${todayIso()}" onchange="document.getElementById('paymentUploadPeriod').value=this.value.slice(0,7)"></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Kỳ Thanh Toán <span style="color:#f43f5e">*</span></label><input id="paymentUploadPeriod" class="form-input" type="month" value="${todayIso().slice(0, 7)}"></div><div class="form-group"><label class="form-label">Tên ngân hàng</label><input id="paymentUploadBank" class="form-input" placeholder="VD: Vietcombank, ACB, MB..."></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Mã giao dịch / Tham chiếu</label><input id="paymentUploadRef" class="form-input" placeholder="VD: FT26331..., 55250..."></div><div class="form-group"><label class="form-label">Nội dung chuyển khoản / Ghi chú</label><input id="paymentUploadNote" class="form-input" placeholder="VD: DH1126-00026 thanh toan..."></div></div><div class="form-group"><label class="form-label">Ảnh UNC / giấy báo Có</label><div class="payment-upload-dropzone" onclick="document.getElementById('paymentUploadFile').click()"><div id="paymentUploadPlaceholder" class="payment-upload-placeholder"><i class="fa-solid fa-cloud-arrow-up"></i><span>Kéo thả, dán ảnh (Ctrl+V) hoặc bấm để chọn tệp</span><small id="paymentUploadFileName">PNG, JPG, PDF tối đa 3MB</small></div><div id="paymentUploadPreview" class="payment-upload-preview" hidden></div><input id="paymentUploadFile" type="file" accept="image/*,.pdf" hidden onchange="showPaymentUploadFile(this)"></div><div id="paymentUploadAiStatus" class="payment-upload-ai-status" hidden></div><div id="paymentUploadDupWarning" class="payment-upload-dup-warning" hidden></div></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closePaymentUploadModal()">Hủy</button><button type="button" class="btn btn-primary" onclick="submitPaymentUpload('${escapeHtml(order._id)}')"><i class="fa-solid fa-paper-plane"></i> Gửi yêu cầu</button></div></div></div>`);
+    ['paymentUploadAmount', 'paymentUploadDate', 'paymentUploadBank', 'paymentUploadRef', 'paymentUploadNote'].forEach(id => {
+      const el = document.getElementById(id);
+      el?.addEventListener?.('input', lenLichKiemTraTrung);
+      el?.addEventListener?.('change', lenLichKiemTraTrung);
+    });
     const dropzone = document.querySelector('#paymentUploadModal .payment-upload-dropzone');
     dropzone?.addEventListener('dragover', event => { event.preventDefault(); dropzone.classList.add('is-dragover'); });
     dropzone?.addEventListener('dragleave', () => dropzone.classList.remove('is-dragover'));
@@ -449,14 +572,41 @@
       const tong = phanBo.reduce((sum, muc) => sum + muc.soTien, 0);
       if (!Number.isSafeInteger(tong) || tong > amount) return alert('Tổng phân bổ vượt số tiền UNC hoặc vượt giới hạn cho phép.');
     }
+    if (ketQuaTrungUnc?.chanCung) {
+      return alert(ketQuaTrungUnc.thongBao || 'Phát hiện UNC trùng trên chính đơn hàng này. Không thể gửi trùng.');
+    }
+    let xacNhanTrungUnc = false;
+    let lyDoTrungUnc = '';
+    if (ketQuaTrungUnc?.canXacNhan) {
+      const confirmEl = document.getElementById('paymentUploadDupConfirm');
+      const reasonEl = document.getElementById('paymentUploadDupReason');
+      if (!confirmEl?.checked) {
+        confirmEl?.focus?.();
+        return alert('Phát hiện phiếu UNC có dấu hiệu trùng. Vui lòng tích xác nhận gửi trùng và nhập lý do.');
+      }
+      lyDoTrungUnc = String(reasonEl?.value || '').trim();
+      if (lyDoTrungUnc.length < 5) {
+        reasonEl?.focus?.();
+        return alert('Vui lòng nhập lý do gửi phiếu UNC trùng (tối thiểu 5 ký tự).');
+      }
+      xacNhanTrungUnc = true;
+    }
     if (nutGui) nutGui.disabled = true;
     try {
       const imageData = file ? await docFileSangDataUrl(file) : '';
       const duLieu = nhieuSanPham
-        ? { soTien: amount, ngay: paymentDate, kyThanhToan: paymentPeriod, tenNganHang: bankName, maGiaoDich: transRef, ghiChu: note, phanBo, ...(file ? { tep: { ten: file.name, duLieu: imageData } } : {}) }
-        : { 'Số Tiền UNC': amount, 'Ngày Thanh Toán UNC': paymentDate, 'Kỳ Thanh Toán UNC': paymentPeriod, 'Tên Ngân Hàng UNC': bankName, 'Mã Giao Dịch UNC': transRef, 'Nội Dung UNC': note, ...(file ? { 'Ảnh UNC': imageData, 'Tên File UNC': file.name } : {}) };
+        ? { soTien: amount, ngay: paymentDate, kyThanhToan: paymentPeriod, tenNganHang: bankName, maGiaoDich: transRef, ghiChu: note, phanBo, ...(xacNhanTrungUnc ? { xacNhanTrungUnc, lyDoTrungUnc } : {}), ...(file ? { tep: { ten: file.name, duLieu: imageData } } : {}) }
+        : { 'Số Tiền UNC': amount, 'Ngày Thanh Toán UNC': paymentDate, 'Kỳ Thanh Toán UNC': paymentPeriod, 'Tên Ngân Hàng UNC': bankName, 'Mã Giao Dịch UNC': transRef, 'Nội Dung UNC': note, ...(xacNhanTrungUnc ? { xacNhanTrungUnc, lyDoTrungUnc } : {}), ...(file ? { 'Ảnh UNC': imageData, 'Tên File UNC': file.name } : {}) };
       const response = await fetch(`${API_URL}/${nhieuSanPham ? 'unc-nhieu-san-pham' : 'unc'}/${encodeURIComponent(orderId)}`, { method: nhieuSanPham ? 'POST' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(duLieu) });
       const result = await response.json();
+      if (response.status === 409 && ['UNC_TRUNG_CUNG_DON', 'UNC_TRUNG_CAN_XAC_NHAN'].includes(result.code) && result.data) {
+        ketQuaTrungUnc = result.data;
+        hienThiCanhBaoTrung(result.data);
+        document.getElementById('paymentUploadDupWarning')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+        if (nutGui) nutGui.disabled = false;
+        alert(result.message || 'Phát hiện phiếu UNC có dấu hiệu trùng.');
+        return;
+      }
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể gửi phiếu UNC.');
       closePaymentUploadModal();
       showAppToast('Đã gửi phiếu UNC, chờ quản lý duyệt.');

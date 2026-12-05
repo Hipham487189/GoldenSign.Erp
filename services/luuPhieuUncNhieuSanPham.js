@@ -1,6 +1,7 @@
 const { kiemTraDanhSach, taoPhieuUnc, xuLyPhieuUnc } = require('./quanLyPhieuUncNhieuSanPham');
 const { luuTepUnc, xoaTepUnc } = require('./tepUncMongo');
 const { tinhTongChiTiet } = require('./chiTietDonHang');
+const { kiemTraTrungUncTruocKhiLuu } = require('./kiemTraTrungUnc');
 
 function loiTrangThai(message, statusCode) {
   const error = new Error(message);
@@ -46,7 +47,7 @@ async function ghiDon(Order, boLoc, don, capNhat) {
   if (!ketQua) throw loiTrangThai('Đơn hoặc phiếu UNC đã thay đổi. Vui lòng tải lại và thử lại.', 409);
 }
 
-async function luuPhieuUnc(Order, boLoc, thongTin) {
+async function luuPhieuUnc(Order, boLoc, thongTin, nguoiGui = '') {
   const don = await docDon(Order, boLoc);
   const phieu = xuLyDuLieu(() => {
     kiemTraDanhSach(don.phieuUnc || []);
@@ -55,6 +56,19 @@ async function luuPhieuUnc(Order, boLoc, thongTin) {
     }
     return taoPhieuUnc(don.chiTietSanPham, thongTin);
   });
+  const canhBaoTrungUnc = await kiemTraTrungUncTruocKhiLuu(Order, {
+    orderId: don._id,
+    soTien: phieu.soTien,
+    ngay: phieu.ngay,
+    tenNganHang: phieu.tenNganHang,
+    maGiaoDich: phieu.maGiaoDich,
+    ghiChu: phieu.ghiChu,
+    maBamTep: phieu.maBamTep,
+    xacNhanTrungUnc: thongTin?.xacNhanTrungUnc,
+    lyDoTrungUnc: thongTin?.lyDoTrungUnc,
+    nguoiGui
+  });
+  if (canhBaoTrungUnc) phieu.canhBaoTrungUnc = canhBaoTrungUnc;
   if (phieu.tep) phieu.tep = await luuTepUnc(Order, phieu.tep);
   const danhSach = [...(don.phieuUnc || []), phieu];
   try {
@@ -72,7 +86,7 @@ async function luuPhieuUnc(Order, boLoc, thongTin) {
   return { ...ketQua, coTep: Boolean(tep) };
 }
 
-async function suaPhieuUnc(Order, boLoc, maPhieu, thongTin) {
+async function suaPhieuUnc(Order, boLoc, maPhieu, thongTin, nguoiGui = '') {
   const don = await docDon(Order, boLoc);
   kiemTraDanhSach(don.phieuUnc || []);
   const viTri = (don.phieuUnc || []).findIndex(item => item.maPhieu === maPhieu);
@@ -87,7 +101,30 @@ async function suaPhieuUnc(Order, boLoc, maPhieu, thongTin) {
   }));
   let tepMoi = duLieu.tep;
   if (!tepMoi && phieuCu.tep) tepMoi = phieuCu.tep;
-  const phieuMoi = { ...duLieu, maPhieu, ...(tepMoi ? { tep: tepMoi } : {}), trangThai: 'Chờ Duyệt', lyDoTuChoi: '', nguoiDuyet: '' };
+  const maBamTep = duLieu.maBamTep || phieuCu.maBamTep || '';
+  const canhBaoTrungUnc = await kiemTraTrungUncTruocKhiLuu(Order, {
+    orderId: don._id,
+    boQuaMaPhieu: maPhieu,
+    soTien: duLieu.soTien,
+    ngay: duLieu.ngay,
+    tenNganHang: duLieu.tenNganHang,
+    maGiaoDich: duLieu.maGiaoDich,
+    ghiChu: duLieu.ghiChu,
+    maBamTep,
+    xacNhanTrungUnc: thongTin?.xacNhanTrungUnc,
+    lyDoTrungUnc: thongTin?.lyDoTrungUnc,
+    nguoiGui
+  });
+  const phieuMoi = {
+    ...duLieu,
+    maPhieu,
+    ...(maBamTep ? { maBamTep } : {}),
+    ...(canhBaoTrungUnc ? { canhBaoTrungUnc } : {}),
+    ...(tepMoi ? { tep: tepMoi } : {}),
+    trangThai: 'Chờ Duyệt',
+    lyDoTuChoi: '',
+    nguoiDuyet: ''
+  };
   if (phieuMoi.tep?.duLieu) phieuMoi.tep = await luuTepUnc(Order, phieuMoi.tep);
   const danhSach = don.phieuUnc.map((item, index) => index === viTri ? phieuMoi : item);
   let chiTietSanPham = don.chiTietSanPham;

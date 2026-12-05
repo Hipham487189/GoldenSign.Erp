@@ -68,6 +68,7 @@ const { batLichDongBoLenGoogleSheet, dongBoTatCaLenGoogleSheet, layTrangThaiDong
 const { ghiSauCapNhat } = require('./services/nhatKyCongCu');
 const { luuTepNang, docTepNang, laThamChieuTep } = require('./services/fileStorageService');
 const { truTokenChoDon, hoanTokenDon, dongTokenChoDon } = require('./services/tokenKho');
+const { chuanHoaMaGiaoDich, tinhMaBamTepDataUrl, timPhieuUncTrung, kiemTraTrungUncTruocKhiLuu } = require('./services/kiemTraTrungUnc');
 
 const TRUONG_TEP_DON_HANG = ['Hợp Đồng / GDK', 'Xác Nhận/ BBBG', 'GPKD', 'CCCD', 'File tong', 'FILE ĐÍNH KÈM'];
 
@@ -315,6 +316,10 @@ DonHangSchema.index({ registeredAtDate: -1 });
 DonHangSchema.index({ 'TÌNH TRẠNG': 1, registeredAtDate: -1 });
 DonHangSchema.index({ 'Nhân Viên Đăng Ký': 1, registeredAtDate: -1 });
 DonHangSchema.index({ NCC: 1, 'TÌNH TRẠNG': 1, registeredAtDate: -1 });
+DonHangSchema.index({ 'Mã Giao Dịch UNC Chuẩn': 1 }, { sparse: true });
+DonHangSchema.index({ 'Mã Băm Tệp UNC': 1 }, { sparse: true });
+DonHangSchema.index({ 'phieuUnc.maGiaoDichChuan': 1 }, { sparse: true });
+DonHangSchema.index({ 'phieuUnc.maBamTep': 1 }, { sparse: true });
 const DonHang = mongoose.model('GS-DONHANG', DonHangSchema, 'GS-DONHANG');
 
 const SanPhamSchema = new mongoose.Schema({}, { strict: false });
@@ -918,6 +923,7 @@ async function writeOrderAudit(orderId, req, action, changes = [], reason = '') 
 function buildOrderFilter(query = {}, options = {}) {
   const search = String(query.q || query.search || '').trim().slice(0, 120);
   const employee = String(query.employee || '').trim();
+  const ncc = String(query.ncc || '').trim().slice(0, 120);
   const status = String(query.status || '').trim();
   const paymentStatus = String(query.paymentStatus || '').trim();
   const year = String(query.year || '').trim();
@@ -945,6 +951,10 @@ function buildOrderFilter(query = {}, options = {}) {
     ];
   }
   if (employee && employee !== 'ALL') filter['Nhân Viên Đăng Ký'] = employee;
+  if (ncc && ncc !== 'ALL') {
+    const nccRx = new RegExp(`^\\s*${escapeRegex(ncc)}\\s*$`, 'i');
+    andConditions.push({ $or: [{ NCC: nccRx }, { 'chiTietSanPham.ncc': nccRx }] });
+  }
   if (status === 'NOT_ACTIVATED') filter['TÌNH TRẠNG'] = { $not: /kích hoạt/i };
   else if (status && status !== 'ALL') filter['TÌNH TRẠNG'] = status;
   if (paymentStatus && paymentStatus !== 'ALL') filter['Hình Thức Thanh Toán'] = new RegExp(`^\\s*${escapeRegex(String(paymentStatus).trim())}\\s*$`, 'i');
@@ -1477,7 +1487,7 @@ app.use('/api/orders/ncc-debts', chiAdminCongNoNcc);
 app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, res) => {
   try {
     const accessUser = await getAccessUser(req);
-    const filter = buildOrderFilter({ ...req.query, q: '', search: '' }, { activatedOnly: !hoTroNhieuSanPham, scopeUser: accessUser });
+    const filter = buildOrderFilter({ ...req.query, q: '', search: '', ncc: '' }, { activatedOnly: !hoTroNhieuSanPham, scopeUser: accessUser });
     const tuKhoaNcc = String(req.query.q || req.query.search || '').trim().slice(0, 120);
     const boLocNcc = tuKhoaNcc ? new RegExp(escapeRegex(tuKhoaNcc), 'i') : null;
     if (hoTroNhieuSanPham) filter.$and = [...(filter.$and || []), dieuKienDonCoSanPhamKichHoat()];
@@ -1602,7 +1612,7 @@ app.get('/api/orders/ncc-debts/details', requirePermission('view_debts'), async 
     const accessUser = await getAccessUser(req);
     const ncc = String(req.query.ncc || '').trim();
     if (!ncc) return res.status(400).json({ success: false, message: 'Thiếu nhà cung cấp.' });
-    const filter = buildOrderFilter({ ...req.query, q: '', search: '' }, { activatedOnly: !hoTroNhieuSanPham, scopeUser: accessUser });
+    const filter = buildOrderFilter({ ...req.query, q: '', search: '', ncc: '' }, { activatedOnly: !hoTroNhieuSanPham, scopeUser: accessUser });
     if (hoTroNhieuSanPham) filter.$and = [...(filter.$and || []), dieuKienDonCoSanPhamKichHoat()];
     else filter.NCC = ncc;
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
@@ -1678,7 +1688,7 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
   let cursor;
   try {
     const accessUser = await getAccessUser(req);
-    const filter = buildOrderFilter({ ...req.query, q: '', search: '' }, { activatedOnly: !hoTroNhieuSanPham, scopeUser: accessUser });
+    const filter = buildOrderFilter({ ...req.query, q: '', search: '', ncc: '' }, { activatedOnly: !hoTroNhieuSanPham, scopeUser: accessUser });
     const tuKhoaNcc = String(req.query.q || req.query.search || '').trim().slice(0, 120);
     const boLocNcc = tuKhoaNcc ? new RegExp(escapeRegex(tuKhoaNcc), 'i') : null;
     if (hoTroNhieuSanPham) filter.$and = [...(filter.$and || []), dieuKienDonCoSanPhamKichHoat()];
@@ -1945,7 +1955,7 @@ app.get('/api/orders/filter-options', requirePermission('view_orders'), async (r
     if (orderFilterOptionsCache.data && orderFilterOptionsCache.expiresAt > Date.now()) {
       return res.json({ success: true, data: orderFilterOptionsCache.data });
     }
-    const [years, employees, paymentMethods] = await Promise.all([DonHang.aggregate([
+    const [years, employees, paymentMethods, rawNccDon, rawNccChiTiet] = await Promise.all([DonHang.aggregate([
       { $match: { registeredAtDate: { $type: 'date' } } },
       { $group: { _id: { $year: '$registeredAtDate' } } },
       { $sort: { _id: -1 } }
@@ -1953,13 +1963,28 @@ app.get('/api/orders/filter-options', requirePermission('view_orders'), async (r
       'Nhân Viên Đăng Ký': { $exists: true, $nin: ['', null] }
     }).maxTimeMS(15000), DonHang.distinct('Hình Thức Thanh Toán', {
       'Hình Thức Thanh Toán': { $exists: true, $nin: ['', null] }
+    }).maxTimeMS(15000), DonHang.distinct('NCC', {
+      archivedAt: null,
+      NCC: { $exists: true, $nin: ['', null] }
+    }).maxTimeMS(15000), DonHang.distinct('chiTietSanPham.ncc', {
+      archivedAt: null,
+      'chiTietSanPham.0': { $exists: true }
     }).maxTimeMS(15000)]);
+    const nccMap = new Map();
+    [...(rawNccDon || []), ...(rawNccChiTiet || [])].forEach(item => {
+      const sach = String(item || '').trim().replace(/\s+/g, ' ');
+      if (!sach) return;
+      const khoa = sach.toLowerCase();
+      if (!nccMap.has(khoa)) nccMap.set(khoa, sach);
+    });
+    const nccs = Array.from(nccMap.values()).sort((a, b) => a.localeCompare(b, 'vi'));
     const currentYear = String(new Date().getFullYear());
     const yearList = [...new Set([currentYear, ...years.map(item => String(item._id || '')).filter(year => Number(year) >= 2000 && Number(year) <= 2100)])].sort((a, b) => Number(b) - Number(a));
     const data = {
       years: yearList,
       employees: employees.map(item => String(item || '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b, 'vi')),
-      paymentMethods: ghepTrungHinhThucThanhToan(['Chưa Thanh Toán', ...paymentMethods])
+      paymentMethods: ghepTrungHinhThucThanhToan(['Chưa Thanh Toán', ...paymentMethods]),
+      nccs
     };
     orderFilterOptionsCache = { data, expiresAt: Date.now() + 5 * 60 * 1000 };
     res.json({ success: true, data });
@@ -2059,18 +2084,58 @@ app.use('/api/orders/unc-nhieu-san-pham', require('./routes/unc-nhieu-san-pham')
 
 app.post('/api/orders/unc/doc-ai', requireAuth, async (req, res) => {
   try {
+    const dataUrl = req.body?.duLieuTep || req.body?.dataUrl;
     const models = [process.env.GEMINI_MODEL, ...MAC_DINH_MODELS].filter(Boolean);
     const data = await docThongTinUncBangAi({
-      dataUrl: req.body?.duLieuTep || req.body?.dataUrl,
+      dataUrl,
       apiKey: process.env.GEMINI_API_KEY,
       models
     });
-    return res.json({ success: true, data });
+    const maBamTep = tinhMaBamTepDataUrl(dataUrl);
+    return res.json({ success: true, data: { ...data, ...(maBamTep ? { maBamTep } : {}) } });
   } catch (error) {
     return res.status(error.statusCode || 500).json({
       success: false,
       message: error.message || 'Không thể đọc thông tin từ phiếu UNC.'
     });
+  }
+});
+
+app.post('/api/orders/unc/kiem-tra-trung', requireAuth, async (req, res) => {
+  try {
+    const accessUser = await getAccessUser(req);
+    const role = accessUser?.roleId;
+    const isAdmin = Boolean(accessUser?.isActive && (role?.name === 'Admin' || req.auth?.isSuperAdmin));
+    const canManage = isAdmin || (accessUser?.isActive && role?.permissions?.includes('manage_orders'));
+    if (!canManage) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền kiểm tra phiếu UNC.' });
+    }
+    const orderId = String(req.body?.orderId || '').trim();
+    if (!mongoose.isValidObjectId(orderId)) {
+      return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
+    }
+    const coQuyenDon = await DonHang.exists({ ...buildOrderFilter({}, { scopeUser: accessUser }), _id: orderId });
+    if (!coQuyenDon) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
+    }
+    const maBamTuTep = req.body?.duLieuTep ? tinhMaBamTepDataUrl(req.body.duLieuTep) : '';
+    const maBamRaw = String(req.body?.maBamTep || '').trim().toLowerCase();
+    const maBamTep = maBamTuTep || (/^[a-f0-9]{64}$/.test(maBamRaw) ? maBamRaw : '');
+    const ketQua = await timPhieuUncTrung(DonHang, {
+      orderId,
+      boQuaMaPhieu: req.body?.boQuaMaPhieu,
+      boQuaPhieuCu: req.body?.boQuaPhieuCu === true,
+      soTien: req.body?.soTien,
+      ngay: req.body?.ngay,
+      tenNganHang: req.body?.tenNganHang,
+      maGiaoDich: req.body?.maGiaoDich,
+      ghiChu: req.body?.ghiChu,
+      maBamTep
+    });
+    return res.json({ success: true, data: { ...ketQua, ...(maBamTep ? { maBamTep } : {}) } });
+  } catch (error) {
+    console.error('Lỗi kiểm tra trùng UNC:', error.message);
+    return res.status(500).json({ success: false, message: 'Không thể kiểm tra trùng phiếu UNC.' });
   }
 });
 
@@ -2095,7 +2160,10 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
       }
       dieuKienPhieu.push({ 'phieu.trangThai': trangThai });
     }
-    if (ncc !== 'ALL') dieuKienPhieu.push({ NCC: new RegExp(`^${escapeRegex(ncc)}$`, 'i') });
+    if (ncc !== 'ALL') {
+      const nccRegex = new RegExp(`^${escapeRegex(ncc)}$`, 'i');
+      dieuKienPhieu.push({ $or: [{ NCC: nccRegex }, { 'phieu.nccList': nccRegex }] });
+    }
     const [ketQua] = await DonHang.aggregate([
       { $match: { $and: [boLoc, { $or: [{ 'Số Tiền UNC': { $gt: 0 } }, { 'phieuUnc.0': { $exists: true } }] }] } },
       { $project: {
@@ -2105,12 +2173,64 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
             loai: 'cu', soTien: '$Số Tiền UNC', ngay: '$Ngày Thanh Toán UNC', kyThanhToan: { $ifNull: ['$Kỳ Thanh Toán UNC', { $substrCP: [{ $convert: { input: '$Ngày Thanh Toán UNC', to: 'string', onError: '', onNull: '' } }, 0, 7] }] }, ngayGui: '$Ngày Upload UNC',
             trangThai: { $cond: [{ $in: [{ $ifNull: ['$Trạng Thái UNC', ''] }, ['', null]] }, 'Chờ Duyệt', '$Trạng Thái UNC'] }, lyDoTuChoi: '$Ghi Chú Từ Chối UNC', nguoiDuyet: '$Người Duyệt UNC',
             tenTep: '$Tên File UNC', ghiChu: '$Nội Dung UNC', tenNganHang: '$Tên Ngân Hàng UNC', maGiaoDich: '$Mã Giao Dịch UNC',
+            canhBaoTrungUnc: '$Cảnh Báo Trùng UNC',
             coTep: { $gt: [{ $strLenCP: { $convert: { input: '$Ảnh UNC', to: 'string', onError: '', onNull: '' } } }, 0] }
           }], []] },
           { $map: { input: { $cond: [{ $isArray: '$phieuUnc' }, '$phieuUnc', []] }, as: 'p', in: {
             loai: 'moi', maPhieu: '$$p.maPhieu', soTien: '$$p.soTien', ngay: '$$p.ngay', kyThanhToan: { $ifNull: ['$$p.kyThanhToan', { $substrCP: [{ $convert: { input: '$$p.ngay', to: 'string', onError: '', onNull: '' } }, 0, 7] }] },
+            ngayGui: '$$p.ngayGui',
             trangThai: '$$p.trangThai', lyDoTuChoi: '$$p.lyDoTuChoi', nguoiDuyet: '$$p.nguoiDuyet',
             tenTep: '$$p.tep.ten', ghiChu: '$$p.ghiChu', tenNganHang: '$$p.tenNganHang', maGiaoDich: '$$p.maGiaoDich', phanBo: '$$p.phanBo',
+            canhBaoTrungUnc: '$$p.canhBaoTrungUnc',
+            nccList: { $let: {
+              vars: {
+                dsSp: { $cond: [{ $isArray: '$chiTietSanPham' }, '$chiTietSanPham', []] },
+                maDongPhanBo: { $map: {
+                  input: { $cond: [{ $isArray: '$$p.phanBo' }, '$$p.phanBo', []] },
+                  as: 'pb',
+                  in: { $trim: { input: { $convert: { input: '$$pb.maDong', to: 'string', onError: '', onNull: '' } } } }
+                } },
+                nccDon: { $trim: { input: { $convert: { input: '$NCC', to: 'string', onError: '', onNull: '' } } } }
+              },
+              in: { $let: {
+                vars: {
+                  nccPhanBo: { $setUnion: [{ $filter: {
+                    input: { $map: {
+                      input: { $filter: {
+                        input: '$$dsSp',
+                        as: 'sp',
+                        cond: { $in: [
+                          { $trim: { input: { $convert: { input: '$$sp.maDong', to: 'string', onError: '', onNull: '' } } } },
+                          '$$maDongPhanBo'
+                        ] }
+                      } },
+                      as: 'sp',
+                      in: { $trim: { input: { $convert: { input: '$$sp.ncc', to: 'string', onError: '', onNull: '' } } } }
+                    } },
+                    as: 'tenNcc',
+                    cond: { $ne: ['$$tenNcc', ''] }
+                  } }, []] },
+                  nccTatCaSp: { $setUnion: [{ $filter: {
+                    input: { $map: {
+                      input: '$$dsSp',
+                      as: 'sp',
+                      in: { $trim: { input: { $convert: { input: '$$sp.ncc', to: 'string', onError: '', onNull: '' } } } }
+                    } },
+                    as: 'tenNcc',
+                    cond: { $ne: ['$$tenNcc', ''] }
+                  } }, []] }
+                },
+                in: { $cond: [
+                  { $gt: [{ $size: '$$nccPhanBo' }, 0] },
+                  '$$nccPhanBo',
+                  { $cond: [
+                    { $gt: [{ $size: '$$nccTatCaSp' }, 0] },
+                    '$$nccTatCaSp',
+                    { $cond: [{ $ne: ['$$nccDon', ''] }, ['$$nccDon'], []] }
+                  ] }
+                ] }
+              } }
+            } },
             coTep: { $or: [
               { $ne: [{ $ifNull: ['$$p.tep.duLieu', ''] }, ''] },
               { $ne: [{ $ifNull: ['$$p.tep.maTep', null] }, null] },
@@ -2121,21 +2241,28 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
       } },
       { $unwind: '$phieu' },
       ...(dieuKienPhieu.length ? [{ $match: { $and: dieuKienPhieu } }] : []),
-      { $addFields: { ngaySapXep: { $convert: { input: { $ifNull: ['$phieu.ngayGui', '$phieu.ngay'] }, to: 'date', onError: null, onNull: null } } } },
+      { $addFields: {
+        uuTienChoDuyet: { $cond: [{ $eq: ['$phieu.trangThai', 'Chờ Duyệt'] }, 0, 1] },
+        ngaySapXep: { $convert: { input: { $ifNull: ['$phieu.ngayGui', '$phieu.ngay'] }, to: 'date', onError: null, onNull: null } }
+      } },
       { $facet: {
         items: [
-          { $sort: { ngaySapXep: -1, _id: -1, 'phieu.maPhieu': 1 } },
+          { $sort: { uuTienChoDuyet: 1, ngaySapXep: -1, _id: -1, 'phieu.maPhieu': 1 } },
           { $skip: (trang - 1) * gioiHan }, { $limit: gioiHan },
-          { $project: { ngaySapXep: 0 } }
+          { $project: { ngaySapXep: 0, uuTienChoDuyet: 0 } }
         ],
         tong: [{ $group: { _id: null, soPhieu: { $sum: 1 }, choDuyet: { $sum: { $cond: [{ $eq: ['$phieu.trangThai', 'Chờ Duyệt'] }, 1, 0] } } } }]
       } }
     ]).option({ maxTimeMS: 20000 });
-    const cacNcc = await DonHang.distinct('NCC', {
+    const dieuKienCoUnc = {
       ...boLoc,
-      NCC: { $exists: true, $nin: ['', null] },
       $or: [{ 'Số Tiền UNC': { $gt: 0 } }, { 'phieuUnc.0': { $exists: true } }]
-    }).maxTimeMS(10000);
+    };
+    const [cacNccDon, cacNccChiTiet] = await Promise.all([
+      DonHang.distinct('NCC', { ...dieuKienCoUnc, NCC: { $exists: true, $nin: ['', null] } }).maxTimeMS(10000),
+      DonHang.distinct('chiTietSanPham.ncc', { ...dieuKienCoUnc, 'chiTietSanPham.0': { $exists: true } }).maxTimeMS(10000)
+    ]);
+    const cacNcc = [...new Set([...(cacNccDon || []), ...(cacNccChiTiet || [])].map(s => String(s || '').trim()).filter(Boolean))];
     const items = ketQua?.items || [];
     const maNguon = items.map(item => ({
       sourceOrderId: String(item._id),
@@ -2152,7 +2279,7 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
     return res.json({ success: true, data: {
       items, page: trang, limit: gioiHan, total: soPhieu,
       choDuyet: ketQua?.tong?.[0]?.choDuyet || 0, totalPages: Math.max(1, Math.ceil(soPhieu / gioiHan)),
-      nccs: cacNcc.filter(Boolean).map(String).sort((a, b) => a.localeCompare(b, 'vi')).slice(0, 200)
+      nccs: cacNcc.sort((a, b) => a.localeCompare(b, 'vi')).slice(0, 200)
     } });
   } catch (loi) {
     console.error('Lỗi tải danh sách UNC:', loi.message);
@@ -2659,6 +2786,47 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
     if (!paymentDate) return res.status(400).json({ success: false, message: 'Vui lòng chọn ngày thanh toán.' });
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(paymentPeriod)) return res.status(400).json({ success: false, message: 'Vui lòng chọn kỳ thanh toán hợp lệ.' });
 
+    const coTepMoi = typeof req.body['Ảnh UNC'] === 'string' && Boolean(req.body['Ảnh UNC']);
+    if (coTepMoi) {
+      try {
+        require('./services/quanLyPhieuUncNhieuSanPham').kiemTraTepUnc(req.body['Ảnh UNC']);
+      } catch (loi) {
+        return res.status(400).json({ success: false, message: loi.message });
+      }
+    }
+
+    const maGiaoDichChuan = typeof chuanHoaMaGiaoDich === 'function' ? chuanHoaMaGiaoDich(maGiaoDich) : '';
+    const maBamTepMoi = coTepMoi && typeof tinhMaBamTepDataUrl === 'function' ? tinhMaBamTepDataUrl(req.body['Ảnh UNC']) : '';
+    const maBamTep = maBamTepMoi || String(order['Mã Băm Tệp UNC'] || '').trim().toLowerCase();
+    let canhBaoTrungUnc = null;
+    if (typeof kiemTraTrungUncTruocKhiLuu === 'function' && typeof DonHang?.find === 'function') {
+      try {
+        canhBaoTrungUnc = await kiemTraTrungUncTruocKhiLuu(DonHang, {
+          orderId: order._id,
+          boQuaPhieuCu: req.body.cheDoSua === true,
+          soTien: amount,
+          ngay: paymentDate,
+          tenNganHang,
+          maGiaoDich,
+          ghiChu: note,
+          maBamTep,
+          xacNhanTrungUnc: req.body.xacNhanTrungUnc,
+          lyDoTrungUnc: req.body.lyDoTrungUnc,
+          nguoiGui: req.auth?.username
+        });
+      } catch (loi) {
+        if (loi.statusCode === 409) {
+          return res.status(409).json({
+            success: false,
+            code: loi.code,
+            message: loi.message,
+            data: loi.data
+          });
+        }
+        throw loi;
+      }
+    }
+
     const update = {
       'Số Tiền UNC': amount,
       'Ngày Thanh Toán UNC': paymentDate,
@@ -2666,6 +2834,9 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
       'Nội Dung UNC': note,
       'Tên Ngân Hàng UNC': tenNganHang,
       'Mã Giao Dịch UNC': maGiaoDich,
+      'Mã Giao Dịch UNC Chuẩn': maGiaoDichChuan,
+      ...(maBamTep ? { 'Mã Băm Tệp UNC': maBamTep } : {}),
+      'Cảnh Báo Trùng UNC': canhBaoTrungUnc || null,
       'Ngày Upload UNC': new Date(),
       'Trạng Thái UNC': 'Chờ Duyệt',
       'Ghi Chú Từ Chối UNC': ''
@@ -2683,12 +2854,7 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
       update['Còn lại'] = Math.max(0, thucThu - thanhToanSauHoanTac);
       update['TÌNH TRẠNG'] = thanhToanSauHoanTac > 0 ? order['TÌNH TRẠNG'] : 'Đã Kích Hoạt';
     }
-    if (typeof req.body['Ảnh UNC'] === 'string' && req.body['Ảnh UNC']) {
-      try {
-        require('./services/quanLyPhieuUncNhieuSanPham').kiemTraTepUnc(req.body['Ảnh UNC']);
-      } catch (loi) {
-        return res.status(400).json({ success: false, message: loi.message });
-      }
+    if (coTepMoi) {
       const tenFileUnc = String(req.body['Tên File UNC'] || '').trim().slice(0, 255);
       update['Ảnh UNC'] = await luuTepNang({
         dataUrl: req.body['Ảnh UNC'],
@@ -2699,6 +2865,8 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
     }
 
     const updatedOrder = await DonHang.findOneAndUpdate(filter, { $set: update }, { new: true });
+    const lyDoGoc = daDuyet ? 'Admin sửa phiếu UNC đã duyệt và hoàn tác khoản thanh toán cũ' : isAdmin ? 'Admin gửi/cập nhật phiếu UNC' : 'Nhân viên cập nhật phiếu UNC';
+    const lyDoLichSu = canhBaoTrungUnc?.coTrung ? `${lyDoGoc} (Xác nhận trùng: ${canhBaoTrungUnc.lyDoXacNhan})` : lyDoGoc;
     await writeOrderAudit(order._id, req, 'UPDATE', [
       { field: 'Trạng Thái UNC', from: order['Trạng Thái UNC'] || 'Chờ Duyệt', to: 'Chờ Duyệt' },
       { field: 'Số Tiền UNC', from: order['Số Tiền UNC'] || 0, to: amount },
@@ -2706,7 +2874,7 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
         { field: 'KH Thanh Toán', from: order['KH Thanh Toán'] ?? 0, to: update['KH Thanh Toán'] },
         { field: 'Còn lại', from: order['Còn lại'] ?? 0, to: update['Còn lại'] }
       ] : [])
-    ], daDuyet ? 'Admin sửa phiếu UNC đã duyệt và hoàn tác khoản thanh toán cũ' : isAdmin ? 'Admin gửi/cập nhật phiếu UNC' : 'Nhân viên cập nhật phiếu UNC');
+    ], lyDoLichSu);
     res.json({ success: true, data: locChiTietSanPhamTheoQuyen(updatedOrder.toObject(), accessUser) });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -2736,6 +2904,9 @@ app.delete('/api/orders/unc/:id', requireAuth, async (req, res) => {
         'Nội Dung UNC': '',
         'Tên Ngân Hàng UNC': '',
         'Mã Giao Dịch UNC': '',
+        'Mã Giao Dịch UNC Chuẩn': '',
+        'Mã Băm Tệp UNC': '',
+        'Cảnh Báo Trùng UNC': '',
         'Ảnh UNC': '',
         'Tên File UNC': '',
         'Ngày Upload UNC': '',

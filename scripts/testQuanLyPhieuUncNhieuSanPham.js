@@ -13,6 +13,7 @@ const thongTin = { ngay: '2026-02-01', kyThanhToan: '2026-02', soTien: 1000, ghi
 ] };
 const phieu = taoPhieuUnc(danhSach, thongTin);
 assert.match(phieu.maPhieu, /^[0-9a-f-]{36}$/);
+assert.ok(phieu.ngayGui instanceof Date);
 assert.equal(phieu.trangThai, 'Chờ Duyệt');
 assert.equal(phieu.chuaPhanBo, 500);
 assert.equal(phieu.ghiChu, 'thanh toán');
@@ -21,6 +22,7 @@ assert.deepEqual(tongUncDaDuyet([phieu]), {});
 const duyet = xuLyPhieuUnc(danhSach, [phieu], phieu.maPhieu, 'Đã Duyệt', '', 'admin.gs');
 assert.deepEqual(tinhCongNoKhach(duyet.chiTietSanPham), { phaiThu: 2000, daThanhToan: 600, conLai: 1400 });
 assert.equal(duyet.phieuUnc[0].nguoiDuyet, 'admin.gs');
+assert.equal(duyet.phieuUnc[0].ngayGui, phieu.ngayGui);
 assert.deepEqual(tongUncDaDuyet(duyet.phieuUnc), { '2026-02-01': 1000 });
 assert.equal(danhSach[0].thanhToanKhach.length, 1);
 assert.equal(phieu.trangThai, 'Chờ Duyệt');
