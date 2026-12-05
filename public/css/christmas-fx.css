@@ -34,17 +34,16 @@
   50% { opacity: 0.32; transform: scale(0.78); }
 }
 
-/* 2. Đoàn Tuần Lộc & Xe Trượt Ông Già Noel ánh kim chuyên nghiệp */
+/* 2. Đoàn Tuần Lộc & Xe Trượt Ông Già Noel ánh kim nền trong suốt */
 #xmasSantaFlyer {
   position: fixed;
-  top: 16px;
+  top: 12px;
   left: 0;
-  width: 240px;
-  height: 92px;
+  width: 220px;
+  height: 72px;
   pointer-events: none;
   z-index: 10002;
   will-change: transform, opacity;
-  mix-blend-mode: screen;
   animation: xmasSantaFly 34s linear infinite;
 }
 
@@ -53,15 +52,11 @@
   height: 100%;
   object-fit: contain;
   display: block;
-  filter: contrast(1.18) brightness(1.06);
-}
-
-body.light-mode:not(.xmas-on-login) #xmasSantaFlyer {
-  mix-blend-mode: multiply;
+  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.35));
 }
 
 body.light-mode:not(.xmas-on-login) #xmasSantaFlyer img {
-  filter: invert(1) contrast(1.25) sepia(1) saturate(2.6) hue-rotate(6deg) brightness(0.72);
+  filter: brightness(0.84) saturate(1.25) drop-shadow(0 2px 5px rgba(180, 120, 20, 0.28));
 }
 
 @keyframes xmasSantaFly {

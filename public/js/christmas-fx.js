@@ -80,7 +80,7 @@
     santaFlyer = document.createElement('div');
     santaFlyer.id = 'xmasSantaFlyer';
     santaFlyer.setAttribute('aria-hidden', 'true');
-    santaFlyer.innerHTML = '<img src="public/img/xmas-santa-gold.jpg" alt="" loading="lazy">';
+    santaFlyer.innerHTML = '<img src="public/img/xmas-santa-gold.png" alt="" loading="lazy">';
     document.body.appendChild(santaFlyer);
   }
 
