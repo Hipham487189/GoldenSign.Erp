@@ -1950,9 +1950,9 @@ function laNccOneCa(tenNcc) {
   return String(tenNcc || '').trim().toUpperCase().replace(/\s+/g, '') === 'ONE-CA';
 }
 
-async function layDonGiaPhiTamGiuHsOne(query = {}) {
+async function layDonGiaChiPhiTheoKey(danhSachKey = [], query = {}) {
   const danhSach = await ExpenseRate.find({
-    tenChiPhiKey: { $in: ['phí tạm giữ hs one', 'phí tạm giũ hs one'] }
+    tenChiPhiKey: { $in: danhSachKey }
   }).select('donGia tuNgay denNgay').sort({ tuNgay: -1 }).limit(50).lean();
   if (!danhSach.length) return 0;
 
@@ -1974,6 +1974,33 @@ async function layDonGiaPhiTamGiuHsOne(query = {}) {
   return Number(mucPhi?.donGia || 0);
 }
 
+function layDonGiaPhiTamGiuHsOne(query = {}) {
+  return layDonGiaChiPhiTheoKey(['phí tạm giữ hs one', 'phí tạm giũ hs one'], query);
+}
+
+function layDonGiaPhiTokenIca(query = {}) {
+  return layDonGiaChiPhiTheoKey(['phí token i-ca', 'phi token i-ca'], query);
+}
+
+function taoBieuThucTokenTamGiu(isNewRegistrationExpression, supplierNameExpression, donGiaTokenIca = 0) {
+  return {
+    $cond: [
+      isNewRegistrationExpression,
+      {
+        $switch: {
+          branches: [
+            { case: { $eq: [supplierNameExpression, 'VINA-GS'] }, then: 250000 },
+            { case: { $eq: [supplierNameExpression, 'ONE-CA'] }, then: 169000 },
+            { case: { $in: [supplierNameExpression, ['I-CAGS', 'I-CA-GS']] }, then: Number(donGiaTokenIca || 0) }
+          ],
+          default: 0
+        }
+      },
+      0
+    ]
+  };
+}
+
 app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, res) => {
   try {
     const accessUser = await getAccessUser(req);
@@ -1988,17 +2015,11 @@ app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, re
     } catch (error) {
       return res.status(400).json({ success: false, message: error.message });
     }
+    const donGiaTokenIca = await layDonGiaPhiTokenIca(req.query);
     const directCostExpression = { $convert: { input: { $replaceAll: { input: { $toString: { $ifNull: ['$THỰC CÔNG NỢ CTY', { $ifNull: ['$THỰC CÔNG NỢ CÔNG TY', '$Thực Đóng Công Ty'] }] } }, find: ',', replacement: '' } }, to: 'double', onError: 0, onNull: 0 } };
     const isNewRegistrationExpression = { $regexMatch: { input: { $toString: { $ifNull: ['$Hình Thức', ''] } }, regex: 'đăng ký mới', options: 'i' } };
     const supplierNameExpression = { $replaceAll: { input: { $toUpper: { $trim: { input: { $toString: { $ifNull: ['$NCC', ''] } } } } }, find: ' ', replacement: '' } };
-    const tokenHoldExpression = { $cond: [
-      isNewRegistrationExpression,
-      { $switch: { branches: [
-        { case: { $eq: [supplierNameExpression, 'VINA-GS'] }, then: 250000 },
-        { case: { $eq: [supplierNameExpression, 'ONE-CA'] }, then: 169000 }
-      ], default: 0 } },
-      0
-    ] };
+    const tokenHoldExpression = taoBieuThucTokenTamGiu(isNewRegistrationExpression, supplierNameExpression, donGiaTokenIca);
     const pipeline = [
       { $match: filter },
       ...(hoTroNhieuSanPham ? [
@@ -2121,13 +2142,11 @@ app.get('/api/orders/ncc-debts/details', requirePermission('view_debts'), async 
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     const limit = Math.min(hoTroNhieuSanPham ? 100 : 200, Math.max(1, Number.parseInt(req.query.limit, 10) || 100));
     const skip = (page - 1) * limit;
+    const donGiaTokenIca = await layDonGiaPhiTokenIca(req.query);
     const directCostExpression = { $convert: { input: { $replaceAll: { input: { $toString: { $ifNull: ['$THỰC CÔNG NỢ CTY', { $ifNull: ['$THỰC CÔNG NỢ CÔNG TY', '$Thực Đóng Công Ty'] }] } }, find: ',', replacement: '' } }, to: 'double', onError: 0, onNull: 0 } };
     const isNewRegistrationExpression = { $regexMatch: { input: { $toString: { $ifNull: ['$Hình Thức', ''] } }, regex: 'đăng ký mới', options: 'i' } };
     const supplierNameExpression = { $replaceAll: { input: { $toUpper: { $trim: { input: { $toString: { $ifNull: ['$NCC', ''] } } } } }, find: ' ', replacement: '' } };
-    const tokenHoldExpression = { $cond: [isNewRegistrationExpression, { $switch: { branches: [
-      { case: { $eq: [supplierNameExpression, 'VINA-GS'] }, then: 250000 },
-      { case: { $eq: [supplierNameExpression, 'ONE-CA'] }, then: 169000 }
-    ], default: 0 } }, 0] };
+    const tokenHoldExpression = taoBieuThucTokenTamGiu(isNewRegistrationExpression, supplierNameExpression, donGiaTokenIca);
     let items;
     let total;
     if (hoTroNhieuSanPham) {
@@ -2203,17 +2222,11 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
       return res.status(400).json({ success: false, message: error.message });
     }
 
+    const donGiaTokenIca = await layDonGiaPhiTokenIca(req.query);
     const directCostExpression = { $convert: { input: { $replaceAll: { input: { $toString: { $ifNull: ['$THỰC CÔNG NỢ CTY', { $ifNull: ['$THỰC CÔNG NỢ CÔNG TY', '$Thực Đóng Công Ty'] }] } }, find: ',', replacement: '' } }, to: 'double', onError: 0, onNull: 0 } };
     const isNewRegistrationExpression = { $regexMatch: { input: { $toString: { $ifNull: ['$Hình Thức', ''] } }, regex: 'đăng ký mới', options: 'i' } };
     const supplierNameExpression = { $replaceAll: { input: { $toUpper: { $trim: { input: { $toString: { $ifNull: ['$NCC', ''] } } } } }, find: ' ', replacement: '' } };
-    const tokenHoldExpression = { $cond: [
-      isNewRegistrationExpression,
-      { $switch: { branches: [
-        { case: { $eq: [supplierNameExpression, 'VINA-GS'] }, then: 250000 },
-        { case: { $eq: [supplierNameExpression, 'ONE-CA'] }, then: 169000 }
-      ], default: 0 } },
-      0
-    ] };
+    const tokenHoldExpression = taoBieuThucTokenTamGiu(isNewRegistrationExpression, supplierNameExpression, donGiaTokenIca);
 
     const summaryPipeline = [
       { $match: filter },

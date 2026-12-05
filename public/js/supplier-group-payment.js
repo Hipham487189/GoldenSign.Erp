@@ -12,7 +12,7 @@
         const k = String(ten || '')
           .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
           .replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
-        return (k.includes('easy invoice') && k.includes('huong')) || /^i[\s-]*ca\s+gs$/i.test(k);
+        return ((k.includes('easy invoice') || /easy[\s-]*ca/i.test(k)) && k.includes('huong')) || /^i[\s-]*ca\s+gs$/i.test(k);
       }
     },
     {
