@@ -1,0 +1,314 @@
+/* =========================================================
+   HIỆU ỨNG GIÁNG SINH — LUXURY EXECUTIVE HOLIDAY EDITION
+   ========================================================= */
+
+/* 1. Dây đèn Fairy Lights vòng cung siêu mảnh sát mép trên */
+#xmasLightsBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 22px;
+  pointer-events: none;
+  z-index: 10001;
+  overflow: hidden;
+}
+
+#xmasLightsBar svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.xmas-fairy-dot {
+  animation: xmasFairyTwinkle 3.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.xmas-fairy-dot.d2 { animation-delay: 0.85s; }
+.xmas-fairy-dot.d3 { animation-delay: 1.7s; }
+.xmas-fairy-dot.d4 { animation-delay: 2.55s; }
+
+@keyframes xmasFairyTwinkle {
+  0%, 100% { opacity: 0.92; transform: scale(1); }
+  50% { opacity: 0.32; transform: scale(0.78); }
+}
+
+/* 2. Đoàn Tuần Lộc & Xe Trượt Ông Già Noel ánh kim chuyên nghiệp */
+#xmasSantaFlyer {
+  position: fixed;
+  top: 16px;
+  left: 0;
+  width: 240px;
+  height: 92px;
+  pointer-events: none;
+  z-index: 10002;
+  will-change: transform, opacity;
+  mix-blend-mode: screen;
+  animation: xmasSantaFly 34s linear infinite;
+}
+
+#xmasSantaFlyer img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: contrast(1.18) brightness(1.06);
+}
+
+body.light-mode:not(.xmas-on-login) #xmasSantaFlyer {
+  mix-blend-mode: multiply;
+}
+
+body.light-mode:not(.xmas-on-login) #xmasSantaFlyer img {
+  filter: invert(1) contrast(1.25) sepia(1) saturate(2.6) hue-rotate(6deg) brightness(0.72);
+}
+
+@keyframes xmasSantaFly {
+  0% {
+    transform: translate3d(-260px, 4px, 0) rotate(-1.2deg);
+    opacity: 0;
+  }
+  5% {
+    opacity: 0.94;
+  }
+  20% {
+    transform: translate3d(26vw, -5px, 0) rotate(0.8deg);
+  }
+  38% {
+    transform: translate3d(58vw, 4px, 0) rotate(-0.8deg);
+  }
+  54% {
+    transform: translate3d(88vw, -4px, 0) rotate(0.6deg);
+  }
+  62% {
+    transform: translate3d(calc(100vw + 260px), 2px, 0) rotate(0deg);
+    opacity: 0.94;
+  }
+  64%, 100% {
+    transform: translate3d(calc(100vw + 260px), 2px, 0);
+    opacity: 0;
+  }
+}
+
+/* 3. Điểm nhấn mùa lễ hội tinh tế ở Sidebar bên trong các trang */
+body:not(.xmas-fx-off) .sidebar-header {
+  position: relative;
+}
+
+body:not(.xmas-fx-off) .sidebar-header::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.55), transparent);
+  pointer-events: none;
+}
+
+.xmas-sidebar-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
+  margin-top: 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.08), rgba(20, 184, 166, 0.08));
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #fde68a;
+  pointer-events: none;
+}
+
+body.sidebar-collapsed .xmas-sidebar-ribbon span {
+  display: none;
+}
+
+/* 4. Trang Đăng nhập Luxury Holiday (#loginScreen) */
+body:not(.xmas-fx-off) #loginScreen .lg-visual {
+  background-image:
+    linear-gradient(90deg, rgba(4, 20, 22, 0.18) 0%, rgba(4, 20, 22, 0.32) 52%, rgba(4, 18, 24, 0.58) 100%),
+    url('../img/xmas-login-bg.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+#xmasLoginCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 10000;
+  display: none;
+}
+
+body.xmas-on-login:not(.xmas-fx-off) #xmasLoginCanvas {
+  display: block;
+}
+
+body:not(.xmas-fx-off) #loginScreen .lg-form-panel {
+  border-color: rgba(253, 230, 138, 0.34);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.48),
+    0 0 42px rgba(251, 191, 36, 0.12),
+    inset 0 1px 0 rgba(254, 243, 199, 0.28);
+  overflow: visible;
+}
+
+.xmas-login-shimmer {
+  position: absolute;
+  top: -1px;
+  left: 28px;
+  right: 28px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.9), rgba(255, 255, 255, 0.95), rgba(253, 230, 138, 0.9), transparent);
+  background-size: 200% 100%;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.55);
+  animation: xmasBorderShimmer 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes xmasBorderShimmer {
+  0%, 100% { background-position: 0% 50%; opacity: 0.78; }
+  50% { background-position: 100% 50%; opacity: 1; }
+}
+
+.xmas-login-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: -4px auto 0;
+  padding: 3px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(253, 230, 138, 0.32);
+  background: rgba(251, 191, 36, 0.1);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fde68a;
+  pointer-events: none;
+}
+
+.xmas-login-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(253, 230, 138, 0.16);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(254, 243, 199, 0.85);
+  pointer-events: none;
+}
+
+/* Thay nội dung chữ bên trái trang Đăng nhập sang chủ đề Giáng Sinh */
+body:not(.xmas-fx-off) #lgVisual .lg-hero:not(.xmas-login-hero) {
+  display: none !important;
+}
+
+.xmas-hero-kicker {
+  color: #fde68a !important;
+  letter-spacing: 0.14em;
+}
+
+.xmas-hero-kicker i {
+  color: #fbbf24 !important;
+}
+
+.xmas-hero-title {
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+}
+
+.xmas-hero-intro {
+  color: rgba(248, 250, 252, 0.9) !important;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+.xmas-hero-sign {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(253, 230, 138, 0.88);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+/* 5. Nút bật/tắt gọn đẹp */
+.xmas-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 180ms, border-color 180ms, opacity 180ms;
+}
+
+.xmas-toggle-btn:hover {
+  background: var(--hover-bg);
+}
+
+.xmas-login-toggle {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 10003;
+  background: rgba(8, 24, 34, 0.72);
+  color: #fef3c7;
+  border-color: rgba(253, 230, 138, 0.35);
+  backdrop-filter: blur(10px);
+  display: none;
+}
+
+body.xmas-on-login .xmas-login-toggle {
+  display: inline-flex;
+}
+
+body.xmas-fx-off #xmasLightsBar,
+body.xmas-fx-off #xmasSantaFlyer,
+body.xmas-fx-off #xmasLoginCanvas,
+body.xmas-fx-off .xmas-sidebar-ribbon,
+body.xmas-fx-off .xmas-login-shimmer,
+body.xmas-fx-off .xmas-login-badge,
+body.xmas-fx-off .xmas-login-footer,
+body.xmas-fx-off .xmas-login-hero {
+  display: none !important;
+}
+
+body.xmas-fx-off .xmas-toggle-btn {
+  opacity: 0.65;
+  border-color: var(--border-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #xmasSantaFlyer,
+  #xmasLoginCanvas,
+  .xmas-fairy-dot,
+  .xmas-login-shimmer {
+    animation: none !important;
+  }
+  #xmasSantaFlyer,
+  #xmasLoginCanvas {
+    display: none !important;
+  }
+}

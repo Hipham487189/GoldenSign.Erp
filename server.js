@@ -2038,7 +2038,7 @@ app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, re
       row.dsQui = Number(adjustment?.dsQui || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
       row.nccTraPhi = Number(nccTraPhiTheoNcc.get(row.ncc) || 0);
-      row.remaining = Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid + row.nccTraPhi;
+      row.remaining = Number(row.cost || 0) + Number(row.dossierHold || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid + row.nccTraPhi;
     });
     res.json({ success: true, data: { rows } });
   } catch (error) {
@@ -2259,7 +2259,7 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
       row.dsQui = Number(adjustment?.dsQui || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
       row.nccTraPhi = Number(nccTraPhiTheoNcc.get(row.ncc) || 0);
-      row.remaining = Number(row.cost || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid + row.nccTraPhi;
+      row.remaining = Number(row.cost || 0) + Number(row.dossierHold || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid + row.nccTraPhi;
     });
 
     const detailPipeline = [

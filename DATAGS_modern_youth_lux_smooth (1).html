@@ -4057,6 +4057,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/loi-nhuan.css?v=ln-1">
 <link rel="stylesheet" href="public/css/lich-admin.css?v=la-1">
 <link rel="stylesheet" href="public/css/quan-ly-luong.css?v=qll-1">
+<link rel="stylesheet" href="public/css/christmas-fx.css?v=xmas-6">
 </head>
 <body>
 
@@ -4245,7 +4246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.70</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.71</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4300,7 +4301,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.70</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.71</span></div>
     </div>
   </div>
 
@@ -11781,7 +11782,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const toggleAllBtnHtml = hasAnyGroup
           ? '<button type="button" id="nccToggleAllGroupsBtn" class="btn btn-secondary" style="padding:.35rem .7rem;font-size:.78rem;" onclick="toggleAllNccGroups()"></button>'
           : '';
-        document.getElementById('mainContainerBox').innerHTML = `<div class="overview-card" style="width:100%;"><div class="ncc-debt-head-row"><div class="overview-card-title" style="margin-bottom:0;"><i class="fa-solid fa-building-circle-exclamation"></i> Công Nợ Thực Đóng Nhà Cung Cấp Theo Tháng</div>${toggleAllBtnHtml}</div><div class="ncc-debt-formula-note">Công thức Còn Lại = Tổng Thực Đóng NCC − Token Tạm Giữ − Phí Hồ Sơ − DS Quí − Phiếu Đã Thanh Toán Trong Kỳ + NCC Trả Phí (số âm thể hiện đã thanh toán vượt công nợ kỳ này).</div><div style="overflow-x:auto;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Đã Thanh Toán</th><th>NCC Trả Phí</th><th>Còn Lại</th><th>Thao tác</th></tr></thead><tbody>${summaryRows}</tbody></table></div><div id="nccDebtArchivePanel" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color);"></div><div id="nccRegistrationList" style="margin-top:1.2rem;"></div></div>`;
+        document.getElementById('mainContainerBox').innerHTML = `<div class="overview-card" style="width:100%;"><div class="ncc-debt-head-row"><div class="overview-card-title" style="margin-bottom:0;"><i class="fa-solid fa-building-circle-exclamation"></i> Công Nợ Thực Đóng Nhà Cung Cấp Theo Tháng</div>${toggleAllBtnHtml}</div><div class="ncc-debt-formula-note">Công thức Còn Lại = Tổng Thực Đóng NCC + Tạm Giữ Hồ Sơ − Token Tạm Giữ − Phí Hồ Sơ − DS Quí − Phiếu Đã Thanh Toán Trong Kỳ + NCC Trả Phí (số âm thể hiện đã thanh toán vượt công nợ kỳ này).</div><div style="overflow-x:auto;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Đã Thanh Toán</th><th>NCC Trả Phí</th><th>Còn Lại</th><th>Thao tác</th></tr></thead><tbody>${summaryRows}</tbody></table></div><div id="nccDebtArchivePanel" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color);"></div><div id="nccRegistrationList" style="margin-top:1.2rem;"></div></div>`;
         if (hasAnyGroup) capNhatNutMoTatCaGroup();
         return;
       }
@@ -11842,7 +11843,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu điều chỉnh công nợ NCC.');
         item[field] = value;
-        item.remaining = Number(item.cost || 0) - Number(item.tokenHold || 0) - Number(item.dossierFee || 0) - Number(item.dsQui || 0) - Number(item.paid || 0) + Number(item.nccTraPhi || 0);
+        item.remaining = Number(item.cost || 0) + Number(item.dossierHold || 0) - Number(item.tokenHold || 0) - Number(item.dossierFee || 0) - Number(item.dsQui || 0) - Number(item.paid || 0) + Number(item.nccTraPhi || 0);
         const remainingCell = document.getElementById(`nccDebtRemaining-${index}`);
         if (remainingCell) remainingCell.textContent = `${item.remaining.toLocaleString('vi-VN')} đ`;
         const nhom = timNhomNcc(item.ncc);
@@ -16954,6 +16955,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/lich-admin.js?v=la-1"></script>
   <script src="public/js/quan-ly-luong.js?v=qll-1"></script>
   <script src="public/js/supplier-group-payment.js?v=sgp-1"></script>
+  <script src="public/js/christmas-fx.js?v=xmas-6"></script>
   <button class="quick-create-order-float" id="btnQuickCreateOrder" onclick="handleQuickCreateClick(event)" onpointerdown="startQuickCreateDrag(event)" title="Kéo để di chuyển hoặc bấm để tạo đơn"><i class="fa-solid fa-bolt"></i><span>Tạo Đơn Hàng Nhanh</span></button>
   <div class="ai-chat-popup" id="aiChatPopup">
     <div class="chat-header">
