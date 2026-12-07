@@ -43,7 +43,7 @@
     document.head.appendChild(link);
     const employeeLink = link.cloneNode();
     employeeLink.id = 'employeeDebtStyles';
-    employeeLink.href = 'public/css/employee-debts.css';
+    employeeLink.href = 'public/css/employee-debts.css?v=edb-sosanh-color-1';
     document.head.appendChild(employeeLink);
   }
 

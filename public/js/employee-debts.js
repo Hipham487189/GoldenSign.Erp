@@ -33,12 +33,16 @@
     button.innerHTML = `<i class="fa-solid ${collapsed ? 'fa-eye' : 'fa-eye-slash'}" aria-hidden="true"></i> ${collapsed ? 'Hiện bảng' : 'Ẩn bảng'}`;
   }
 
-  function kpis(s, noCuNamTruoc, year, employee) {
-    const chenhLechNo = noCuNamTruoc - s.remaining;
+  function kpis(s, noCuNamTruoc, year, employee, months = []) {
+    const cacThangTinh = s.month ? months.slice(0, s.month) : months;
+    const phaiTraLuyKe = cacThangTinh.reduce((tong, row) => tong + (Number(row?.payable) || 0), 0);
+    const doiSoatRongLuyKe = Math.round(phaiTraLuyKe - (Number(s.remaining) || 0));
+    const noRongSauCanTru = -doiSoatRongLuyKe;
+    const chenhLechNo = (Number(noCuNamTruoc) || 0) - noRongSauCanTru;
     const soSanhNo = chenhLechNo > 0
       ? `Giảm ${money(chenhLechNo)}`
       : chenhLechNo < 0 ? `Tăng ${money(Math.abs(chenhLechNo))}` : 'Không đổi';
-    const lopSoSanhNo = chenhLechNo > 0 ? 'cd-kpi-clear' : chenhLechNo < 0 ? 'cd-kpi-open' : 'cd-kpi-debt';
+    const lopSoSanhNo = chenhLechNo > 0 ? 'cd-kpi-clear edb-kpi-giam' : chenhLechNo < 0 ? 'cd-kpi-open edb-kpi-tang' : 'cd-kpi-debt';
     const ghiChuThanhToan = !employee || String(employee).trim().toLocaleLowerCase('vi-VN') === 'hi'
       ? `UNC ${money(s.uncPaid)} + Đơn hàng (chỉ NV Hi) ${money(s.daThanhToanDon)} + trực tiếp ${money(s.directPaid)}`
       : `UNC ${money(s.uncPaid)} + trực tiếp ${money(s.directPaid)}`;
@@ -50,7 +54,7 @@
       ['Còn nợ', s.remaining, s.paid > s.totalDue ? `Thanh toán dư ${money(s.paid - s.totalDue)}` : 'Nhân viên phải nộp công ty', s.remaining ? 'cd-kpi-open' : 'cd-kpi-clear'],
       ['Công ty phải trả NV', s.payable, 'Lương + phí − tạm ứng', 'cd-kpi-sales'],
       ['Đối soát ròng', s.net, s.status, s.net < 0 ? 'cd-kpi-open' : 'cd-kpi-clear'],
-      ['So với nợ cuối năm trước', soSanhNo, `Nợ cuối ${year - 1}: ${money(noCuNamTruoc)} • ${s.month ? `Còn nợ ${monthName(s.month)}/${year}` : `Còn nợ cuối năm ${year}`}: ${money(s.remaining)}`, lopSoSanhNo]
+      ['So với nợ cuối năm trước', soSanhNo, `Nợ cuối ${year - 1}: ${money(noCuNamTruoc)} • Đối soát ròng ${s.month ? `${monthName(s.month)}/${year}` : `cuối năm ${year}`}: ${money(doiSoatRongLuyKe)}`, lopSoSanhNo]
     ];
     return `<div class="cd-kpis">${items.map(([label, value, note, cls]) => `<article class="cd-kpi ${cls}"><span class="cd-kpi-label">${esc(label)}</span><strong>${typeof value === 'number' ? money(value) : esc(value)}</strong><small>${esc(note)}</small></article>`).join('')}</div>`;
   }
@@ -107,7 +111,7 @@
     const label = data.employee || 'Tất cả nhân viên';
     const kyBaoCao = data.month ? `${monthName(data.month)}/${data.year}` : `Cả năm ${data.year}`;
     container.innerHTML = `<div class="cd-period"><span><i class="fa-regular fa-calendar"></i> ${esc(label)} • ${kyBaoCao}</span><span>${data.summary.orderCount} đơn ${data.month ? 'trong tháng' : 'trong năm'}</span></div>
-      ${kpis(data.summary, data.months[0]?.opening ?? 0, data.year, data.employee)}${debtTable(data.months)}${payableTable(data.months)}${settlementTable(data.months)}`;
+      ${kpis(data.summary, data.months[0]?.opening ?? 0, data.year, data.employee, data.months)}${debtTable(data.months)}${payableTable(data.months)}${settlementTable(data.months)}`;
   }
 
   function closeModal() { modal?.remove(); modal = null; }
