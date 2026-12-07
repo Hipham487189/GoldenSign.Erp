@@ -166,6 +166,7 @@ const API_RESOURCES = [
   ['/api/orders/debts', 'debts'],
   ['/api/supplier-payments', 'internalFinance'],
   ['/api/unc-ncc-tra-phi', 'internalFinance'],
+  ['/api/unc-tam-ung-nhan-vien', 'internalFinance'],
   ['/api/employee-payments', 'internalFinance'],
   ['/api/payments', 'internalFinance'],
   ['/api/orders/unc', 'orders'],
@@ -243,7 +244,8 @@ const MODEL_RESOURCES = {
   SoGhiChu: 'tasks',
   LichAdmin: 'configuration',
   BangLuongNhanVien: 'internalFinance',
-  UncNccTraPhi: 'internalFinance'
+  UncNccTraPhi: 'internalFinance',
+  UncTamUngNhanVien: 'internalFinance'
 };
 
 const COLUMN_ALIASES = {

@@ -30,6 +30,7 @@ const SupplierPayment = require('./models/SupplierPayment');
 const SupplierDebtAdjustment = require('./models/SupplierDebtAdjustment');
 const SupplierDebtSnapshot = require('./models/SupplierDebtSnapshot');
 const UncNccTraPhi = require('./models/UncNccTraPhi');
+const UncTamUngNhanVien = require('./models/UncTamUngNhanVien');
 const EmployeePayment = require('./models/EmployeePayment');
 const ExpenseRate = require('./models/ExpenseRate');
 const AiHuanLuyenGoku = require('./models/AiHuanLuyenGoku');
@@ -185,6 +186,7 @@ app.use('/api/loi-nhuan', requireAuth, require('./routes/loi-nhuan'));
 app.use('/api/lich-admin', requireAuth, requireAdmin, require('./routes/lich-admin'));
 app.use('/api/contracts', requireAuth, require('./routes/contracts'));
 app.use('/api/unc-ncc-tra-phi', requireAuth, require('./routes/unc-ncc-tra-phi'));
+app.use('/api/unc-tam-ung-nhan-vien', requireAuth, require('./routes/unc-tam-ung-nhan-vien'));
 
 app.post('/api/ai/chat', requireAuth, async (req, res) => {
   try {

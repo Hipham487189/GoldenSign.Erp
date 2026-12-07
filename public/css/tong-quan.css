@@ -418,10 +418,15 @@ html[data-theme="dark"] .tq-pulse-pill.is-purple { --pulse-color: #a78bfa; }
   position: relative;
   width: 100%;
   height: 295px;
+  overflow: hidden;
 }
 
 .tq-chart-box.is-tall {
   height: 310px;
+}
+
+.tq-chart-box .tq-empty-state {
+  height: 100%;
 }
 
 /* Doughnut trạng thái + chú thích tùy chỉnh */
@@ -522,10 +527,10 @@ html[data-theme="dark"] .tq-pulse-pill.is-purple { --pulse-color: #a78bfa; }
 }
 
 .tq-table th {
-  padding: 0.5rem 0.55rem;
+  padding: 0.44rem 0.36rem;
   background: var(--table-header, var(--surface-2));
   color: var(--text-secondary);
-  font-size: 0.67rem;
+  font-size: 0.66rem;
   font-weight: 750;
   text-transform: uppercase;
   text-align: left;
@@ -534,10 +539,63 @@ html[data-theme="dark"] .tq-pulse-pill.is-purple { --pulse-color: #a78bfa; }
 }
 
 .tq-table td {
-  padding: 0.52rem 0.55rem;
+  padding: 0.44rem 0.36rem;
   border-bottom: 1px solid var(--border);
   color: var(--text);
   vertical-align: middle;
+}
+
+.tq-info-grid .tq-table {
+  font-size: 0.72rem;
+}
+
+.tq-info-grid > .tq-card:first-child .tq-table th:nth-child(2),
+.tq-info-grid > .tq-card:first-child .tq-table td:nth-child(2) {
+  max-width: 120px;
+}
+
+.tq-info-grid > .tq-card:first-child .tq-table td:nth-child(2) > strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tq-info-grid > .tq-card:first-child .tq-table th:nth-child(3),
+.tq-info-grid > .tq-card:first-child .tq-table td:nth-child(3) {
+  max-width: 108px;
+}
+
+.tq-info-grid > .tq-card:first-child .tq-table td:nth-child(3) > span:first-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tq-info-grid > .tq-card:first-child .tq-subtext {
+  max-width: 108px;
+}
+
+.tq-info-grid > .tq-card:first-child .tq-table td:nth-child(5) .status-badge {
+  font-size: 0.65rem;
+  padding: 0.1rem 0.38rem;
+  white-space: nowrap;
+}
+
+.tq-info-grid > .tq-card:last-child .tq-table td:nth-child(2) {
+  max-width: 150px;
+}
+
+.tq-info-grid > .tq-card:last-child .tq-table td:nth-child(2) > strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tq-info-grid > .tq-card:last-child .tq-subtext {
+  max-width: 145px;
 }
 
 .tq-table tbody tr:last-child td {
@@ -565,7 +623,7 @@ html[data-theme="dark"] .tq-pulse-pill.is-purple { --pulse-color: #a78bfa; }
   color: var(--text-secondary);
   font-size: 0.68rem;
   margin-top: 0.1rem;
-  max-width: 240px;
+  max-width: 170px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -728,6 +786,11 @@ html[data-theme="dark"] .tq-rank-badge.rank-3 { color: #fb923c; }
 }
 
 /* Trạng thái trống / đang tải / lỗi */
+.tq-page [hidden],
+.tq-empty-state[hidden] {
+  display: none !important;
+}
+
 .tq-empty-state {
   display: flex;
   flex-direction: column;

@@ -4246,7 +4246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.74</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.75</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4301,7 +4301,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.74</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.75</span></div>
     </div>
   </div>
 
@@ -5501,7 +5501,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       if (window.CustomerDebtDashboard) return Promise.resolve(window.CustomerDebtDashboard);
       if (!customerDebtModulePromise) customerDebtModulePromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'public/js/customer-debts.js?v=customer-unc-period-1';
+        script.src = 'public/js/customer-debts.js?v=customer-multi-thuc-thu-1';
         script.onload = () => window.CustomerDebtDashboard ? resolve(window.CustomerDebtDashboard) : reject(new Error('Module công nợ không khởi tạo được.'));
         script.onerror = () => {
           customerDebtModulePromise = null;
@@ -11390,6 +11390,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         window.SupplierGroupPayment?.onSelectionChanged();
       }
       window.UncNccTraPhi?.populateSupplierOptions();
+      window.UncTamUngNhanVien?.populateEmployeeOptions();
     }
 
     function updateSupplierPaymentFileName(input) {
@@ -11443,6 +11444,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         imageGroup.innerHTML = '<label class="form-label">Hình Ảnh Thanh Toán</label><div id="supplierPaymentDropzone" class="supplier-payment-dropzone"><i class="fa-solid fa-cloud-arrow-up"></i><span>Kéo thả ảnh vào đây hoặc bấm để chọn tệp</span><span id="supplierPaymentFileName" class="supplier-payment-file-name">Chưa chọn tệp</span><input id="supplierPaymentImage" type="file" accept="image/*" hidden></div><span class="cell-sub">Tối đa 8MB</span>';
       }
       window.UncNccTraPhi?.ensureFormInModal(form);
+      window.UncTamUngNhanVien?.ensureFormInModal(form);
     }
 
     const renderSupplierPaymentManagementView = renderSupplierPaymentManagement;
@@ -11488,22 +11490,29 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     function setSupplierPaymentType(type) {
       const isEmployee = type === 'employee';
       const isNccTraPhi = type === 'ncc-tra-phi';
+      const isTamUngNv = type === 'tam-ung-nv';
       const employeeForm = document.getElementById('employeePaymentForm');
       const supplierDirectForm = document.getElementById('supplierPaymentDirectForm');
       const supplierOrderForm = document.getElementById('supplierPaymentOrderForm');
       const nccTraPhiForm = document.getElementById('uncNccTraPhiForm');
+      const tamUngNvForm = document.getElementById('uncTamUngNvForm');
       if (!employeeForm || !supplierDirectForm) return;
+      const isSupplier = !isEmployee && !isNccTraPhi && !isTamUngNv;
       employeeForm.style.display = isEmployee ? 'block' : 'none';
-      supplierDirectForm.style.display = !isEmployee && !isNccTraPhi ? 'block' : 'none';
+      supplierDirectForm.style.display = isSupplier ? 'block' : 'none';
       if (nccTraPhiForm) nccTraPhiForm.style.display = isNccTraPhi ? 'block' : 'none';
-      if (supplierOrderForm) supplierOrderForm.style.display = !isEmployee && !isNccTraPhi && document.getElementById('paymentFromOrderButton')?.classList.contains('btn-primary') ? 'block' : 'none';
-      document.getElementById('paymentSupplierTypeButton')?.classList.toggle('btn-primary', !isEmployee && !isNccTraPhi);
-      document.getElementById('paymentSupplierTypeButton')?.classList.toggle('btn-secondary', isEmployee || isNccTraPhi);
+      if (tamUngNvForm) tamUngNvForm.style.display = isTamUngNv ? 'block' : 'none';
+      if (supplierOrderForm) supplierOrderForm.style.display = isSupplier && document.getElementById('paymentFromOrderButton')?.classList.contains('btn-primary') ? 'block' : 'none';
+      document.getElementById('paymentSupplierTypeButton')?.classList.toggle('btn-primary', isSupplier);
+      document.getElementById('paymentSupplierTypeButton')?.classList.toggle('btn-secondary', !isSupplier);
       document.getElementById('paymentEmployeeTypeButton')?.classList.toggle('btn-primary', isEmployee);
       document.getElementById('paymentEmployeeTypeButton')?.classList.toggle('btn-secondary', !isEmployee);
       document.getElementById('paymentNccTraPhiTypeButton')?.classList.toggle('btn-primary', isNccTraPhi);
       document.getElementById('paymentNccTraPhiTypeButton')?.classList.toggle('btn-secondary', !isNccTraPhi);
+      document.getElementById('paymentTamUngNvTypeButton')?.classList.toggle('btn-primary', isTamUngNv);
+      document.getElementById('paymentTamUngNvTypeButton')?.classList.toggle('btn-secondary', !isTamUngNv);
       if (isNccTraPhi) window.UncNccTraPhi?.populateSupplierOptions();
+      if (isTamUngNv) window.UncTamUngNhanVien?.populateEmployeeOptions();
     }
 
     function populateEmployeePaymentFormOptions() {
@@ -16933,14 +16942,15 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     };
   </script>
   <script src="public/js/file-compressor.js"></script>
-  <script src="public/js/unc-management.js?v=unc-ncc-1"></script>
-  <script src="public/js/unc-ncc-tra-phi.js?v=untp-3"></script>
+  <script src="public/js/unc-management.js?v=unc-tam-ung-1"></script>
+  <script src="public/js/unc-ncc-tra-phi.js?v=untp-4"></script>
+  <script src="public/js/unc-tam-ung-nhan-vien.js?v=utunv-1"></script>
   <script src="public/js/token-management.js?v=token-8"></script>
   <script src="public/js/contracts.js?v=contract-16"></script>
   <script src="public/js/unc-upload.js?v=unc-dup-1"></script>
   <script src="public/js/order-check.js?v=order-check-ncc-3"></script>
   <script src="public/js/payment-date.js"></script>
-  <script src="public/js/employee-debts.js"></script>
+  <script src="public/js/employee-debts.js?v=edb-tam-ung-1"></script>
   <script src="public/js/salary-setup.js"></script>
   <script src="public/js/expense-rates.js"></script>
   <script src="public/js/cong-no-kl-cu.js"></script>
@@ -16954,7 +16964,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/tong-quan.js?v=tq-1"></script>
   <script src="public/js/loi-nhuan.js?v=ln-1"></script>
   <script src="public/js/lich-admin.js?v=la-1"></script>
-  <script src="public/js/quan-ly-luong.js?v=qll-1"></script>
+  <script src="public/js/quan-ly-luong.js?v=qll-tam-ung-1"></script>
   <script src="public/js/supplier-group-payment.js?v=sgp-2"></script>
   <script src="public/js/christmas-fx.js?v=xmas-7"></script>
   <button class="quick-create-order-float" id="btnQuickCreateOrder" onclick="handleQuickCreateClick(event)" onpointerdown="startQuickCreateDrag(event)" title="Kéo để di chuyển hoặc bấm để tạo đơn"><i class="fa-solid fa-bolt"></i><span>Tạo Đơn Hàng Nhanh</span></button>

@@ -221,7 +221,9 @@
             <td class="is-num">${phiHoSoHtml}</td>
             <td class="is-num">${money(row.dienThoai)}</td>
             <td class="is-num">${money(row.tongCongNoThang)}</td>
-            <td class="is-num">${money(row.tamUng)}</td>
+            <td class="is-num">
+              ${money(row.tamUng)}${row.tamUngUnc > 0 ? ` <span class="qll-tag is-custom" title="Gồm ${money(row.tamUngUnc)} từ ${row.soPhieuTamUngUnc || 0} phiếu UNC Tạm Ứng đã duyệt${row.tamUngThuCong > 0 ? ` + ${money(row.tamUngThuCong)} nhập tay` : ''}">UNC</span>` : ''}
+            </td>
             <td class="is-num qll-con-lai ${conLaiCls}">${money(row.conLai)}</td>
             <td class="is-num">${money(row.noDauKi)}</td>
             <td>
@@ -325,8 +327,8 @@
               <input id="qllDienThoai" type="number" min="0" step="1" class="qll-input" value="${row.dienThoai}">
             </div>
             <div class="qll-field">
-              <label for="qllTamUng">Tạm Ứng (− trừ vào lương)</label>
-              <input id="qllTamUng" type="number" min="0" step="1" class="qll-input" value="${row.tamUng}">
+              <label for="qllTamUng">Tạm Ứng nhập tay (− trừ vào lương)${row.tamUngUnc > 0 ? ` · + ${money(row.tamUngUnc)} UNC` : ''}</label>
+              <input id="qllTamUng" type="number" min="0" step="1" class="qll-input" value="${row.tamUngThuCong ?? row.tamUng}">
             </div>
             <div class="qll-field is-full">
               <label for="qllGhiChu">Ghi chú</label>
@@ -349,10 +351,12 @@
       const luongCung = lcRaw === '' ? row.luongCungMacDinh : (Number(lcRaw) || 0);
       const phiHoSo = Number(form.querySelector('#qllPhiHoSo').value || 0);
       const dienThoai = Number(form.querySelector('#qllDienThoai').value || 0);
-      const tamUng = Number(form.querySelector('#qllTamUng').value || 0);
+      const tamUngThuCong = Number(form.querySelector('#qllTamUng').value || 0);
+      const tamUngUnc = Number(row.tamUngUnc || 0);
+      const tamUng = tamUngThuCong + tamUngUnc;
       const conLai = Math.round((luongCung + row.phiGiaoNhan + phiHoSo) + dienThoai - tamUng - row.tongCongNoThang);
       previewEl.innerHTML = `
-        <div>Phí Giao Nhận: <b>${money(row.phiGiaoNhan)}</b> · Tổng Công Nợ Tháng: <b>${money(row.tongCongNoThang)}</b> · Nợ Đầu Kì: <b>${money(row.noDauKi)}</b></div>
+        <div>Phí Giao Nhận: <b>${money(row.phiGiaoNhan)}</b> · Tổng Công Nợ Tháng: <b>${money(row.tongCongNoThang)}</b> · Nợ Đầu Kì: <b>${money(row.noDauKi)}</b>${tamUngUnc > 0 ? ` · UNC Tạm Ứng đã duyệt: <b>${money(tamUngUnc)}</b>` : ''}</div>
         <div>Còn Lại dự kiến: <b style="color:${conLai >= 0 ? 'var(--status-success)' : 'var(--status-danger)'}">${money(conLai)}</b></div>
       `;
     };

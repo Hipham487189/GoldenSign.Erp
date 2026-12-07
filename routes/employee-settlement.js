@@ -6,6 +6,7 @@ const ExpenseRate = require('../models/ExpenseRate');
 const Employee = require('../models/Employee');
 const ChuyenPhatNhanh = require('../models/ChuyenPhatNhanh');
 const BangLuongNhanVien = require('../models/BangLuongNhanVien');
+const UncTamUngNhanVien = require('../models/UncTamUngNhanVien');
 const ExcelJS = require('exceljs');
 const { chuanHoaTimKiem } = require('../services/chuyenPhatNhanhSheetSync');
 const { dongDaKichHoat, tongHopDongKichHoat } = require('../services/tongHopChiTietDonHang');
@@ -236,7 +237,7 @@ module.exports = function registerEmployeeSettlement(router, h) {
     const end = new Date(Date.UTC(year + 1, 0, 1));
     const start = new Date(Date.UTC(year, 0, 1));
     const group = dateField => ({ _id: { y: { $year: dateField }, m: { $month: dateField } } });
-    const [incurredRows, uncRows, danhSachThanhToanDon, directRows, payableRows, debtChargeRows, adjustmentRows, setupRows, nccOneRows, mucPhiHsOneRows] = await Promise.all([
+    const [incurredRows, uncRows, danhSachThanhToanDon, directRows, payableRows, debtChargeRows, adjustmentRows, setupRows, nccOneRows, mucPhiHsOneRows, uncTamUngRows] = await Promise.all([
       Order.aggregate([
         { $match: { ...orderBase(name), [ORDER_DATE]: { $lt: end } } },
         { $group: { ...group(`$${ORDER_DATE}`), amount: { $sum: costExpression }, count: { $sum: 1 } } }
@@ -269,7 +270,15 @@ module.exports = function registerEmployeeSettlement(router, h) {
         tenChiPhiKey: { $in: CAC_TEN_PHI_HS_ONE_KEY },
         tuNgay: { $lt: end },
         $or: [{ denNgay: null }, { denNgay: { $gte: start } }]
-      }).select('donGia tuNgay denNgay').sort({ tuNgay: 1 }).limit(GIOI_HAN_MUC_PHI_HS_ONE + 1).lean()
+      }).select('donGia tuNgay denNgay').sort({ tuNgay: 1 }).limit(GIOI_HAN_MUC_PHI_HS_ONE + 1).lean(),
+      UncTamUngNhanVien.aggregate([
+        { $match: {
+          trangThai: UNC_APPROVED,
+          paymentPeriod: { $gte: `${year}-01`, $lte: `${year}-12` },
+          ...(name ? { employeeKey: name.trim().toUpperCase() } : {})
+        } },
+        { $group: { _id: '$paymentPeriod', amount: { $sum: '$amount' }, count: { $sum: 1 } } }
+      ]).option({ maxTimeMS: 15000 })
     ]);
     if (mucPhiHsOneRows.length > GIOI_HAN_MUC_PHI_HS_ONE) {
       throw new Error(`Có quá ${GIOI_HAN_MUC_PHI_HS_ONE} mức phí HS One áp dụng trong năm ${year}; không thể tính báo cáo đầy đủ.`);
@@ -302,13 +311,22 @@ module.exports = function registerEmployeeSettlement(router, h) {
       if (!debtCharges[key]) debtCharges[key] = { tienDienThoai: 0, chiPhiKhac: 0 };
       DEBT_CHARGE_FIELDS.forEach(field => { debtCharges[key][field] += Number(item[field]) || 0; });
     });
+    const uncAdvanceByMonth = {};
+    const uncAdvanceCountByMonth = {};
+    (uncTamUngRows || []).forEach(item => {
+      const m = Number.parseInt(String(item._id || '').split('-')[1], 10);
+      if (m >= 1 && m <= 12) {
+        uncAdvanceByMonth[m] = round(item.amount);
+        uncAdvanceCountByMonth[m] = Number(item.count || 0);
+      }
+    });
     const payables = {};
     const payableByEmployee = new Map(payableRows.map(item => [`${item.employeeKey}|${item.month}`, item]));
     const setupByEmployee = {};
     setupRows.forEach(item => { (setupByEmployee[item.employeeKey] ||= []).push(item); });
     const employeeKeys = new Set([...payableRows.map(item => item.employeeKey), ...Object.keys(setupByEmployee)]);
     for (let m = 1; m <= 12; m += 1) {
-      const sum = payables[m] = { salary: 0, advance: 0, dossierFee: 0, otherFee: 0, deliveryFee: 0, fromSetup: false };
+      const sum = payables[m] = { salary: 0, advance: 0, manualAdvance: 0, uncAdvance: 0, uncAdvanceCount: 0, dossierFee: 0, otherFee: 0, deliveryFee: 0, fromSetup: false };
       employeeKeys.forEach(employeeKey => {
         const manual = payableByEmployee.get(`${employeeKey}|${m}`);
         if (manual) {
@@ -324,6 +342,10 @@ module.exports = function registerEmployeeSettlement(router, h) {
         sum.dossierFee += Number(setup.phiHoSo) || 0;
         sum.fromSetup = true;
       });
+      sum.manualAdvance = round(sum.advance);
+      sum.uncAdvance = round(uncAdvanceByMonth[m]);
+      sum.uncAdvanceCount = uncAdvanceCountByMonth[m] || 0;
+      sum.advance = round(sum.manualAdvance + sum.uncAdvance);
     }
 
     const keys = [...Object.keys(incurred), ...Object.keys(unc), ...Object.keys(thanhToanTheoDon), ...Object.keys(direct), ...Object.keys(phiHoSoTamGiuOneTheoThang), ...Object.keys(soHoSoThieuPhiTheoThang), ...Object.keys(debtCharges)].map(key => key.split('-').map(Number));
@@ -358,7 +380,7 @@ module.exports = function registerEmployeeSettlement(router, h) {
         months.push({
           month: cursorMonth, opening, baseOpening, adjustment, incurred: incurredAmount, dossierHold, dossierHoldMissingCount, tienDienThoai, chiPhiKhac, orderCount: incurred[key]?.count || 0, totalDue,
           uncPaid, daThanhToanDon, directPaid, paid, remaining, overpay: incurredAmount + dossierHold + tienDienThoai + chiPhiKhac - paid,
-          salary: round(fees.salary), advance: round(fees.advance), dossierFee: round(fees.dossierFee), otherFee: round(fees.otherFee), deliveryFee: round(fees.deliveryFee),
+          salary: round(fees.salary), advance: round(fees.advance), manualAdvance: round(fees.manualAdvance), uncAdvance: round(fees.uncAdvance), uncAdvanceCount: fees.uncAdvanceCount || 0, dossierFee: round(fees.dossierFee), otherFee: round(fees.otherFee), deliveryFee: round(fees.deliveryFee),
           fromSetup: fees.fromSetup,
           payable, net, status: statusOf(net)
         });
@@ -402,6 +424,8 @@ module.exports = function registerEmployeeSettlement(router, h) {
       overpay: round(incurred + dossierHold + tienDienThoai + chiPhiKhac - paid),
       salary: round(sum(months, 'salary')),
       advance: round(sum(months, 'advance')),
+      manualAdvance: round(sum(months, 'manualAdvance')),
+      uncAdvance: round(sum(months, 'uncAdvance')),
       dossierFee: round(sum(months, 'dossierFee')),
       otherFee: round(sum(months, 'otherFee')),
       deliveryFee: round(sum(months, 'deliveryFee')),
@@ -765,6 +789,7 @@ module.exports = function registerEmployeeSettlement(router, h) {
       _id: { emp: empExpr, y: { $year: dateExpr }, m: { $month: dateExpr } }
     });
 
+    const kyThang = `${year}-${String(month).padStart(2, '0')}`;
     const [
       incurredRows,
       uncRows,
@@ -777,7 +802,8 @@ module.exports = function registerEmployeeSettlement(router, h) {
       giaoNhanRows,
       setupRows,
       payableRows,
-      bangLuongRows
+      bangLuongRows,
+      uncTamUngRows
     ] = await Promise.all([
       Order.aggregate([
         { $match: { ...(hoTroNhieuSanPham ? dieuKienDonKhach() : ACTIVE_ORDER), [ORDER_DATE]: { $lt: endOfYear } } },
@@ -834,7 +860,15 @@ module.exports = function registerEmployeeSettlement(router, h) {
         : Promise.resolve([]),
       ThietLapLuongNhanVien.find({ tuNam: { $lte: year }, employeeKey: { $in: empKeys } }).lean(),
       EmployeePayable.find({ year, month, employeeKey: { $in: empKeys } }).lean(),
-      BangLuongNhanVien.find({ year, month, employeeKey: { $in: empKeys } }).lean()
+      BangLuongNhanVien.find({ year, month, employeeKey: { $in: empKeys } }).lean(),
+      UncTamUngNhanVien.aggregate([
+        { $match: {
+          trangThai: UNC_APPROVED,
+          paymentPeriod: kyThang,
+          employeeKey: { $in: empKeys }
+        } },
+        { $group: { _id: '$employeeKey', amount: { $sum: '$amount' }, count: { $sum: 1 } } }
+      ]).option({ maxTimeMS: 15000 })
     ]);
 
     const incurredByEmp = new Map();
@@ -892,6 +926,7 @@ module.exports = function registerEmployeeSettlement(router, h) {
 
     const payableMap = new Map(payableRows.map(item => [String(item.employeeKey || '').toUpperCase(), item]));
     const bangLuongMap = new Map(bangLuongRows.map(item => [String(item.employeeKey || '').toUpperCase(), item]));
+    const uncTamUngMap = new Map((uncTamUngRows || []).map(item => [String(item._id || '').toUpperCase(), { amount: round(item.amount), count: Number(item.count || 0) }]));
 
     return employees.map(emp => {
       const name = String(emp.name || '').trim();
@@ -948,9 +983,13 @@ module.exports = function registerEmployeeSettlement(router, h) {
       const phiGiaoNhan = gn.phiGiaoNhan;
       const phiHoSo = saved && saved.phiHoSo !== null && saved.phiHoSo !== undefined ? round(saved.phiHoSo) : null;
       const dienThoai = saved ? round(saved.dienThoai) : 0;
-      const tamUng = saved && saved.tamUng !== null && saved.tamUng !== undefined
+      const tamUngThuCong = saved && saved.tamUng !== null && saved.tamUng !== undefined
         ? round(saved.tamUng)
         : round(payable?.advance);
+      const tamUngUncInfo = uncTamUngMap.get(empKey);
+      const tamUngUnc = round(tamUngUncInfo?.amount);
+      const soPhieuTamUngUnc = Number(tamUngUncInfo?.count || 0);
+      const tamUng = round(tamUngThuCong + tamUngUnc);
 
       const conLai = tinhConLaiLuong({
         luongCung,
@@ -975,6 +1014,9 @@ module.exports = function registerEmployeeSettlement(router, h) {
         dienThoai,
         tongCongNoThang,
         tamUng,
+        tamUngThuCong,
+        tamUngUnc,
+        soPhieuTamUngUnc,
         conLai,
         noDauKi: noDauKiThang,
         ghiChu: saved?.ghiChu || ''

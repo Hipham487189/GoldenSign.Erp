@@ -130,6 +130,10 @@
       const box = document.getElementById('mainContainerBox');
       window.UncNccTraPhi?.renderTab(box, () => window.renderUncManagement?.());
     });
+    document.querySelector('[data-unc-subtab="tam-ung-nv"]')?.addEventListener('click', () => {
+      const box = document.getElementById('mainContainerBox');
+      window.UncTamUngNhanVien?.renderTab(box, () => window.renderUncManagement?.());
+    });
   }
 
   window.locDanhSachUnc = async function () {
@@ -168,7 +172,12 @@
     const lan = lanTai + 1;
     if (currentTab === 'unc-management') document.getElementById('mainContainerBox').innerHTML = '<div class="empty-state">Đang tải danh sách UNC...</div>';
     try {
-      if (await loadUncOrders() && currentTab === 'unc-management') paintUncManagement();
+      const [ok] = await Promise.all([
+        loadUncOrders(),
+        window.UncNccTraPhi?.laySoChoDuyet?.().catch(() => 0),
+        window.UncTamUngNhanVien?.laySoChoDuyet?.().catch(() => 0)
+      ]);
+      if (ok && currentTab === 'unc-management') paintUncManagement();
     } catch (error) {
       if (lan === lanTai && currentTab === 'unc-management') {
         document.getElementById('mainContainerBox').innerHTML = `<div class="empty-state">Không thể tải danh sách UNC: ${escapeHtml(error.message)}</div>`;

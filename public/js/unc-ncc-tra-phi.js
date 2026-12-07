@@ -281,10 +281,13 @@
 
   function renderSubTabs(activeMode) {
     const badge = tabState.choDuyet > 0 ? ` <span class="status-badge status-pending" style="margin-left:4px;">${tabState.choDuyet}</span>` : '';
+    const choDuyetTamUng = window.UncTamUngNhanVien?.laySoChoDuyetHienTai?.() || 0;
+    const badgeTamUng = choDuyetTamUng > 0 ? ` <span class="status-badge status-pending" style="margin-left:4px;">${choDuyetTamUng}</span>` : '';
     return `
       <div class="emp-subtabs" style="margin-bottom:12px;" role="tablist" aria-label="Loại phiếu UNC">
         <button type="button" class="emp-subtab-btn ${activeMode === 'orders' ? 'active' : ''}" data-unc-subtab="orders"><i class="fa-solid fa-file-circle-check"></i> UNC Đơn Hàng</button>
         <button type="button" class="emp-subtab-btn ${activeMode === 'ncc-tra-phi' ? 'active' : ''}" data-unc-subtab="ncc-tra-phi"><i class="fa-solid fa-building-circle-arrow-right"></i> UNC NCC Trả Phí${badge}</button>
+        <button type="button" class="emp-subtab-btn ${activeMode === 'tam-ung-nv' ? 'active' : ''}" data-unc-subtab="tam-ung-nv"><i class="fa-solid fa-hand-holding-dollar"></i> UNC Tạm Ứng NV${badgeTamUng}</button>
       </div>
     `;
   }
@@ -361,6 +364,9 @@
     `;
 
     container.querySelector('[data-unc-subtab="orders"]')?.addEventListener('click', () => onSwitchOrderUnc?.());
+    container.querySelector('[data-unc-subtab="tam-ung-nv"]')?.addEventListener('click', () => {
+      window.UncTamUngNhanVien?.renderTab(container, onSwitchOrderUnc);
+    });
     container.querySelector('#untpFilterStatus')?.addEventListener('change', async e => {
       tabState.status = e.target.value;
       await taiDanhSach(1);

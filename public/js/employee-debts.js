@@ -81,7 +81,7 @@
 
   function payableTable(months) {
     const sum = key => months.reduce((total, row) => total + row[key], 0);
-    const rows = months.map(row => `<tr class="${row.month === data.month ? 'edb-current' : ''}"><td class="cd-month">${monthName(row.month)}${row.fromSetup ? ' <span class="edb-over" title="Số liệu lấy tự động từ Thiết lập lương">theo thiết lập</span>' : ''}</td><td>${money(row.salary)}</td><td>${money(row.advance)}</td><td>${money(row.dossierFee)}</td><td>${money(row.otherFee)}</td><td>${money(row.deliveryFee)}</td>
+    const rows = months.map(row => `<tr class="${row.month === data.month ? 'edb-current' : ''}"><td class="cd-month">${monthName(row.month)}${row.fromSetup ? ' <span class="edb-over" title="Số liệu lấy tự động từ Thiết lập lương">theo thiết lập</span>' : ''}</td><td>${money(row.salary)}</td><td>${money(row.advance)}${row.uncAdvance > 0 ? ` <span class="edb-over" title="Gồm ${money(row.uncAdvance)} từ ${row.uncAdvanceCount || 0} phiếu UNC Tạm Ứng đã duyệt${row.manualAdvance > 0 ? ` + ${money(row.manualAdvance)} nhập tay` : ''}">UNC</span>` : ''}</td><td>${money(row.dossierFee)}</td><td>${money(row.otherFee)}</td><td>${money(row.deliveryFee)}</td>
       <td class="${netClass(row.payable)}"><strong>${money(row.payable)}</strong></td>${data.canEdit ? `<td><button type="button" class="cd-link-button" data-edb="edit" data-month="${row.month}"><i class="fa-solid fa-pen"></i> Nhập</button></td>` : ''}</tr>`).join('');
     const collapsed = collapsedTables.payable === true;
     return `<section class="cd-card"><div class="cd-section-heading"><div><h3>Các khoản công ty phải trả nhân viên</h3><p>Công ty phải trả = Lương + Phí hồ sơ + Phí khác + Phí giao nhận − Tạm ứng${data.canEdit ? '' : (ctx.isAdmin ? ' • Chọn một nhân viên để nhập số liệu' : '')}</p></div>${tableToggle('payable')}</div>
@@ -174,13 +174,17 @@
 
   function showEdit(month) {
     const row = data.months[month - 1];
+    const uncAdvance = Number(row.uncAdvance || 0);
+    const giaTriKhoan = key => (key === 'advance' ? (row.manualAdvance ?? row.advance ?? 0) : (row[key] || 0));
+    const nhanKhoan = (key, label) => (key === 'advance' && uncAdvance > 0 ? `${label} nhập tay` : label);
     const body = openModal(`<h3>Các khoản công ty phải trả • ${esc(data.employee)} • ${periodText(month)}</h3>
-      <form class="edb-form">${FEES.map(([key, label]) => `<label>${label}<input type="number" name="${key}" min="0" step="1" value="${row[key] || 0}"></label>`).join('')}
+      <form class="edb-form">${FEES.map(([key, label]) => `<label>${nhanKhoan(key, label)}<input type="number" name="${key}" min="0" step="1" value="${giaTriKhoan(key)}"></label>`).join('')}
+      ${uncAdvance > 0 ? `<p class="edb-hint">Đã có <strong>${money(uncAdvance)}</strong> từ UNC Tạm Ứng đã duyệt (hệ thống tự động cộng thêm).</p>` : ''}
       <p class="edb-hint">Công ty phải trả = Lương + Phí hồ sơ + Phí khác + Phí giao nhận − Tạm ứng: <strong id="edbPreview"></strong></p>
       <div class="edb-actions"><button type="button" class="edb-delete">Xóa dữ liệu tháng</button><button type="submit" class="edb-save">Lưu</button></div><div class="edb-error" hidden></div></form>`);
     const form = body.querySelector('form');
     const value = name => Number(form.elements[name].value) || 0;
-    const preview = () => { body.querySelector('#edbPreview').textContent = money(value('salary') + value('dossierFee') + value('otherFee') + value('deliveryFee') - value('advance')); };
+    const preview = () => { body.querySelector('#edbPreview').textContent = money(value('salary') + value('dossierFee') + value('otherFee') + value('deliveryFee') - value('advance') - uncAdvance); };
     preview();
     form.addEventListener('input', preview);
     const fail = error => { const box = form.querySelector('.edb-error'); box.hidden = false; box.textContent = error.message; };

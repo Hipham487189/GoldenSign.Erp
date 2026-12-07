@@ -730,25 +730,49 @@ router.get('/khach-hang/detail', async (req, res) => {
       Customer.findOne({ name: customerName, isActive: { $ne: false } }).select('company mst').lean()
     ]);
     const orderIds = orders.map(order => order._id);
+    const TRUONG_LICH_SU_DON_CU = ['Thực Thu', 'KH Thanh Toán', 'Ngày KH thanh toán'];
+    const LA_TRUONG_THUC_THU_SAN_PHAM = /^chiTietSanPham\.([^.]+)\.phaiThuKhach$/;
     const histories = orderIds.length ? await OrderHistory.find({
       orderId: { $in: orderIds },
-      'changes.field': { $in: ['Thực Thu', 'KH Thanh Toán', 'Ngày KH thanh toán'] }
+      'changes.field': { $in: [...TRUONG_LICH_SU_DON_CU, LA_TRUONG_THUC_THU_SAN_PHAM] }
     }).select('orderId changedAt changedBy changes').sort({ changedAt: -1 }).limit(500).lean() : [];
     const paymentHistoryByOrder = new Map();
     histories.forEach(history => {
-      const entries = history.changes.filter(change => ['Thực Thu', 'KH Thanh Toán', 'Ngày KH thanh toán'].includes(change.field))
+      const entries = (history.changes || [])
+        .filter(change => TRUONG_LICH_SU_DON_CU.includes(change.field) || LA_TRUONG_THUC_THU_SAN_PHAM.test(String(change.field || '')))
         .map(change => ({ date: history.changedAt, by: history.changedBy, field: change.field, from: change.from, to: change.to }));
+      if (!entries.length) return;
       const key = String(history.orderId);
       paymentHistoryByOrder.set(key, [...(paymentHistoryByOrder.get(key) || []), ...entries]);
     });
     const result = orders.map(order => {
       const { sales, due, paid } = soLieuKhach(order);
-      const chiTiet = hoTroNhieuSanPham && Array.isArray(order.chiTietSanPham) ? order.chiTietSanPham.filter(dong => TRANG_THAI_KICH_HOAT.test(dong.trangThai)) : null;
+      const laDonNhieuSanPham = Boolean(hoTroNhieuSanPham && Array.isArray(order.chiTietSanPham));
+      const chiTiet = laDonNhieuSanPham ? order.chiTietSanPham.filter(dong => TRANG_THAI_KICH_HOAT.test(dong.trangThai)) : null;
+      const lichSuDon = paymentHistoryByOrder.get(String(order._id)) || [];
+      let paymentHistory;
+      if (laDonNhieuSanPham) {
+        const tenSanPhamTheoMa = new Map(order.chiTietSanPham.map(dong => [String(dong?.maDong || ''), String(dong?.tenSanPham || '')]));
+        const lichSuThucThu = lichSuDon
+          .filter(muc => LA_TRUONG_THUC_THU_SAN_PHAM.test(String(muc.field || '')))
+          .map(muc => {
+            const maDong = String(muc.field || '').match(LA_TRUONG_THUC_THU_SAN_PHAM)?.[1] || '';
+            const tenSanPham = tenSanPhamTheoMa.get(maDong);
+            return { ...muc, field: tenSanPham ? `Thực Thu (${tenSanPham})` : 'Thực Thu' };
+          });
+        const lichSuThanhToan = chiTiet.flatMap(dong => (dong.thanhToanKhach || []).map(lan => ({
+          date: lan.ngay, by: '', field: 'KH Thanh Toán', from: '', to: lan.soTien
+        })));
+        paymentHistory = [...lichSuThucThu, ...lichSuThanhToan].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+      } else {
+        paymentHistory = lichSuDon.filter(muc => TRUONG_LICH_SU_DON_CU.includes(muc.field));
+      }
       return {
         id: order._id,
         orderCode: order['Mã Đơn Hàng'] || '',
         date: order['Ngày Đăng Ký'] || order[ORDER_DATE] || null,
         product: chiTiet ? chiTiet.map(dong => dong.tenSanPham).join(', ') : order['Gói '] || order['Loại Sản Phẩm'] || '',
+        laDonNhieuSanPham,
         sales,
         customerPrice: due,
         paid,
@@ -757,7 +781,7 @@ router.get('/khach-hang/detail', async (req, res) => {
         company: order['Tên Công Ty '] || order['Tên Công Ty'] || '',
         mst: order.MST || '',
         employee: order[EMPLOYEE_NAME] || '',
-        paymentHistory: chiTiet ? chiTiet.flatMap(dong => dong.thanhToanKhach.map(lan => ({ date: lan.ngay, by: '', field: 'KH Thanh Toán', from: '', to: lan.soTien }))) : paymentHistoryByOrder.get(String(order._id)) || []
+        paymentHistory
       };
     });
     res.json({ success: true, data: {
