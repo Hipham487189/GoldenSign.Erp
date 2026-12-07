@@ -152,6 +152,8 @@ body:not(.light-mode) .cd-notice { background: #332817; color: #f1c883; border-c
 .cd-detail-actual-name { white-space: normal; min-width: 220px; font-weight: 650; }
 .cd-detail-actual-table .cd-total-row th { position: static; padding: 9px 11px; }
 .cd-detail-actual-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cd-detail-actual-date-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: .7rem; color: var(--cd-muted); font-weight: 650; }
+.cd-detail-actual-date { min-height: 32px; padding: 0 8px; border: 1px solid var(--cd-border); border-radius: 6px; background: var(--cd-surface); color: var(--cd-ink); font: inherit; font-size: .72rem; }
 .cd-detail-actual-error { color: #d94b4b; font-size: .71rem; font-weight: 650; white-space: normal; }
 body:not(.light-mode) .cd-save-feedback, body:not(.light-mode) .cd-detail-actual-error { color: #f87171; }
 .cd-export-button { border: 1px solid var(--cd-border); background: var(--cd-surface); color: #168667; }

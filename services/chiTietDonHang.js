@@ -242,4 +242,27 @@ function tongThanhToanKhachTheoThang(danhSach) {
   return Object.fromEntries([...tongTheoThang.entries()].sort(([a], [b]) => a.localeCompare(b)));
 }
 
-module.exports = { TRANG_THAI_KICH_HOAT, chuanHoaChiTiet, tinhDong, tinhTongChiTiet, tinhCongNoNcc, tinhCongNoKhach, tongThanhToanKhachTheoThang, kiemTraNgay, kiemTraPhanBoUnc, duyetPhieuUnc };
+function dieuChinhThanhToanKhach(danhSachCu, soTienMoi, ngayMacDinh) {
+  if (!Array.isArray(danhSachCu)) throw new Error('Danh sách thanh toán khách không hợp lệ.');
+  kiemTraSoTien(soTienMoi, 'Số tiền đã thu');
+  const ketQua = danhSachCu.map(lan => ({ ...lan }));
+  const tongCu = ketQua.reduce((tong, lan) => congTien(tong, kiemTraSoTien(lan?.soTien, 'Số tiền đã thu')), 0);
+  if (soTienMoi === tongCu) return ketQua;
+  if (soTienMoi === 0) return [];
+  if (soTienMoi > tongCu) {
+    if (!kiemTraNgay(ngayMacDinh)) throw new Error('Ngày thanh toán không hợp lệ.');
+    return [...ketQua, { ngay: ngayMacDinh, kyThanhToan: ngayMacDinh.slice(0, 7), soTien: soTienMoi - tongCu }];
+  }
+  let canGiam = tongCu - soTienMoi;
+  for (const khop of [lan => !lan.maPhieuUnc, lan => Boolean(lan.maPhieuUnc)]) {
+    for (let i = ketQua.length - 1; i >= 0 && canGiam > 0; i -= 1) {
+      if (!khop(ketQua[i]) || ketQua[i].soTien <= 0) continue;
+      const giam = Math.min(ketQua[i].soTien, canGiam);
+      ketQua[i].soTien -= giam;
+      canGiam -= giam;
+    }
+  }
+  return ketQua.filter(lan => lan.soTien > 0);
+}
+
+module.exports = { TRANG_THAI_KICH_HOAT, chuanHoaChiTiet, tinhDong, tinhTongChiTiet, tinhCongNoNcc, tinhCongNoKhach, tongThanhToanKhachTheoThang, dieuChinhThanhToanKhach, kiemTraNgay, kiemTraPhanBoUnc, duyetPhieuUnc };

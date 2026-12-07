@@ -445,7 +445,7 @@ function chinhSachApi(path, method) {
     else if (method === 'POST') thaoTac = 'configure';
     else thaoTac = 'edit';
   }
-  if (taiNguyen === 'orders' && duongDan.includes('/thanh-toan-san-pham')) return { taiNguyen: 'internalFinance', thaoTac: method === 'GET' ? 'view' : 'edit' };
+  if (taiNguyen === 'orders' && (duongDan.includes('/thanh-toan-san-pham') || duongDan.includes('/cong-no-chi-tiet'))) return { taiNguyen: 'internalFinance', thaoTac: method === 'GET' ? 'view' : 'edit' };
   if (taiNguyen === 'orders' && duongDan.includes('/ncc-debts')) return { taiNguyen: 'internalFinance', thaoTac: method === 'GET' ? 'view' : 'edit' };
   if (taiNguyen === 'support' && (duongDan.endsWith('/send-email') || duongDan.endsWith('/share-links'))) {
     return { taiNguyen: 'support', thaoTac: 'download' };

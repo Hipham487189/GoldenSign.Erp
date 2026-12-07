@@ -55,7 +55,7 @@ const { tinhQuyTrinhDonHang } = require('./services/quyTrinhDonHang');
 const { docThongTinUncBangAi, goiGeminiInteraction, MAC_DINH_MODELS } = require('./services/docUncAi');
 const { chuanHoaTimKiem } = require('./services/hoso');
 const { taoBoLocThanhToanNcc } = require('./services/locThanhToanNcc');
-const { TRANG_THAI_KICH_HOAT, tinhTongChiTiet, kiemTraNgay } = require('./services/chiTietDonHang');
+const { TRANG_THAI_KICH_HOAT, tinhTongChiTiet, dieuChinhThanhToanKhach, kiemTraNgay } = require('./services/chiTietDonHang');
 const { chuanBiDonNhieuSanPham } = require('./services/taoDonNhieuSanPham');
 const { kiemTraDuLieuNhapSanPham, SO_DONG_TOI_DA } = require('./services/nhapSanPhamExcel');
 const { taoBoLocSanPhamHetHan, taoBoLocSanPhamConApDung } = require('./services/sanPhamHetHan');
@@ -2929,6 +2929,117 @@ app.post('/api/orders/check-notes', requireAuth, requirePermission('manage_order
     res.status(201).json({ success: true, data: item });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.patch('/api/orders/:id/cong-no-chi-tiet', requireAuth, requirePermission('manage_internal_finance'), async (req, res) => {
+  try {
+    if (!hoTroNhieuSanPham) return res.status(503).json({ success: false, message: 'Chức năng đơn nhiều sản phẩm chưa được kích hoạt.' });
+    const user = await getAccessUser(req);
+    if (!user?.isActive || !canViewFinancialOrderFields(user)) return res.status(403).json({ success: false, message: 'Bạn không có quyền sửa dữ liệu tài chính.' });
+    const cotAn = user.hiddenColumns?.orders || user.roleId?.hiddenColumns?.orders || [];
+    if (['chiTietSanPham', 'chiTietSanPham.phaiThuKhach', 'Thực Thu'].some(cot => cotAn.includes(cot))) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền sửa thực thu theo sản phẩm.' });
+    }
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
+    const danhSach = req.body?.chiTiet;
+    if (!Array.isArray(danhSach) || danhSach.length < 1 || danhSach.length > 100 || danhSach.some(dong =>
+      !dong || typeof dong.maDong !== 'string' || !dong.maDong.trim()
+      || !Number.isSafeInteger(dong.phaiThuKhach) || dong.phaiThuKhach < 0
+      || !Number.isSafeInteger(dong.phaiThuCu) || dong.phaiThuCu < 0
+      || !Number.isSafeInteger(dong.daThuKhach) || dong.daThuKhach < 0
+      || !Number.isSafeInteger(dong.daThuCu) || dong.daThuCu < 0
+    ) || new Set(danhSach.map(dong => dong.maDong)).size !== danhSach.length) {
+      return res.status(400).json({ success: false, message: 'Danh sách thực thu và đã thu không hợp lệ.' });
+    }
+    const coThayDoiDaThu = danhSach.some(dong => dong.daThuKhach !== dong.daThuCu);
+    if (coThayDoiDaThu && ['chiTietSanPham.thanhToanKhach', 'KH Thanh Toán'].some(cot => cotAn.includes(cot))) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền sửa số đã thu theo sản phẩm.' });
+    }
+    const ngayMacDinh = req.body?.ngayThanhToan ? String(req.body.ngayThanhToan).trim() : ngayHienTaiVietNam().toISOString().slice(0, 10);
+    if (!kiemTraNgay(ngayMacDinh)) return res.status(400).json({ success: false, message: 'Ngày thanh toán không hợp lệ.' });
+
+    const boLoc = { ...buildOrderFilter({}, { scopeUser: user }), _id: req.params.id };
+    const don = await DonHang.findOne(boLoc).select({ chiTietSanPham: 1, phieuUnc: 1, lockedAt: 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1 }).lean();
+    if (!don) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
+    if (don.lockedAt && user.roleId?.name !== 'Admin' && !user.roleId?.permissions?.includes('manage_financials')) {
+      return res.status(423).json({ success: false, message: 'Đơn hàng đã khóa, cần quyền quản lý để chỉnh sửa.' });
+    }
+    if (!Array.isArray(don.chiTietSanPham) || don.chiTietSanPham.length !== danhSach.length) {
+      return res.status(409).json({ success: false, message: 'Chi tiết đơn đã thay đổi. Vui lòng tải lại.' });
+    }
+    const duocXem = locChiTietSanPhamTheoQuyen(don, user).chiTietSanPham;
+    if (!duocXem || duocXem.some(dong => !Object.prototype.hasOwnProperty.call(dong, 'phaiThuKhach')
+      || (coThayDoiDaThu && !Object.prototype.hasOwnProperty.call(dong, 'thanhToanKhach')))) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền sửa công nợ theo sản phẩm.' });
+    }
+    if (don.phieuUnc !== undefined && !Array.isArray(don.phieuUnc)) {
+      return res.status(409).json({ success: false, message: 'Danh sách UNC không hợp lệ; vui lòng kiểm tra đơn.' });
+    }
+    const theoMa = new Map(danhSach.map(dong => [dong.maDong, dong]));
+    if (new Set(don.chiTietSanPham.map(dong => dong?.maDong)).size !== danhSach.length || don.chiTietSanPham.some(dong => {
+      if (!dong?.maDong || !theoMa.has(dong.maDong) || !Array.isArray(dong.thanhToanKhach)) return true;
+      const yeuCau = theoMa.get(dong.maDong);
+      const tongDaThuDong = dong.thanhToanKhach.reduce((t, lan) => t + Number(lan?.soTien || 0), 0);
+      return dong.phaiThuKhach !== yeuCau.phaiThuCu || tongDaThuDong !== yeuCau.daThuCu;
+    })) {
+      return res.status(409).json({ success: false, message: 'Chi tiết đơn đã thay đổi. Vui lòng tải lại.' });
+    }
+    const maDongSuaDaThu = new Set(danhSach.filter(d => d.daThuKhach !== d.daThuCu).map(d => d.maDong));
+    if (maDongSuaDaThu.size && (don.phieuUnc || []).some(phieu => phieu.trangThai === 'Chờ Duyệt'
+      && Array.isArray(phieu.phanBo) && phieu.phanBo.some(muc => maDongSuaDaThu.has(muc.maDong)))) {
+      return res.status(409).json({ success: false, message: 'Sản phẩm có UNC chờ duyệt. Vui lòng xử lý phiếu UNC trước khi sửa số đã thu.' });
+    }
+    let tongCu, tongMoi, chiTiet;
+    try {
+      tongCu = tinhTongChiTiet(don.chiTietSanPham).tatCa;
+      if (!Number.isSafeInteger(don['KH Thanh Toán']) || don['KH Thanh Toán'] !== tongCu.khachDaThanhToan) {
+        return res.status(409).json({ success: false, message: 'Thanh toán tổng không khớp chi tiết. Vui lòng kiểm tra trước khi cập nhật.' });
+      }
+      chiTiet = don.chiTietSanPham.map(dong => {
+        const yeuCau = theoMa.get(dong.maDong);
+        const thanhToanKhach = yeuCau.daThuKhach !== yeuCau.daThuCu
+          ? dieuChinhThanhToanKhach(dong.thanhToanKhach, yeuCau.daThuKhach, ngayMacDinh)
+          : dong.thanhToanKhach;
+        return { ...dong, phaiThuKhach: yeuCau.phaiThuKhach, thanhToanKhach };
+      });
+      tongMoi = tinhTongChiTiet(chiTiet).tatCa;
+    } catch (loi) {
+      return res.status(400).json({ success: false, message: loi.message });
+    }
+    const phienBan = [boLoc, { chiTietSanPham: don.chiTietSanPham }];
+    for (const truong of ['phieuUnc', 'lockedAt', 'Thực Thu', 'KH Thanh Toán', 'Còn lại']) {
+      phienBan.push(don[truong] === undefined ? { [truong]: { $exists: false } } : { [truong]: don[truong] });
+    }
+    const capNhat = {
+      chiTietSanPham: chiTiet,
+      'Thực Thu': tongMoi.phaiThuKhach,
+      'KH Thanh Toán': tongMoi.khachDaThanhToan,
+      'Còn lại': Math.max(0, tongMoi.phaiThuKhach - tongMoi.khachDaThanhToan)
+    };
+    const daLuu = await DonHang.findOneAndUpdate({ $and: phienBan }, { $set: capNhat }, { new: true })
+      .select({ 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1 }).lean();
+    if (!daLuu) return res.status(409).json({ success: false, message: 'Đơn hàng đã thay đổi. Vui lòng tải lại và thử lại.' });
+    try {
+      const thayDoi = [];
+      don.chiTietSanPham.forEach(dong => {
+        const yeuCau = theoMa.get(dong.maDong);
+        if (dong.phaiThuKhach !== yeuCau.phaiThuKhach) {
+          thayDoi.push({ field: `chiTietSanPham.${dong.maDong}.phaiThuKhach`, from: dong.phaiThuKhach, to: yeuCau.phaiThuKhach });
+        }
+        if (yeuCau.daThuCu !== yeuCau.daThuKhach) {
+          thayDoi.push({ field: `chiTietSanPham.${dong.maDong}.thanhToanKhach`, from: yeuCau.daThuCu, to: yeuCau.daThuKhach });
+        }
+      });
+      if (thayDoi.length) await writeOrderAudit(don._id, req, 'UPDATE', thayDoi, 'Cập nhật thực thu và đã thu theo sản phẩm từ Công nợ khách hàng');
+    } catch (loi) {
+      console.error('Đã lưu công nợ chi tiết nhưng không ghi được lịch sử:', loi.message);
+      return res.status(500).json({ success: false, message: 'Đã lưu công nợ chi tiết nhưng không ghi được lịch sử. Vui lòng kiểm tra lại đơn hàng.' });
+    }
+    return res.json({ success: true, data: sanitizeOrderForUser({ _id: daLuu._id, 'Thực Thu': daLuu['Thực Thu'], 'KH Thanh Toán': daLuu['KH Thanh Toán'], 'Còn lại': daLuu['Còn lại'] }, user) });
+  } catch (loi) {
+    console.error('Lỗi cập nhật công nợ theo sản phẩm:', loi.message);
+    return res.status(500).json({ success: false, message: 'Không thể cập nhật thực thu và đã thu theo sản phẩm.' });
   }
 });
 

@@ -732,14 +732,18 @@ router.get('/khach-hang/detail', async (req, res) => {
     const orderIds = orders.map(order => order._id);
     const TRUONG_LICH_SU_DON_CU = ['Thực Thu', 'KH Thanh Toán', 'Ngày KH thanh toán'];
     const LA_TRUONG_THUC_THU_SAN_PHAM = /^chiTietSanPham\.([^.]+)\.phaiThuKhach$/;
+    const LA_TRUONG_DA_THU_SAN_PHAM = /^chiTietSanPham\.([^.]+)\.thanhToanKhach$/;
     const histories = orderIds.length ? await OrderHistory.find({
       orderId: { $in: orderIds },
-      'changes.field': { $in: [...TRUONG_LICH_SU_DON_CU, LA_TRUONG_THUC_THU_SAN_PHAM] }
+      'changes.field': { $in: [...TRUONG_LICH_SU_DON_CU, LA_TRUONG_THUC_THU_SAN_PHAM, LA_TRUONG_DA_THU_SAN_PHAM] }
     }).select('orderId changedAt changedBy changes').sort({ changedAt: -1 }).limit(500).lean() : [];
     const paymentHistoryByOrder = new Map();
     histories.forEach(history => {
       const entries = (history.changes || [])
-        .filter(change => TRUONG_LICH_SU_DON_CU.includes(change.field) || LA_TRUONG_THUC_THU_SAN_PHAM.test(String(change.field || '')))
+        .filter(change => {
+          const f = String(change.field || '');
+          return TRUONG_LICH_SU_DON_CU.includes(f) || LA_TRUONG_THUC_THU_SAN_PHAM.test(f) || LA_TRUONG_DA_THU_SAN_PHAM.test(f);
+        })
         .map(change => ({ date: history.changedAt, by: history.changedBy, field: change.field, from: change.from, to: change.to }));
       if (!entries.length) return;
       const key = String(history.orderId);
@@ -753,17 +757,26 @@ router.get('/khach-hang/detail', async (req, res) => {
       let paymentHistory;
       if (laDonNhieuSanPham) {
         const tenSanPhamTheoMa = new Map(order.chiTietSanPham.map(dong => [String(dong?.maDong || ''), String(dong?.tenSanPham || '')]));
-        const lichSuThucThu = lichSuDon
-          .filter(muc => LA_TRUONG_THUC_THU_SAN_PHAM.test(String(muc.field || '')))
+        const lichSuSuaChiTiet = lichSuDon
+          .filter(muc => {
+            const f = String(muc.field || '');
+            return LA_TRUONG_THUC_THU_SAN_PHAM.test(f) || LA_TRUONG_DA_THU_SAN_PHAM.test(f);
+          })
           .map(muc => {
-            const maDong = String(muc.field || '').match(LA_TRUONG_THUC_THU_SAN_PHAM)?.[1] || '';
-            const tenSanPham = tenSanPhamTheoMa.get(maDong);
-            return { ...muc, field: tenSanPham ? `Thực Thu (${tenSanPham})` : 'Thực Thu' };
+            const f = String(muc.field || '');
+            const matchThucThu = f.match(LA_TRUONG_THUC_THU_SAN_PHAM);
+            if (matchThucThu) {
+              const tenSanPham = tenSanPhamTheoMa.get(matchThucThu[1] || '');
+              return { ...muc, field: tenSanPham ? `Thực Thu (${tenSanPham})` : 'Thực Thu' };
+            }
+            const matchDaThu = f.match(LA_TRUONG_DA_THU_SAN_PHAM);
+            const tenSanPham = tenSanPhamTheoMa.get(matchDaThu?.[1] || '');
+            return { ...muc, field: tenSanPham ? `Đã Thu (${tenSanPham})` : 'Đã Thu' };
           });
         const lichSuThanhToan = chiTiet.flatMap(dong => (dong.thanhToanKhach || []).map(lan => ({
           date: lan.ngay, by: '', field: 'KH Thanh Toán', from: '', to: lan.soTien
         })));
-        paymentHistory = [...lichSuThucThu, ...lichSuThanhToan].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+        paymentHistory = [...lichSuSuaChiTiet, ...lichSuThanhToan].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
       } else {
         paymentHistory = lichSuDon.filter(muc => TRUONG_LICH_SU_DON_CU.includes(muc.field));
       }

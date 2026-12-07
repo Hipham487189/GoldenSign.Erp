@@ -2,9 +2,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { TRANG_THAI_KICH_HOAT, tinhTongChiTiet } = require('../services/chiTietDonHang');
+const { TRANG_THAI_KICH_HOAT, tinhTongChiTiet, dieuChinhThanhToanKhach, kiemTraNgay } = require('../services/chiTietDonHang');
 const { tongHopDongKichHoat } = require('../services/tongHopChiTietDonHang');
 const { daBatTinhNang } = require('../services/tinhNangDonNhieuSanPham');
+const { chinhSachApi } = require('../services/permissionRegistry');
 
 async function kiemTraBackendDetail() {
   const nguon = fs.readFileSync(path.join(__dirname, '..', 'routes', 'customer-debts.js'), 'utf8');
@@ -71,6 +72,7 @@ async function kiemTraBackendDetail() {
       changedBy: 'admin',
       changes: [
         { field: 'chiTietSanPham.d1.phaiThuKhach', from: 0, to: 750000 },
+        { field: 'chiTietSanPham.d1.thanhToanKhach', from: 750000, to: 500000 },
         { field: 'chiTietSanPham.d2.phaiThuKhach', from: 0, to: 500000 }
       ]
     },
@@ -145,16 +147,131 @@ async function kiemTraBackendDetail() {
   assert.equal(single.laDonNhieuSanPham, false);
   assert.equal(single.customerPrice, 1500000);
   assert.ok(multi.paymentHistory.some(p => p.field === 'Thực Thu (Phần mềm HĐĐT VINA EPOS)' && p.from === 0 && p.to === 750000));
+  assert.ok(multi.paymentHistory.some(p => p.field === 'Đã Thu (Phần mềm HĐĐT VINA EPOS)' && p.from === 750000 && p.to === 500000));
   assert.ok(multi.paymentHistory.some(p => p.field === 'KH Thanh Toán' && p.to === 500000));
   assert.ok(single.paymentHistory.some(p => p.field === 'Ngày KH thanh toán' && p.to === '03/12/2026'));
 }
 
+async function kiemTraDieuChinhVaApiCongNoChiTiet() {
+  assert.deepEqual(chinhSachApi('/api/orders/abc/cong-no-chi-tiet', 'PATCH'), { taiNguyen: 'internalFinance', thaoTac: 'edit' });
+
+  // 1. Kiểm tra helper dieuChinhThanhToanKhach
+  const banDau = [
+    { ngay: '2026-12-03', kyThanhToan: '2026-12', soTien: 750000, maPhieuUnc: 'unc1' },
+    { ngay: '2026-12-05', kyThanhToan: '2026-12', soTien: 250000 }
+  ];
+  assert.deepEqual(dieuChinhThanhToanKhach(banDau, 1000000, '2026-12-07'), banDau);
+  assert.deepEqual(dieuChinhThanhToanKhach(banDau, 1200000, '2026-12-07'), [
+    ...banDau,
+    { ngay: '2026-12-07', kyThanhToan: '2026-12', soTien: 200000 }
+  ]);
+  // Giảm từ 1,000,000 -> 600,000: xóa hết khoản không UNC (250k) rồi giảm khoản UNC (750k -> 600k)
+  assert.deepEqual(dieuChinhThanhToanKhach(banDau, 600000, '2026-12-07'), [
+    { ngay: '2026-12-03', kyThanhToan: '2026-12', soTien: 600000, maPhieuUnc: 'unc1' }
+  ]);
+  assert.deepEqual(dieuChinhThanhToanKhach(banDau, 0, '2026-12-07'), []);
+
+  // 2. Kiểm tra route PATCH /api/orders/:id/cong-no-chi-tiet
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const start = serverSrc.indexOf("app.patch('/api/orders/:id/cong-no-chi-tiet'");
+  const end = serverSrc.indexOf("\napp.post('/api/orders/:id/thanh-toan-san-pham'", start);
+  assert.ok(start >= 0 && end > start);
+
+  let handler;
+  let stored = {
+    _id: 'valid',
+    chiTietSanPham: [
+      { maDong: 'd1', soLuong: 1, trangThai: 'Đã Kích Hoạt', giaBan: 560000, giaDongCongTy: 319200, giaNoNcc: 280000, phaiThuKhach: 500000, thanhToanKhach: [{ ngay: '2026-12-03', kyThanhToan: '2026-12', soTien: 750000, maPhieuUnc: 'unc1' }], thanhToanNcc: [] },
+      { maDong: 'd2', soLuong: 1, trangThai: 'Đã Kích Hoạt', giaBan: 500000, giaDongCongTy: 285000, giaNoNcc: 250000, phaiThuKhach: 500000, thanhToanKhach: [{ ngay: '2026-12-03', kyThanhToan: '2026-12', soTien: 500000, maPhieuUnc: 'unc1' }], thanhToanNcc: [] }
+    ],
+    phieuUnc: [{ maPhieu: 'unc1', trangThai: 'Đã Duyệt' }],
+    'Thực Thu': 1000000,
+    'KH Thanh Toán': 1250000,
+    'Còn lại': 0
+  };
+  let audits = [];
+
+  const ctx = {
+    app: { patch: (...args) => { handler = args.at(-1); } },
+    requireAuth() {},
+    requirePermission: () => () => {},
+    hoTroNhieuSanPham: true,
+    mongoose: { isValidObjectId: id => id === 'valid' },
+    getAccessUser: async () => ({ isActive: true, roleId: { name: 'Admin', permissions: ['view_debts'] } }),
+    canViewFinancialOrderFields: () => true,
+    buildOrderFilter: () => ({ archivedAt: null }),
+    locChiTietSanPhamTheoQuyen: don => ({ chiTietSanPham: don.chiTietSanPham }),
+    sanitizeOrderForUser: don => don,
+    tinhTongChiTiet,
+    dieuChinhThanhToanKhach,
+    kiemTraNgay,
+    ngayHienTaiVietNam: () => new Date('2026-12-07T00:00:00.000Z'),
+    writeOrderAudit: async (...args) => { audits.push(args); },
+    DonHang: {
+      findOne: () => ({ select: () => ({ lean: async () => structuredClone(stored) }) }),
+      findOneAndUpdate: (filter, update) => ({
+        select: () => ({
+          lean: async () => {
+            Object.assign(stored, update.$set);
+            return stored;
+          }
+        })
+      })
+    },
+    console
+  };
+  vm.runInNewContext(serverSrc.slice(start, end), ctx);
+
+  const goi = async body => {
+    let resBody;
+    const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(data) { resBody = data; return this; } };
+    await handler({ params: { id: 'valid' }, body, auth: {} }, res);
+    return { status: res.statusCode, body: resBody };
+  };
+
+  // Chỉnh d1: Thực Thu 500k -> 560k, Đã Thu 750k -> 560k; d2: Thực Thu 500k, Đã Thu 500k
+  const ok = await goi({
+    ngayThanhToan: '2026-12-07',
+    chiTiet: [
+      { maDong: 'd1', phaiThuCu: 500000, phaiThuKhach: 560000, daThuCu: 750000, daThuKhach: 560000 },
+      { maDong: 'd2', phaiThuCu: 500000, phaiThuKhach: 500000, daThuCu: 500000, daThuKhach: 500000 }
+    ]
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(stored['Thực Thu'], 1060000);
+  assert.equal(stored['KH Thanh Toán'], 1060000);
+  assert.equal(stored['Còn lại'], 0);
+  assert.equal(stored.chiTietSanPham[0].thanhToanKhach[0].soTien, 560000);
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0][3].length, 2);
+
+  // Chặn xung đột daThuCu
+  const conflictRes = await goi({
+    chiTiet: [
+      { maDong: 'd1', phaiThuCu: 560000, phaiThuKhach: 560000, daThuCu: 750000, daThuKhach: 600000 },
+      { maDong: 'd2', phaiThuCu: 500000, phaiThuKhach: 500000, daThuCu: 500000, daThuKhach: 500000 }
+    ]
+  });
+  assert.equal(conflictRes.status, 409);
+
+  // Chặn sửa Đã Thu nếu dòng đang có UNC Chờ Duyệt
+  stored.phieuUnc.push({ maPhieu: 'unc2', trangThai: 'Chờ Duyệt', phanBo: [{ maDong: 'd2', soTien: 100000 }] });
+  const pendingUncRes = await goi({
+    chiTiet: [
+      { maDong: 'd1', phaiThuCu: 560000, phaiThuKhach: 560000, daThuCu: 560000, daThuKhach: 560000 },
+      { maDong: 'd2', phaiThuCu: 500000, phaiThuKhach: 500000, daThuCu: 500000, daThuKhach: 400000 }
+    ]
+  });
+  assert.equal(pendingUncRes.status, 409);
+  assert.match(pendingUncRes.body.message, /UNC chờ duyệt/);
+}
+
 async function kiemTraFrontendDrawer() {
   const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'customer-debts.js'), 'utf8');
-  assert.match(source, /customer-debts\.css\?v=customer-multi-thuc-thu-1/);
+  assert.match(source, /customer-debts\.css\?v=customer-multi-thuc-thu-2/);
   assert.match(source, /data-detail-actual=/);
   assert.match(source, /\/api\/orders\/detail\//);
-  assert.match(source, /\/thuc-thu-chi-tiet/);
+  assert.match(source, /\/cong-no-chi-tiet/);
 
   const calls = [];
   const multiOrderDetail = {
@@ -213,8 +330,8 @@ async function kiemTraFrontendDrawer() {
       if (url.startsWith('/api/orders/detail/')) {
         return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, data: multiOrderDetail }) };
       }
-      if (url.endsWith('/thuc-thu-chi-tiet')) {
-        return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, data: { _id: 'ord-multi', 'Thực Thu': 1250000, 'KH Thanh Toán': 1250000, 'Còn lại': 0 } }) };
+      if (url.endsWith('/cong-no-chi-tiet')) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, data: { _id: 'ord-multi', 'Thực Thu': 1250000, 'KH Thanh Toán': 1100000, 'Còn lại': 150000 } }) };
       }
       if (url.startsWith('/api/orders/update/')) {
         return { ok: true, status: 200, json: async () => ({ success: true }) };
@@ -255,36 +372,43 @@ async function kiemTraFrontendDrawer() {
   });
 
   assert.match(capturedHtml, /data-order-detail="ord-multi" data-multi-product="1"/);
-  assert.match(capturedHtml, /data-detail-actual-trigger="ord-multi"/);
+  assert.match(capturedHtml, /data-detail-actual-trigger="ord-multi"[^>]+aria-label="Thực Thu đơn DH1126-00047"/);
+  assert.match(capturedHtml, /data-detail-actual-trigger="ord-multi"[^>]+aria-label="Đã thu đơn DH1126-00047"/);
   assert.match(capturedHtml, /data-detail-actual="ord-multi"/);
   assert.doesNotMatch(capturedHtml, /data-save-order="ord-multi"/);
   assert.match(capturedHtml, /data-order-detail="ord-single" data-multi-product="0"/);
   assert.match(capturedHtml, /data-save-order="ord-single"/);
 
-  // Verify moThucThuTheoSanPham calls GET /api/orders/detail/:id and PATCH /api/orders/:id/thuc-thu-chi-tiet (never PUT /api/orders/update/:id)
+  // Verify moThucThuTheoSanPham calls GET /api/orders/detail/:id and PATCH /api/orders/:id/cong-no-chi-tiet (never PUT /api/orders/update/:id)
   const fnMatch = source.match(/async function moThucThuTheoSanPham\(row\)[\s\S]*?\n  \}/);
   assert.ok(fnMatch);
   let renderedPanel = '';
   let reloaded = false;
   let toastMsg = '';
   const listeners = {};
-  const inputMocks = [{ value: '750000', disabled: false }, { value: '500000', disabled: false }];
-  const saveBtnMock = { disabled: false, textContent: 'Lưu thực thu', addEventListener(evt, cb) { listeners[`save:${evt}`] = cb; } };
+  const thucThuMocks = [{ value: '750000', disabled: false }, { value: '500000', disabled: false }];
+  const daThuMocks = [{ value: '600000', disabled: false }, { value: '500000', disabled: false }];
+  const dateInputMock = { value: '2026-12-07', disabled: false };
+  const saveBtnMock = { disabled: false, textContent: 'Lưu thay đổi', addEventListener(evt, cb) { listeners[`save:${evt}`] = cb; } };
   const closeBtnMock = { addEventListener() {} };
   const errorElMock = { isConnected: true, textContent: '' };
-  const totalElMock = { textContent: '' };
+  const totalActualElMock = { textContent: '' };
+  const totalPaidElMock = { textContent: '' };
   const panelMock = {
     set innerHTML(html) { renderedPanel = html; },
     addEventListener(evt, cb) { listeners[`panel:${evt}`] = cb; },
     querySelector(sel) {
-      if (sel === '.cd-detail-actual-total') return totalElMock;
+      if (sel === '.cd-detail-actual-total') return totalActualElMock;
+      if (sel === '.cd-detail-paid-total') return totalPaidElMock;
+      if (sel === '.cd-detail-actual-date') return dateInputMock;
       if (sel === '.cd-detail-actual-close') return closeBtnMock;
       if (sel === '.cd-detail-actual-save') return saveBtnMock;
       if (sel === '.cd-detail-actual-error') return errorElMock;
       return null;
     },
     querySelectorAll(sel) {
-      if (sel === '.cd-detail-actual-value') return inputMocks;
+      if (sel === '.cd-detail-actual-value') return thucThuMocks;
+      if (sel === '.cd-detail-paid-value') return daThuMocks;
       return [];
     }
   };
@@ -324,32 +448,34 @@ async function kiemTraFrontendDrawer() {
 
   assert.match(renderedPanel, /SP 1/);
   assert.match(renderedPanel, /SP 2/);
+  assert.match(renderedPanel, /cd-detail-paid-value/);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/api/orders/detail/ord-multi');
 
   // Test invalid input is rejected without calling API
-  inputMocks[0].value = '-5';
+  daThuMocks[0].value = '-5';
   await listeners['save:click']({ currentTarget: saveBtnMock });
   assert.match(errorElMock.textContent, /số nguyên không âm/);
   assert.equal(calls.length, 1);
 
-  // Test valid input saves via PATCH /thuc-thu-chi-tiet
-  inputMocks[0].value = '750000';
+  // Test valid input saves both Thực Thu & Đã Thu via PATCH /cong-no-chi-tiet
+  daThuMocks[0].value = '600000';
   await listeners['save:click']({ currentTarget: saveBtnMock });
   assert.equal(calls.length, 2);
   assert.equal(calls[1].method, 'PATCH');
-  assert.equal(calls[1].url, '/api/orders/ord-multi/thuc-thu-chi-tiet');
+  assert.equal(calls[1].url, '/api/orders/ord-multi/cong-no-chi-tiet');
+  assert.equal(calls[1].body.ngayThanhToan, '2026-12-07');
   assert.deepEqual(calls[1].body.chiTiet, [
-    { maDong: 'd1', phaiThuCu: 0, phaiThuKhach: 750000 },
-    { maDong: 'd2', phaiThuCu: 0, phaiThuKhach: 500000 }
+    { maDong: 'd1', phaiThuCu: 0, phaiThuKhach: 750000, daThuCu: 750000, daThuKhach: 600000 },
+    { maDong: 'd2', phaiThuCu: 0, phaiThuKhach: 500000, daThuCu: 500000, daThuKhach: 500000 }
   ]);
   assert.equal(reloaded, true);
-  assert.equal(toastMsg, 'Đã lưu thực thu theo sản phẩm.');
+  assert.equal(toastMsg, 'Đã lưu Thực Thu và Đã Thu theo sản phẩm.');
   assert.equal(calls.some(c => c.url.includes('/api/orders/update/')), false);
 }
 
-Promise.all([kiemTraBackendDetail(), kiemTraFrontendDrawer()])
-  .then(() => console.log('Đạt: Công nợ khách hàng hiển thị và lưu Thực Thu đơn nhiều sản phẩm qua chi tiết sản phẩm (mô phỏng).'))
+Promise.all([kiemTraBackendDetail(), kiemTraDieuChinhVaApiCongNoChiTiet(), kiemTraFrontendDrawer()])
+  .then(() => console.log('Đạt: Công nợ khách hàng hiển thị và lưu Thực Thu + Đã Thu đơn nhiều sản phẩm theo chi tiết (mô phỏng).'))
   .catch(err => {
     console.error(err);
     process.exitCode = 1;

@@ -39,7 +39,7 @@
     const link = document.createElement('link');
     link.id = 'customerDebtStyles';
     link.rel = 'stylesheet';
-    link.href = 'public/css/customer-debts.css?v=customer-multi-thuc-thu-1';
+    link.href = 'public/css/customer-debts.css?v=customer-multi-thuc-thu-2';
     document.head.appendChild(link);
     const employeeLink = link.cloneNode();
     employeeLink.id = 'employeeDebtStyles';
@@ -586,7 +586,7 @@
       </section>
       <div id="cdDrawerSaveStatus" class="cd-save-status" role="status" aria-live="polite"></div>
       <section class="cd-drawer-section cd-orders-section">
-        <div class="cd-drawer-section-heading"><div><span class="cd-section-eyebrow">CHI TIẾT</span><h4>Đơn hàng của khách</h4><p>Thực Thu và số đã thu có thể chỉnh sửa trực tiếp tại bảng; đơn nhiều sản phẩm bấm "Nhập Thực thu" để nhập theo từng sản phẩm.</p></div><span class="cd-section-count">${Number(data.total || 0).toLocaleString('vi-VN')} đơn</span></div>
+        <div class="cd-drawer-section-heading"><div><span class="cd-section-eyebrow">CHI TIẾT</span><h4>Đơn hàng của khách</h4><p>Thực Thu và số đã thu có thể chỉnh sửa trực tiếp tại bảng; đơn nhiều sản phẩm bấm vào ô Thực Thu, Đã thu hoặc nút "Nhập TT / Đã thu" để nhập theo từng sản phẩm.</p></div><span class="cd-section-count">${Number(data.total || 0).toLocaleString('vi-VN')} đơn</span></div>
         <div class="cd-drawer-table-wrap"><table class="cd-table cd-order-table"><thead><tr><th>Mã đơn</th><th>Ngày</th><th>Tên công ty / MST</th><th>Sản phẩm</th><th>Doanh số</th><th>Thực Thu</th><th>Đã thu</th><th>Còn nợ</th><th>Trạng thái</th>${state.coQuyenSuaTaiChinh ? '<th>Cập nhật</th>' : ''}</tr></thead>
       <tbody>${data.orders.length ? data.orders.map(order => {
         const laNhieuSanPham = order.laDonNhieuSanPham === true;
@@ -594,18 +594,18 @@
         const oThucThu = !coQuyenSua
           ? money(order.customerPrice)
           : laNhieuSanPham
-            ? `<input class="cd-money-input is-readonly is-clickable" type="text" value="${escapeHtml(Number(order.customerPrice || 0).toLocaleString('vi-VN'))}" readonly data-detail-actual-trigger="${escapeHtml(order.id)}" title="Đơn nhiều sản phẩm: bấm để nhập Thực Thu theo từng sản phẩm" aria-label="Thực Thu đơn ${escapeHtml(order.orderCode)}">`
+            ? `<input class="cd-money-input is-readonly is-clickable" type="text" value="${escapeHtml(Number(order.customerPrice || 0).toLocaleString('vi-VN'))}" readonly data-detail-actual-trigger="${escapeHtml(order.id)}" title="Đơn nhiều sản phẩm: bấm để nhập Thực Thu / Đã Thu theo từng sản phẩm" aria-label="Thực Thu đơn ${escapeHtml(order.orderCode)}">`
             : `<input class="cd-money-input" type="number" min="0" step="1" value="${order.customerPrice}" data-order-field="Thực Thu" aria-label="Thực Thu đơn ${escapeHtml(order.orderCode)}">`;
         const oDaThu = !coQuyenSua
           ? money(order.paid)
           : laNhieuSanPham
-            ? `<input class="cd-money-input is-readonly" type="text" value="${escapeHtml(Number(order.paid || 0).toLocaleString('vi-VN'))}" readonly title="Thanh toán đơn nhiều sản phẩm được quản lý theo phiếu UNC" aria-label="Đã thu đơn ${escapeHtml(order.orderCode)}">`
+            ? `<input class="cd-money-input is-readonly is-clickable" type="text" value="${escapeHtml(Number(order.paid || 0).toLocaleString('vi-VN'))}" readonly data-detail-actual-trigger="${escapeHtml(order.id)}" title="Đơn nhiều sản phẩm: bấm để nhập Thực Thu / Đã Thu theo từng sản phẩm" aria-label="Đã thu đơn ${escapeHtml(order.orderCode)}">`
             : `<input class="cd-money-input" type="number" min="0" step="1" value="${order.paid}" data-order-field="KH Thanh Toán" aria-label="Đã thu đơn ${escapeHtml(order.orderCode)}">`;
         const oCapNhat = state.coQuyenSuaTaiChinh
           ? `<td>${!coQuyenSua
             ? '<span class="cd-muted-note">Chỉ sửa đơn của bạn</span>'
             : laNhieuSanPham
-              ? `<button type="button" class="cd-save-payment cd-detail-actual-btn" data-detail-actual="${escapeHtml(order.id)}" aria-expanded="false">Nhập Thực thu</button>`
+              ? `<button type="button" class="cd-save-payment cd-detail-actual-btn" data-detail-actual="${escapeHtml(order.id)}" aria-expanded="false">Nhập TT / Đã thu</button>`
               : `<button type="button" class="cd-save-payment" data-save-order="${escapeHtml(order.id)}">Lưu</button><span class="cd-save-feedback" aria-live="polite"></span>`}</td>`
           : '';
         return `<tr data-order-detail="${escapeHtml(order.id)}" data-multi-product="${laNhieuSanPham ? '1' : '0'}" data-company="${escapeHtml(order.company || data.customer.company)}" data-mst="${escapeHtml(order.mst || data.customer.mst)}" data-customer-name="${escapeHtml(data.customer.name)}">
@@ -685,45 +685,58 @@
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tải chi tiết đơn hàng.');
       if (!hang.isConnected) return;
       const ds = result.data?.chiTietSanPham;
-      if (!Array.isArray(ds) || !ds.length || ds.some(dong => !dong || typeof dong.maDong !== 'string' || !dong.maDong || !Number.isSafeInteger(dong.phaiThuKhach) || dong.phaiThuKhach < 0)) {
-        throw new Error('Không có quyền xem hoặc dữ liệu thực thu không hợp lệ.');
+      if (!Array.isArray(ds) || !ds.length || ds.some(dong => !dong || typeof dong.maDong !== 'string' || !dong.maDong || !Number.isSafeInteger(dong.phaiThuKhach) || dong.phaiThuKhach < 0 || !Array.isArray(dong.thanhToanKhach))) {
+        throw new Error('Không có quyền xem hoặc dữ liệu thực thu / đã thu không hợp lệ.');
       }
-      const tongBanDau = ds.reduce((tong, dong) => tong + dong.phaiThuKhach, 0);
+      const daThuCuList = ds.map(dong => dong.thanhToanKhach.reduce((tong, lan) => tong + Number(lan?.soTien || 0), 0));
+      const tongThucThuBanDau = ds.reduce((tong, dong) => tong + dong.phaiThuKhach, 0);
+      const tongDaThuBanDau = daThuCuList.reduce((tong, so) => tong + so, 0);
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       noiDung.innerHTML = `
         <div class="cd-detail-actual-head">
           <div>
-            <strong>Thực thu theo sản phẩm · ${escapeHtml(orderCode || 'Đơn hàng')}</strong>
-            <p>Nhập Thực Thu cho từng sản phẩm. Khoản đã thu được quản lý riêng theo phiếu UNC.</p>
+            <strong>Thực thu &amp; Đã thu theo sản phẩm · ${escapeHtml(orderCode || 'Đơn hàng')}</strong>
+            <p>Nhập Thực Thu và số Đã Thu cho từng sản phẩm. Nếu có UNC chờ duyệt trên sản phẩm, cần xử lý UNC trước khi chỉnh số Đã Thu của sản phẩm đó.</p>
           </div>
           <button type="button" class="cd-detail-actual-close">Đóng</button>
         </div>
         <div class="cd-detail-actual-table-wrap">
           <table class="cd-table cd-detail-actual-table">
-            <thead><tr><th>Sản phẩm</th><th>Trạng thái</th><th>Doanh số</th><th>Đã thu (UNC)</th><th>Thực thu (VNĐ)</th></tr></thead>
-            <tbody>${ds.map(dong => {
+            <thead><tr><th>Sản phẩm</th><th>Trạng thái</th><th>Doanh số</th><th>Thực thu (VNĐ)</th><th>Đã thu (VNĐ)</th></tr></thead>
+            <tbody>${ds.map((dong, index) => {
               const doanhSoDong = Number(dong.giaBan || 0) * Number(dong.soLuong || 1);
-              const daThuDong = Array.isArray(dong.thanhToanKhach) ? dong.thanhToanKhach.reduce((tong, lan) => tong + Number(lan?.soTien || 0), 0) : 0;
+              const daThuDong = daThuCuList[index];
               return `<tr>
                 <td class="cd-detail-actual-name">${escapeHtml(dong.tenSanPham || 'Sản phẩm')}</td>
                 <td>${escapeHtml(dong.trangThai || '—')}</td>
                 <td>${money(doanhSoDong)}</td>
-                <td class="cd-positive">${money(daThuDong)}</td>
                 <td><input class="cd-money-input cd-detail-actual-value" type="number" min="0" step="1" value="${dong.phaiThuKhach}" aria-label="Thực thu ${escapeHtml(dong.tenSanPham || 'sản phẩm')}"></td>
+                <td class="cd-positive"><input class="cd-money-input cd-detail-paid-value" type="number" min="0" step="1" value="${daThuDong}" aria-label="Đã thu ${escapeHtml(dong.tenSanPham || 'sản phẩm')}"></td>
               </tr>`;
             }).join('')}</tbody>
-            <tfoot><tr class="cd-total-row"><th colspan="4">Tổng thực thu</th><th class="cd-detail-actual-total">${money(tongBanDau)}</th></tr></tfoot>
+            <tfoot><tr class="cd-total-row"><th colspan="3">Tổng cộng</th><th class="cd-detail-actual-total">${money(tongThucThuBanDau)}</th><th class="cd-detail-paid-total cd-positive">${money(tongDaThuBanDau)}</th></tr></tfoot>
           </table>
         </div>
         <div class="cd-detail-actual-actions">
-          <button type="button" class="cd-save-payment cd-detail-actual-save">Lưu thực thu</button>
+          <label class="cd-detail-actual-date-wrap">Ngày ghi nhận (nếu tăng Đã thu)
+            <input type="date" class="cd-detail-actual-date" value="${todayStr}">
+          </label>
+          <button type="button" class="cd-save-payment cd-detail-actual-save">Lưu thay đổi</button>
           <span class="cd-detail-actual-error" role="alert"></span>
         </div>`;
-      const inputs = [...noiDung.querySelectorAll('.cd-detail-actual-value')];
-      const tongEl = noiDung.querySelector('.cd-detail-actual-total');
+      const thucThuInputs = [...noiDung.querySelectorAll('.cd-detail-actual-value')];
+      const daThuInputs = [...noiDung.querySelectorAll('.cd-detail-paid-value')];
+      const dateInput = noiDung.querySelector('.cd-detail-actual-date');
+      const tongThucThuEl = noiDung.querySelector('.cd-detail-actual-total');
+      const tongDaThuEl = noiDung.querySelector('.cd-detail-paid-total');
+      const tinhTong = list => list.reduce((tong, input) => tong + (Number.isFinite(Number(input.value)) && Number(input.value) >= 0 ? Math.trunc(Number(input.value)) : 0), 0);
       noiDung.addEventListener('input', event => {
-        if (!event.target.classList.contains('cd-detail-actual-value')) return;
-        const tongMoi = inputs.reduce((tong, input) => tong + (Number.isFinite(Number(input.value)) && Number(input.value) >= 0 ? Math.trunc(Number(input.value)) : 0), 0);
-        if (tongEl) tongEl.textContent = money(tongMoi);
+        if (event.target.classList.contains('cd-detail-actual-value') && tongThucThuEl) {
+          tongThucThuEl.textContent = money(tinhTong(thucThuInputs));
+        } else if (event.target.classList.contains('cd-detail-paid-value') && tongDaThuEl) {
+          tongDaThuEl.textContent = money(tinhTong(daThuInputs));
+        }
       });
       noiDung.querySelector('.cd-detail-actual-close')?.addEventListener('click', dongPanel);
       noiDung.querySelector('.cd-detail-actual-save')?.addEventListener('click', async event => {
@@ -732,21 +745,30 @@
         const chiTiet = ds.map((dong, i) => ({
           maDong: dong.maDong,
           phaiThuCu: dong.phaiThuKhach,
-          phaiThuKhach: Number(inputs[i].value)
+          phaiThuKhach: Number(thucThuInputs[i].value),
+          daThuCu: daThuCuList[i],
+          daThuKhach: Number(daThuInputs[i].value)
         }));
-        if (inputs.some(input => !/^\d+$/.test(input.value)) || chiTiet.some(dong => !Number.isSafeInteger(dong.phaiThuKhach) || dong.phaiThuKhach < 0)) {
-          thongBao.textContent = 'Vui lòng nhập số nguyên không âm hợp lệ cho từng sản phẩm.';
+        const allInputs = [...thucThuInputs, ...daThuInputs];
+        if (allInputs.some(input => !/^\d+$/.test(input.value)) || chiTiet.some(dong => !Number.isSafeInteger(dong.phaiThuKhach) || dong.phaiThuKhach < 0 || !Number.isSafeInteger(dong.daThuKhach) || dong.daThuKhach < 0)) {
+          thongBao.textContent = 'Vui lòng nhập số nguyên không âm hợp lệ cho Thực thu và Đã thu.';
+          return;
+        }
+        const ngayThanhToan = dateInput?.value ? String(dateInput.value).trim() : '';
+        if (ngayThanhToan && !/^\d{4}-\d{2}-\d{2}$/.test(ngayThanhToan)) {
+          thongBao.textContent = 'Ngày ghi nhận không hợp lệ.';
           return;
         }
         nutLuu.disabled = true;
         nutLuu.textContent = 'Đang lưu';
-        inputs.forEach(input => { input.disabled = true; });
+        allInputs.forEach(input => { input.disabled = true; });
+        if (dateInput) dateInput.disabled = true;
         thongBao.textContent = '';
         try {
-          const responseLuu = await fetch(`${baseUrl}/api/orders/${encodeURIComponent(orderId)}/thuc-thu-chi-tiet`, {
+          const responseLuu = await fetch(`${baseUrl}/api/orders/${encodeURIComponent(orderId)}/cong-no-chi-tiet`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ chiTiet })
+            body: JSON.stringify({ chiTiet, ...(ngayThanhToan ? { ngayThanhToan } : {}) })
           });
           const textLuu = await responseLuu.text();
           let ketQua = {};
@@ -755,16 +777,17 @@
           } catch (error) {
             throw new Error(`Không thể đọc phản hồi từ máy chủ (HTTP ${responseLuu.status}).`);
           }
-          if (!responseLuu.ok || !ketQua.success) throw new Error(ketQua.message || 'Không thể lưu thực thu theo sản phẩm.');
+          if (!responseLuu.ok || !ketQua.success) throw new Error(ketQua.message || 'Không thể lưu Thực Thu và Đã Thu theo sản phẩm.');
           await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
           const trangThaiChung = find('#cdDrawerSaveStatus');
-          if (trangThaiChung) trangThaiChung.textContent = 'Đã lưu thực thu theo sản phẩm.';
-          if (typeof window.showAppToast === 'function') window.showAppToast('Đã lưu thực thu theo sản phẩm.');
+          if (trangThaiChung) trangThaiChung.textContent = 'Đã lưu Thực Thu và Đã Thu theo sản phẩm.';
+          if (typeof window.showAppToast === 'function') window.showAppToast('Đã lưu Thực Thu và Đã Thu theo sản phẩm.');
         } catch (loi) {
-          if (thongBao.isConnected) thongBao.textContent = loi.message || 'Không thể lưu thực thu theo sản phẩm.';
+          if (thongBao.isConnected) thongBao.textContent = loi.message || 'Không thể lưu Thực Thu và Đã Thu theo sản phẩm.';
           nutLuu.disabled = false;
-          nutLuu.textContent = 'Lưu thực thu';
-          inputs.forEach(input => { input.disabled = false; });
+          nutLuu.textContent = 'Lưu thay đổi';
+          allInputs.forEach(input => { input.disabled = false; });
+          if (dateInput) dateInput.disabled = false;
         }
       });
     } catch (loi) {
