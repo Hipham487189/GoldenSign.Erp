@@ -1,6 +1,6 @@
 {
-  "name": "GS Đơn Hàng",
-  "short_name": "GS Đơn Hàng",
+  "name": "Golden Sign ERP",
+  "short_name": "Golden Sign ERP",
   "description": "Ứng dụng quản lý đơn hàng và UNC GoldenSign trên điện thoại",
   "start_url": "/mobile",
   "scope": "/mobile",

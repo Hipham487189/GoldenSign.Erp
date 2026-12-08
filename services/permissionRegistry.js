@@ -450,6 +450,9 @@ function chinhSachApi(path, method) {
   if (taiNguyen === 'support' && (duongDan.endsWith('/send-email') || duongDan.endsWith('/share-links'))) {
     return { taiNguyen: 'support', thaoTac: 'download' };
   }
+  if (taiNguyen === 'notifications' && (duongDan.endsWith('/push-subscribe') || duongDan.endsWith('/push-unsubscribe') || duongDan.endsWith('/mark-read'))) {
+    return { taiNguyen: 'notifications', thaoTac: 'view' };
+  }
   return { taiNguyen, thaoTac };
 }
 

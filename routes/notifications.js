@@ -1,8 +1,91 @@
 const express = require('express');
 const Notification = require('../models/Notification');
+const DangKyThongBaoDay = require('../models/DangKyThongBaoDay');
 const { requirePermission } = require('../middleware/auth');
+const { coCauHinhDay, layKhoaCongKhai, guiThongBaoMoiChoTatCa } = require('../services/thongBaoDay');
 
 const router = express.Router();
+
+router.get('/push-config', requirePermission('view_notifications'), (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      enabled: coCauHinhDay(),
+      publicKey: layKhoaCongKhai()
+    }
+  });
+});
+
+router.post('/push-subscribe', requirePermission('view_notifications'), async (req, res) => {
+  try {
+    const endpoint = String(req.body?.endpoint || '').trim();
+    const p256dh = String(req.body?.keys?.p256dh || '').trim();
+    const auth = String(req.body?.keys?.auth || '').trim();
+    if (!endpoint.startsWith('https://') || endpoint.length > 2000 || !p256dh || !auth) {
+      return res.status(400).json({ success: false, message: 'Thông tin đăng ký thông báo đẩy không hợp lệ.' });
+    }
+    const userAgent = String(req.headers['user-agent'] || '').slice(0, 300);
+    await DangKyThongBaoDay.findOneAndUpdate(
+      { endpoint },
+      {
+        $set: {
+          userId: req.auth.userId,
+          endpoint,
+          keys: { p256dh, auth },
+          userAgent
+        },
+        $setOnInsert: { soChuaDoc: 0, lanCuoiDocLuc: new Date() }
+      },
+      { upsert: true, new: true }
+    );
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/push-unsubscribe', requirePermission('view_notifications'), async (req, res) => {
+  try {
+    const endpoint = String(req.body?.endpoint || '').trim();
+    if (!endpoint) return res.status(400).json({ success: false, message: 'Thiếu endpoint.' });
+    await DangKyThongBaoDay.deleteOne({ endpoint, userId: req.auth.userId });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/mark-read', requirePermission('view_notifications'), async (req, res) => {
+  try {
+    await DangKyThongBaoDay.updateMany(
+      { userId: req.auth.userId },
+      { $set: { soChuaDoc: 0, lanCuoiDocLuc: new Date() } }
+    );
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.get('/unread-count', requirePermission('view_notifications'), async (req, res) => {
+  try {
+    const banGhi = await DangKyThongBaoDay.findOne({ userId: req.auth.userId, lanCuoiDocLuc: { $ne: null } })
+      .sort({ lanCuoiDocLuc: -1 })
+      .select('lanCuoiDocLuc')
+      .lean();
+    let moc = banGhi?.lanCuoiDocLuc || null;
+    if (!moc && req.query.since) {
+      const d = new Date(String(req.query.since));
+      if (!Number.isNaN(d.getTime())) moc = d;
+    }
+    const filter = { isPublished: true, ...(moc ? { createdAt: { $gt: moc } } : {}) };
+    const ds = await Notification.find(filter).select('_id').sort({ createdAt: -1 }).limit(100).lean();
+    res.json({ success: true, data: { count: ds.length } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.get('/', requirePermission('view_notifications'), async (req, res) => {
   try {
     const page = Math.max(1, Math.min(100000, parseInt(req.query.page, 10) || 1));
@@ -18,8 +101,33 @@ router.get('/', requirePermission('view_notifications'), async (req, res) => {
   }
 });
 router.get('/detail/:id', requirePermission('view_notifications'), async (req, res) => { try { const data = await Notification.findById(req.params.id).lean(); if (!data) return res.status(404).json({ success: false, message: 'Not found' }); res.json({ success: true, data }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
-router.post('/create', requirePermission('manage_notifications'), async (req, res) => { try { res.status(201).json({ success: true, data: await Notification.create(req.body).then(doc => { const o = doc.toObject(); delete o.content; delete o.attachmentData; return o; }) }); } catch (error) { res.status(400).json({ success: false, message: error.message }); } });
-router.put('/update/:id', requirePermission('manage_notifications'), async (req, res) => { try { const data = await Notification.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true, select: '-content -attachmentData', lean: true }); if (!data) return res.status(404).json({ success: false, message: 'Không tìm thấy thông báo' }); res.json({ success: true, data }); } catch (error) { res.status(400).json({ success: false, message: error.message }); } });
+router.post('/create', requirePermission('manage_notifications'), async (req, res) => {
+  try {
+    const doc = await Notification.create(req.body);
+    if (doc.isPublished !== false) {
+      guiThongBaoMoiChoTatCa(doc).catch(err => console.error('Lỗi gửi push thông báo:', err.message));
+    }
+    const o = doc.toObject();
+    delete o.content;
+    delete o.attachmentData;
+    res.status(201).json({ success: true, data: o });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+router.put('/update/:id', requirePermission('manage_notifications'), async (req, res) => {
+  try {
+    const truoc = await Notification.findById(req.params.id).select('isPublished').lean();
+    const data = await Notification.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true, select: '-content -attachmentData', lean: true });
+    if (!data) return res.status(404).json({ success: false, message: 'Không tìm thấy thông báo' });
+    if (truoc && truoc.isPublished === false && data.isPublished === true) {
+      guiThongBaoMoiChoTatCa(data).catch(err => console.error('Lỗi gửi push thông báo:', err.message));
+    }
+    res.json({ success: true, data });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
 router.delete('/delete/:id', requirePermission('manage_notifications'), async (req, res) => { try { await Notification.findByIdAndDelete(req.params.id); res.json({ success: true }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
 
 module.exports = router;

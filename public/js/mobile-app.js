@@ -1,5 +1,7 @@
 (function () {
   const KHOA_TOKEN = 'datags_auth_token';
+  const KHOA_GHI_NHO_USER = 'datags_remembered_user';
+  const KHOA_MOC_DOC_THONG_BAO = 'datags_last_read_notif';
   const CAU_HINH_NEN_TEP = { maxDimension: 1600, quality: 0.78, minCompressBytes: 120 * 1024, preferWebp: true };
   const CAU_HINH_NEN_UNC = { maxDimension: 1280, quality: 0.72, minCompressBytes: 40 * 1024, preferWebp: true };
 
@@ -51,6 +53,23 @@
       tongTrangDon: 1,
       daTaiOptions: false,
       boDieuKhien: null
+    },
+    dashboard: {
+      cheDo: 'day',
+      nam: new Date().getFullYear(),
+      thang: new Date().getMonth() + 1,
+      quy: Math.floor(new Date().getMonth() / 3) + 1,
+      duLieu: null,
+      boDieuKhien: null
+    },
+    giaoNhan: {
+      trang: 1,
+      tuKhoa: '',
+      status: '',
+      coThem: false,
+      daTaiOptions: false,
+      boDieuKhien: null,
+      phieuDangMo: null
     }
   };
 
@@ -88,6 +107,60 @@
       return `<div class="phu-de ten-khach-gold">KH: ${thoatHtml(khach)}</div>`;
     }
     return '';
+  }
+
+  async function saoChepVanBan(text) {
+    const chuoi = String(text || '').trim();
+    if (!chuoi) return false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(chuoi);
+        return true;
+      }
+    } catch (_) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = chuoi;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function taoNoiDungCopyDon(don) {
+    if (!don) return '';
+    const goi = Array.isArray(don.chiTietSanPham) && don.chiTietSanPham.length
+      ? don.chiTietSanPham.map(sp => `${sp.tenSanPham || sp.ncc || 'Sản phẩm'} (x${sp.soLuong || 1})`).join(', ')
+      : String(don['Gói '] || '').trim();
+    const cacDong = [];
+    if (don['Tên Công Ty ']) cacDong.push(`Công ty: ${String(don['Tên Công Ty ']).trim()}`);
+    if (don.MST) cacDong.push(`MST: ${String(don.MST).trim()}`);
+    if (don['Tên Khách Hàng']) cacDong.push(`Khách hàng: ${String(don['Tên Khách Hàng']).trim()}`);
+    if (goi) cacDong.push(`Gói: ${goi}`);
+    if (don['Thành Tiền'] !== undefined) cacDong.push(`Số tiền: ${dinhDangTien(don['Thành Tiền'])}`);
+    return cacDong.join('\n');
+  }
+
+  async function saoChepThongTinDon(don) {
+    const noiDung = taoNoiDungCopyDon(don);
+    if (!noiDung) return hienThongBao('Không có thông tin để copy', 'loi');
+    const ok = await saoChepVanBan(noiDung);
+    if (ok) hienThongBao('Đã copy thông tin đơn hàng', 'thanh-cong');
+    else hienThongBao('Trình duyệt không hỗ trợ copy tự động', 'loi');
+  }
+
+  function layClassThanhToan(ht) {
+    const chu = String(ht || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (!chu || chu.includes('chua thanh toan')) return 'do';
+    if (chu.includes('chuyen') || chu.includes('tien mat')) return 'xanh-la';
+    return 'vang';
   }
 
   function layNhanTrangThaiClass(tt) {
@@ -138,6 +211,14 @@
     const roleName = trangThai.nguoiDung?.role?.name || '';
     const ownScope = phamViDon() === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(roleName);
     return ownScope && Boolean(String(trangThai.nguoiDung?.employee?.name || '').trim());
+  }
+
+  function duocTaoGiaoNhan() {
+    return laAdmin() || (coQuyen('view_orders') && coQuyen('manage_orders'));
+  }
+
+  function duocNopHoSo() {
+    return laAdmin();
   }
 
   async function goiApi(url, tuyChon = {}) {
@@ -200,10 +281,20 @@
     const taoDon = coQuyen('manage_orders');
     const xemCongNo = duocXemCongNoNv();
     const xemUnc = duocXemUnc();
-    $('navTaoDon').hidden = !taoDon;
+    const xemThongBao = coQuyen('view_notifications');
+    const xemDon = coQuyen('view_orders');
+    $('fabTaoDon').hidden = !taoDon || !['tong-quan', 'don-hang'].includes(trangThai.tabHienTai);
     $('navCongNo').hidden = !xemCongNo;
     $('navUnc').hidden = !xemUnc;
+    const xemHoSo = laAdmin() || coQuyen('view_customers');
+    $('btnMoGiaoNhan').hidden = !xemDon;
+    $('btnShortcutGiaoNhan').hidden = !xemDon;
+    $('btnMoHoSo').hidden = !xemHoSo;
+    $('btnShortcutHoSo').hidden = !xemHoSo;
+    $('btnMoTaoGiaoNhan').hidden = !taoDon;
+    $('btnMoThongBao').hidden = !xemThongBao;
     $('btnMoGuiUncNhanh').hidden = !duocGuiUnc();
+    window.MobileHoSo?.dongBoQuyen();
 
     const u = trangThai.nguoiDung || {};
     const hoTen = u.employee?.name || u.username || 'Người dùng';
@@ -220,6 +311,7 @@
   function chuyenTab(tab) {
     trangThai.tabHienTai = tab;
     const banDo = {
+      'tong-quan': { man: 'manTongQuan', tieuDe: 'Tổng quan', phuDe: 'Bảng điều khiển nhanh' },
       'don-hang': { man: 'manDonHang', tieuDe: 'Đơn hàng', phuDe: 'Tra cứu & cập nhật nhanh' },
       'tao-don': { man: 'manTaoDon', tieuDe: 'Tạo đơn mới', phuDe: 'Nhập đơn hàng 3 bước' },
       'cong-no': { man: 'manCongNo', tieuDe: 'Công nợ NV', phuDe: 'Kiểm tra công nợ & đối soát' },
@@ -227,7 +319,7 @@
       'tai-khoan': { man: 'manTaiKhoan', tieuDe: 'Tài khoản', phuDe: 'Thông tin & cài đặt' }
     };
     Object.values(banDo).forEach(item => { $(item.man).hidden = true; });
-    const hienTai = banDo[tab] || banDo['don-hang'];
+    const hienTai = banDo[tab] || banDo['tong-quan'];
     $(hienTai.man).hidden = false;
     $('tieuDeTrang').textContent = hienTai.tieuDe;
     $('phuDeTrang').textContent = hienTai.phuDe;
@@ -235,7 +327,11 @@
     document.querySelectorAll('.tab-day').forEach(btn => {
       btn.classList.toggle('dang-chon', btn.dataset.tab === tab);
     });
+    if ($('fabTaoDon')) {
+      $('fabTaoDon').hidden = !coQuyen('manage_orders') || !['tong-quan', 'don-hang'].includes(tab);
+    }
 
+    if (tab === 'tong-quan') taiBangDieuKhien();
     if (tab === 'don-hang') taiDanhSachDon();
     if (tab === 'cong-no') khoiTaoVaTaiCongNoNv();
     if (tab === 'unc') taiDanhSachUnc();
@@ -243,7 +339,23 @@
   }
 
   // ==================== ĐĂNG NHẬP & KHỞI TẠO ====================
+  async function taiPhienBanDangNhap() {
+    try {
+      const res = await fetch('/api/version', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (data?.version && $('dnPhienBan')) {
+        $('dnPhienBan').textContent = `v${String(data.version).replace(/^v/i, '')}`;
+      }
+    } catch (_) {}
+  }
+
   async function khoiTaoUngDung() {
+    taiPhienBanDangNhap();
+    const tenDaLuu = localStorage.getItem(KHOA_GHI_NHO_USER) || '';
+    if (tenDaLuu && $('inpTaiKhoan')) {
+      $('inpTaiKhoan').value = tenDaLuu;
+      if ($('chkGhiNhoTaiKhoan')) $('chkGhiNhoTaiKhoan').checked = true;
+    }
     if (!trangThai.token) {
       hienManDangNhap();
       return;
@@ -256,9 +368,18 @@
       trangThai.nguoiDung = meRes.user;
       if (cfgRes?.data) trangThai.cauHinhMobile = { ...trangThai.cauHinhMobile, ...cfgRes.data };
       capNhatQuyenGiaoDien();
+      window.MobileGoku?.dongBoNguoiDung(trangThai.nguoiDung);
       hienKhungApp();
-      chuyenTab('don-hang');
+      chuyenTab('tong-quan');
       if (duocXemUnc()) capNhatBadgeUnc();
+      if (coQuyen('view_notifications')) {
+        dangKyServiceWorkerVaPush();
+        capNhatSoThongBaoChuaDoc();
+        setInterval(capNhatSoThongBaoChuaDoc, 60000);
+        if (new URLSearchParams(window.location.search).get('moThongBao') === '1') {
+          moSheetThongBao();
+        }
+      }
     } catch (_) {
       hienManDangNhap();
     }
@@ -286,6 +407,12 @@
       }
       trangThai.token = duLieu.token;
       localStorage.setItem(KHOA_TOKEN, duLieu.token);
+      const taiKhoanNhap = $('inpTaiKhoan').value.trim();
+      if ($('chkGhiNhoTaiKhoan')?.checked && taiKhoanNhap) {
+        localStorage.setItem(KHOA_GHI_NHO_USER, taiKhoanNhap);
+      } else {
+        localStorage.removeItem(KHOA_GHI_NHO_USER);
+      }
       $('inpMatKhau').value = '';
       await khoiTaoUngDung();
       hienThongBao('Đăng nhập thành công', 'thanh-cong');
@@ -345,7 +472,7 @@
         return;
       }
 
-      container.innerHTML = items.map(don => {
+      container.innerHTML = items.map((don, idx) => {
         const maDon = thoatHtml(don['Mã Đơn Hàng'] || '---');
         const tenKhach = thoatHtml(layTenKhach(don));
         const mst = thoatHtml(don.MST || '---');
@@ -354,23 +481,51 @@
         const tt = thoatHtml(don['TÌNH TRẠNG'] || 'MỚI');
         const ngay = thoatHtml(don['Ngày Đăng Ký'] || '');
         const thanhTien = don['Thành Tiền'] !== undefined ? dinhDangTien(don['Thành Tiền']) : '';
+        const hinhThucTt = don['Hình Thức Thanh Toán'] || 'Chưa Thanh Toán';
+        const congTyRaw = String(don['Tên Công Ty '] || '').trim();
+        const khachRaw = String(don['Tên Khách Hàng'] || '').trim();
+        const coKhachRieng = Boolean(congTyRaw && khachRaw && congTyRaw.toLowerCase() !== khachRaw.toLowerCase());
+        const dongKhachVaNv = coKhachRieng
+          ? `<div class="phu-de"><span class="ten-khach-gold">KH: ${thoatHtml(khachRaw)}</span> • NV: ${nv}</div>`
+          : `<div class="phu-de">NV: ${nv}</div>`;
         return `
           <article class="the-don" data-order-id="${thoatHtml(don._id)}">
             <div class="the-dau">
-              <span class="ma-don">${maDon}</span>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="ma-don">${maDon}</span>
+                ${ngay ? `<span class="phu-de" style="margin:0;">${ngay}</span>` : ''}
+              </div>
               <span class="nhan-tt ${layNhanTrangThaiClass(tt)}">${tt}</span>
             </div>
             <div class="ten-khach">${tenKhach}</div>
-            ${taoDongTenKhachHang(don)}
+            ${dongKhachVaNv}
             <div class="phu-de">MST: ${mst} • ${goi}</div>
-            <div class="phu-de">NV: ${nv}${ngay ? ` • ${ngay}` : ''}</div>
             <div class="the-chan">
-              <span>${thoatHtml(don['Hình Thức Thanh Toán'] || 'Chưa Thanh Toán')}</span>
+              <span class="nhan-tt ${layClassThanhToan(hinhThucTt)}">${thoatHtml(hinhThucTt)}</span>
               <span class="so-tien">${thanhTien}</span>
+            </div>
+            <div class="the-hanh-dong-don">
+              ${duocTaoGiaoNhan() ? `
+                <button type="button" class="nut-thao-tac-don nut-giao-nhan" data-gn-order="${idx}" title="Tạo giao nhận từ đơn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+                  Giao nhận
+                </button>
+              ` : ''}
+              ${duocNopHoSo() ? `
+                <button type="button" class="nut-thao-tac-don nut-nop-hs" data-hs-order="${idx}" title="Nộp hồ sơ từ đơn">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M12 10v6"/><path d="m9.5 13 2.5-3 2.5 3"/></svg>
+                  Nộp HS
+                </button>
+              ` : ''}
+              <button type="button" class="nut-thao-tac-don nut-copy-don" data-copy-order="${idx}" title="Copy thông tin đơn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                Copy
+              </button>
             </div>
           </article>
         `;
       }).join('');
+      container._items = items;
 
       phanTrang.hidden = false;
       $('nhanTrangDon').textContent = `Trang ${trangThai.donHang.trang} / ${trangThai.donHang.tongTrang}`;
@@ -509,17 +664,19 @@
       if (coQuyen('manage_orders')) {
         nutHanhDong.push('<button type="button" class="nut nut-chinh" id="btnCtSuaDon">Sửa đơn</button>');
       }
-      if (duocGuiUnc()) {
-        nutHanhDong.push('<button type="button" class="nut nut-vang" id="btnCtGuiUnc">Gửi UNC</button>');
+      if (duocTaoGiaoNhan()) {
+        nutHanhDong.push('<button type="button" class="nut nut-phu" id="btnCtGiaoNhan">Giao nhận</button>');
+      }
+      if (duocNopHoSo()) {
+        nutHanhDong.push('<button type="button" class="nut nut-phu" id="btnCtNopHoSo">Nộp HS</button>');
       }
       nutHanhDong.push('<button type="button" class="nut nut-phu" id="btnCtLichSu">Lịch sử</button>');
-      nutHanhDong.push('<button type="button" class="nut nut-phu" id="btnCtGhiChu">Ghi chú KT</button>');
 
       $('ctChan').innerHTML = `<div class="luoi-hanh-dong">${nutHanhDong.join('')}</div>`;
       $('btnCtSuaDon')?.addEventListener('click', () => moSuaDon(don));
-      $('btnCtGuiUnc')?.addEventListener('click', () => moGuiUnc(don));
+      $('btnCtGiaoNhan')?.addEventListener('click', () => moTaoGiaoNhanTuDon(don));
+      $('btnCtNopHoSo')?.addEventListener('click', () => moNopHoSoTuDon(don));
       $('btnCtLichSu')?.addEventListener('click', () => moLichSuDon(don._id));
-      $('btnCtGhiChu')?.addEventListener('click', () => moGhiChuKiemTra());
     } catch (loi) {
       $('ctNoiDung').innerHTML = `<div class="hop-loi">${thoatHtml(loi.message)}</div>`;
     }
@@ -610,21 +767,32 @@
   let daKhoiTaoTaoDon = false;
   function khoiTaoTabTaoDon() {
     if (!$('tdNgayDangKy').value) $('tdNgayDangKy').value = ngayHomNayIso();
+    if (!$('tdTinhTrang').value) $('tdTinhTrang').value = 'Soạn Hồ Sơ';
     const nhieuSp = Boolean(trangThai.cauHinhMobile.taoDonNhieuSanPham);
     $('khuVucMotSanPham').hidden = nhieuSp;
     $('khuVucNhieuSanPham').hidden = !nhieuSp;
 
+    const btnNv = $('btnChonNhanVien');
+    const nhanNv = $('nhanNhanVienChon');
     if (phamViDon() === 'own' && trangThai.nguoiDung?.employee?.name) {
-      $('tdNhanVien').value = trangThai.nguoiDung.employee.name;
-      $('tdNhanVien').readOnly = true;
+      const tenNv = trangThai.nguoiDung.employee.name;
+      $('tdNhanVien').value = tenNv;
+      nhanNv.textContent = `${tenNv} (Tự động)`;
+      nhanNv.classList.remove('chua-chon');
+      btnNv.disabled = true;
     } else {
-      $('tdNhanVien').readOnly = false;
+      btnNv.disabled = false;
+      if (!$('tdNhanVien').value) {
+        nhanNv.textContent = 'Chọn nhân viên đăng ký...';
+        nhanNv.classList.add('chua-chon');
+      }
     }
 
     if (!daKhoiTaoTaoDon) {
       daKhoiTaoTaoDon = true;
       taiTuyChonSanPham({ loaiSP: '', ncc: '', hinhThuc: '' });
     }
+    chuyenBuocTaoDon(1);
   }
 
   function chuyenBuocTaoDon(buoc) {
@@ -635,43 +803,205 @@
     });
   }
 
+  function capNhatBadgeTrangThaiCty(statusText) {
+    const wrap = $('badgeTrangThaiCty');
+    const chu = String(statusText || '').trim();
+    if (!chu) {
+      wrap.hidden = true;
+      wrap.innerHTML = '';
+      return;
+    }
+    const lower = chu.toLowerCase();
+    const hoatDong = lower.includes('hoạt động') && !lower.includes('ngừng') && !lower.includes('tạm');
+    wrap.innerHTML = `<span class="nhan-tt ${hoatDong ? 'xanh-la' : 'vang'}">Trạng thái MST: ${thoatHtml(chu)}</span>`;
+    wrap.hidden = false;
+  }
+
   async function traCuuMstTaoDon() {
-    const mst = $('tdMst').value.trim();
+    const mst = $('tdMst').value.trim().replace(/\s+/g, '');
     const kq = $('ketQuaTraCuuMst');
-    if (!mst) return hienThongBao('Vui lòng nhập MST cần tra cứu', 'loi');
-    kq.textContent = 'Đang tra cứu khách hàng...';
+    if (!mst || mst.replace(/\D/g, '').length < 5) {
+      return hienThongBao('Vui lòng nhập MST hợp lệ cần tra cứu', 'loi');
+    }
+    kq.textContent = 'Đang tra cứu MST từ API...';
+    capNhatBadgeTrangThaiCty('');
     try {
-      const res = await goiApi(`/api/customers/search-by-mst?mst=${encodeURIComponent(mst)}`);
-      const kh = res.data || {};
-      $('tdTenKh').value = kh.tenKH || '';
-      $('tdTenCongTy').value = kh.congTy || '';
-      $('tdSdt').value = kh.sdt || '';
-      $('tdEmail').value = kh.email || '';
-      $('tdDiaChi').value = kh.diaChiGiaoNhan || kh.diaChiCongTy || '';
-      kq.textContent = `Đã điền thông tin khách hàng: ${kh.congTy || kh.tenKH || mst}`;
-    } catch (loi) {
-      kq.textContent = loi.message || 'Không tìm thấy khách hàng theo MST này.';
+      const response = await fetch(`https://api.vietqr.io/v2/business/${encodeURIComponent(mst)}`);
+      const result = await response.json().catch(() => ({}));
+      if (result.code === '00' && result.data) {
+        const d = result.data;
+        $('tdMst').value = d.id || mst;
+        $('tdTenCongTy').value = d.name || '';
+        $('tdDiaChi').value = d.address || d.diaChi || d.addresses || '';
+        capNhatBadgeTrangThaiCty(d.status || '');
+        kq.textContent = 'Đã lấy tên công ty, địa chỉ và trạng thái từ API.';
+      } else {
+        kq.textContent = 'Không tìm thấy thông tin MST này trên API.';
+      }
+    } catch (_) {
+      kq.textContent = 'Lỗi kết nối API tra cứu MST.';
     }
   }
 
-  async function timNhanVienDangKy(tuKhoa) {
-    if ($('tdNhanVien').readOnly) return;
+  // ---- CHỌN / THÊM KHÁCH HÀNG ----
+  let boDieuKhienKhach = null;
+  function datKhachHangChoDon(kh) {
+    $('tdCustomerId').value = kh._id || '';
+    $('tdTenKh').value = kh.name || '';
+    const nhan = $('nhanKhachHangChon');
+    nhan.textContent = kh.code ? `${kh.name} (${kh.code})` : (kh.name || 'Đã chọn khách hàng');
+    nhan.classList.remove('chua-chon');
+
+    if (kh.phone) $('tdSdt').value = kh.phone;
+    if (kh.email) $('tdEmail').value = kh.email;
+    if (!$('tdMst').value.trim() && kh.mst) $('tdMst').value = kh.mst;
+    if (!$('tdTenCongTy').value.trim() && kh.company) $('tdTenCongTy').value = kh.company;
+    if (!$('tdDiaChi').value.trim() && kh.deliveryAddress) $('tdDiaChi').value = kh.deliveryAddress;
+  }
+
+  async function timKhachHangTrongSheet(tuKhoa = '') {
+    const hop = $('danhSachKhachHang');
+    const chuoi = String(tuKhoa || '').trim();
+    if (chuoi.length < 2) {
+      if (boDieuKhienKhach) boDieuKhienKhach.abort();
+      hop.innerHTML = '<div class="trang-thai-rong">Nhập ít nhất 2 ký tự (tên, SĐT, MST hoặc mã KH) để tìm kiếm...</div>';
+      hop._items = [];
+      return;
+    }
+    if (boDieuKhienKhach) boDieuKhienKhach.abort();
+    const controller = new AbortController();
+    boDieuKhienKhach = controller;
+    hop.innerHTML = '<div class="khung-cho"></div><div class="khung-cho"></div>';
+    try {
+      const p = new URLSearchParams({ page: '1', limit: '20', q: chuoi });
+      const res = await goiApi(`/api/customers?${p.toString()}`, { signal: controller.signal });
+      const items = res.data || [];
+      if (!items.length) {
+        hop.innerHTML = '<div class="trang-thai-rong">Không tìm thấy khách hàng. Bấm "+ Thêm mới" để tạo.</div>';
+        return;
+      }
+      hop.innerHTML = items.map((kh, idx) => `
+        <article class="the-don" data-pick-kh="${idx}">
+          <div class="the-dau">
+            <span class="ma-don">${thoatHtml(kh.code || 'KH')}</span>
+            <span class="phu-de">${thoatHtml(kh.phone || '')}</span>
+          </div>
+          <div class="ten-khach ten-khach-gold">${thoatHtml(kh.name || '---')}</div>
+          ${kh.company ? `<div class="phu-de">${thoatHtml(kh.company)}</div>` : ''}
+          ${kh.mst ? `<div class="phu-de">MST: ${thoatHtml(kh.mst)}</div>` : ''}
+        </article>
+      `).join('');
+      hop._items = items;
+    } catch (loi) {
+      if (loi.name !== 'AbortError') hop.innerHTML = `<div class="hop-loi">${thoatHtml(loi.message)}</div>`;
+    }
+  }
+
+  function moSheetChonKhachHang() {
+    $('khPanelTim').hidden = false;
+    $('khPanelThem').hidden = true;
+    $('inpTimKhachHang').value = '';
+    $('danhSachKhachHang').innerHTML = '<div class="trang-thai-rong">Nhập ít nhất 2 ký tự (tên, SĐT, MST hoặc mã KH) để tìm kiếm...</div>';
+    $('danhSachKhachHang')._items = [];
+    moSheet('sheetChonKhachHang');
+    setTimeout(() => $('inpTimKhachHang')?.focus(), 120);
+  }
+
+  async function moFormThemKhachMoi() {
+    $('khPanelTim').hidden = true;
+    $('khPanelThem').hidden = false;
+    $('khmTen').value = '';
+    $('khmSdt').value = $('tdSdt').value.trim();
+    $('khmEmail').value = $('tdEmail').value.trim();
+    $('khmMst').value = $('tdMst').value.trim();
+    $('khmCongTy').value = $('tdTenCongTy').value.trim();
+    $('khmDiaChi').value = $('tdDiaChi').value.trim();
+
+    const sel = $('khmNhanVienQl');
+    sel.innerHTML = '<option value="">Đang tải...</option>';
+    try {
+      const res = await goiApi('/api/orders/nhan-vien-quan-ly');
+      const items = res.data?.items || [];
+      const duocChon = res.data?.duocChon;
+      sel.innerHTML = items.map(nv => `<option value="${thoatHtml(nv._id)}">${thoatHtml(nv.name)}</option>`).join('');
+      if (trangThai.nguoiDung?.employee?._id && items.some(nv => String(nv._id) === String(trangThai.nguoiDung.employee._id))) {
+        sel.value = String(trangThai.nguoiDung.employee._id);
+      }
+      sel.disabled = !duocChon && items.length <= 1;
+    } catch (loi) {
+      sel.innerHTML = '<option value="">Không tải được nhân viên</option>';
+    }
+  }
+
+  async function luuKhachHangMoi() {
+    const name = $('khmTen').value.trim();
+    const nhanVienQuanLy = $('khmNhanVienQl').value;
+    if (!name) return hienThongBao('Vui lòng nhập tên khách hàng', 'loi');
+    if (!nhanVienQuanLy) return hienThongBao('Vui lòng chọn nhân viên quản lý', 'loi');
+
+    const btn = $('btnLuuKhachHangMoi');
+    btn.disabled = true;
+    btn.textContent = 'Đang lưu...';
+    try {
+      const body = {
+        name,
+        phone: $('khmSdt').value.trim(),
+        email: $('khmEmail').value.trim(),
+        mst: $('khmMst').value.trim(),
+        company: $('khmCongTy').value.trim(),
+        deliveryAddress: $('khmDiaChi').value.trim(),
+        nhanVienQuanLy
+      };
+      const res = await goiApi('/api/orders/khach-hang-moi', { method: 'POST', body });
+      const created = res.data || {};
+      datKhachHangChoDon({
+        _id: created._id,
+        code: created.code,
+        name: created.name || name,
+        phone: body.phone,
+        email: body.email,
+        mst: body.mst,
+        company: body.company,
+        deliveryAddress: body.deliveryAddress
+      });
+      dongSheet('sheetChonKhachHang');
+      hienThongBao(`Đã thêm khách hàng ${created.code || name}`, 'thanh-cong');
+    } catch (loi) {
+      hienThongBao(loi.message, 'loi');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Lưu & Chọn khách hàng';
+    }
+  }
+
+  // ---- CHỌN NHÂN VIÊN ĐĂNG KÝ (SHEET) ----
+  async function timNhanVienTrongSheet(tuKhoa = '') {
     if (trangThai.taoDon.boDieuKhienNv) trangThai.taoDon.boDieuKhienNv.abort();
     const controller = new AbortController();
     trangThai.taoDon.boDieuKhienNv = controller;
-    const hop = $('goiYNhanVien');
+    const hop = $('danhSachNhanVienSheet');
+    hop.innerHTML = '<div class="khung-cho"></div>';
     try {
-      const res = await goiApi(`/api/orders/nhan-vien-dang-ky?q=${encodeURIComponent(tuKhoa)}`, { signal: controller.signal });
+      const res = await goiApi(`/api/orders/nhan-vien-dang-ky?q=${encodeURIComponent(tuKhoa.trim())}`, { signal: controller.signal });
       const items = res.data?.items || [];
       if (!items.length) {
-        hop.hidden = true;
+        hop.innerHTML = '<div class="trang-thai-rong">Không tìm thấy nhân viên phù hợp.</div>';
         return;
       }
-      hop.innerHTML = items.map(nv => `<div class="muc-goi-y" data-nv="${thoatHtml(nv.name)}">${thoatHtml(nv.name)}</div>`).join('');
-      hop.hidden = false;
+      hop.innerHTML = items.map(nv => `
+        <article class="the-don" data-pick-nv="${thoatHtml(nv.name)}">
+          <div class="ten-khach">${thoatHtml(nv.name)}</div>
+        </article>
+      `).join('');
     } catch (loi) {
-      if (loi.name !== 'AbortError') hop.hidden = true;
+      if (loi.name !== 'AbortError') hop.innerHTML = `<div class="hop-loi">${thoatHtml(loi.message)}</div>`;
     }
+  }
+
+  function moSheetChonNhanVien() {
+    if ($('btnChonNhanVien').disabled) return;
+    moSheet('sheetChonNhanVien');
+    timNhanVienTrongSheet($('inpTimNhanVienSheet').value);
   }
 
   async function timNhanhGoiSanPham(tuKhoa) {
@@ -788,7 +1118,7 @@
     e.preventDefault();
     const tenKh = $('tdTenKh').value.trim();
     const nv = $('tdNhanVien').value.trim();
-    if (!tenKh) { chuyenBuocTaoDon(1); return hienThongBao('Vui lòng nhập tên khách hàng', 'loi'); }
+    if (!tenKh) { chuyenBuocTaoDon(1); return hienThongBao('Vui lòng chọn hoặc thêm khách hàng', 'loi'); }
     if (!nv) { chuyenBuocTaoDon(1); return hienThongBao('Vui lòng chọn nhân viên đăng ký', 'loi'); }
 
     const nhieuSp = Boolean(trangThai.cauHinhMobile.taoDonNhieuSanPham);
@@ -805,7 +1135,9 @@
     btn.disabled = true;
     btn.textContent = 'Đang tạo đơn...';
     try {
+      const customerId = $('tdCustomerId').value.trim();
       const payload = {
+        ...(customerId ? { customerId } : {}),
         MST: $('tdMst').value.trim(),
         'Tên Khách Hàng': tenKh,
         'Tên Công Ty ': $('tdTenCongTy').value.trim(),
@@ -814,7 +1146,7 @@
         'Địa Chỉ': $('tdDiaChi').value.trim(),
         'Nhân Viên Đăng Ký': nv,
         'Hình Thức Thanh Toán': $('tdHinhThucThanhToan').value,
-        'TÌNH TRẠNG': $('tdTinhTrang').value,
+        'TÌNH TRẠNG': $('tdTinhTrang').value || 'Soạn Hồ Sơ',
         'Ngày Đăng Ký': $('tdNgayDangKy').value || ngayHomNayIso(),
         'Ghi Chú': $('tdGhiChu').value.trim(),
         ...trangThai.taoDon.tepDinhKem
@@ -845,10 +1177,21 @@
       const res = await goiApi('/api/orders/create', { method: 'POST', body: payload });
       hienThongBao(`Tạo đơn ${res.data?.['Mã Đơn Hàng'] || ''} thành công!`, 'thanh-cong');
       $('formTaoDon').reset();
+      $('tdCustomerId').value = '';
+      $('tdTenKh').value = '';
+      $('nhanKhachHangChon').textContent = 'Chọn hoặc thêm khách hàng mới...';
+      $('nhanKhachHangChon').classList.add('chua-chon');
+      if (phamViDon() !== 'own') {
+        $('tdNhanVien').value = '';
+        $('nhanNhanVienChon').textContent = 'Chọn nhân viên đăng ký...';
+        $('nhanNhanVienChon').classList.add('chua-chon');
+      }
+      $('tdTinhTrang').value = 'Soạn Hồ Sơ';
       trangThai.taoDon.sanPhamChon = null;
       trangThai.taoDon.danhSachSp = [];
       trangThai.taoDon.tepDinhKem = {};
       $('ketQuaTraCuuMst').textContent = '';
+      capNhatBadgeTrangThaiCty('');
       document.querySelectorAll('#luoiTepTaoDon .o-chon-tep').forEach(label => {
         label.classList.remove('co-tep');
         const small = label.querySelector('small');
@@ -958,7 +1301,7 @@
         ? `/api/orders/unc-nhieu-san-pham/${encodeURIComponent(item._id)}/${encodeURIComponent(phieu.maPhieu)}/file`
         : `/api/orders/unc/${encodeURIComponent(item._id)}/file`;
       const res = await goiApi(url);
-      const dataUrl = res.data?.duLieu || res.data?.dataUrl;
+      const dataUrl = res.data?.duLieu || res.data?.dataUrl || res.data?.['Ảnh UNC'];
       moLightbox(`UNC ${item['Mã Đơn Hàng'] || ''}`, dataUrl);
     } catch (loi) {
       hienThongBao(loi.message, 'loi');
@@ -1090,7 +1433,7 @@
         $('uncPreviewWrap').hidden = true;
       }
       $('btnDocAiUnc').hidden = false;
-      kiemTraTrungUnc();
+      await docThongTinUncAi();
     } catch (loi) {
       hienThongBao(loi.message, 'loi');
     }
@@ -1108,22 +1451,24 @@
       });
       const d = res.data || {};
       if (d.soTien) $('uncSoTien').value = String(Math.round(Number(d.soTien)));
-      if (d.ngay) {
-        $('uncNgay').value = d.ngay;
-        $('uncKy').value = d.ngay.slice(0, 7);
+      const ngayAi = d.ngayThanhToan || d.ngay || '';
+      if (ngayAi) {
+        $('uncNgay').value = ngayAi;
+        $('uncKy').value = ngayAi.slice(0, 7);
       }
       if (d.tenNganHang) $('uncNganHang').value = d.tenNganHang;
       if (d.maGiaoDich) $('uncMaGiaoDich').value = d.maGiaoDich;
-      if (d.ghiChu) $('uncNoiDung').value = d.ghiChu;
+      const noiDungAi = d.noiDungChuyenKhoan || d.noiDungGop || d.ghiChu || '';
+      if (noiDungAi) $('uncNoiDung').value = noiDungAi;
       if (d.maBamTep) trangThai.guiUnc.maBamTep = d.maBamTep;
       if (trangThai.cauHinhMobile.uncNhieuSanPham) tuPhanBoUnc();
-      hienThongBao('Đã điền thông tin từ AI', 'thanh-cong');
+      hienThongBao('AI đã đọc và điền thông tin UNC', 'thanh-cong');
       kiemTraTrungUnc();
     } catch (loi) {
       hienThongBao(loi.message, 'loi');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Đọc thông tin UNC bằng AI';
+      btn.textContent = 'Đọc lại thông tin bằng AI';
     }
   }
 
@@ -1307,11 +1652,38 @@
   // ==================== GẮN SỰ KIỆN ====================
   function ganSuKien() {
     $('formDangNhap').addEventListener('submit', xuLyDangNhap);
+    $('btnXemMatKhau')?.addEventListener('click', () => {
+      const inp = $('inpMatKhau');
+      const btn = $('btnXemMatKhau');
+      const dangAn = inp.type === 'password';
+      inp.type = dangAn ? 'text' : 'password';
+      btn.setAttribute('aria-pressed', String(dangAn));
+      btn.setAttribute('aria-label', dangAn ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+      btn.querySelector('.icon-mat-mo').hidden = dangAn;
+      btn.querySelector('.icon-mat-dong').hidden = !dangAn;
+    });
     $('btnDangXuat').addEventListener('click', () => dangXuat(true));
     $('btnLamMoi').addEventListener('click', () => chuyenTab(trangThai.tabHienTai));
 
     document.querySelectorAll('.tab-day').forEach(btn => {
       btn.addEventListener('click', () => chuyenTab(btn.dataset.tab));
+    });
+    $('fabTaoDon')?.addEventListener('click', () => chuyenTab('tao-don'));
+    $('fabGokuAi')?.addEventListener('click', () => window.MobileGoku?.moChat());
+    $('dbSubTabs')?.addEventListener('click', e => {
+      const btn = e.target.closest('[data-db-tab]');
+      if (!btn) return;
+      trangThai.dashboard.cheDo = btn.dataset.dbTab;
+      document.querySelectorAll('#dbSubTabs .buoc-tab').forEach(b => b.classList.toggle('dang-chon', b.dataset.dbTab === trangThai.dashboard.cheDo));
+      taiBangDieuKhien();
+    });
+    ['dbNam', 'dbThang', 'dbQuy'].forEach(id => {
+      $(id)?.addEventListener('change', () => {
+        trangThai.dashboard.nam = Number($('dbNam').value) || new Date().getFullYear();
+        trangThai.dashboard.thang = Number($('dbThang').value) || 1;
+        trangThai.dashboard.quy = Number($('dbQuy').value) || 1;
+        taiBangDieuKhien();
+      });
     });
 
     document.querySelectorAll('[data-close-sheet]').forEach(btn => {
@@ -1379,6 +1751,27 @@
     });
 
     $('danhSachDon').addEventListener('click', e => {
+      const btnGn = e.target.closest('[data-gn-order]');
+      if (btnGn) {
+        e.stopPropagation();
+        const don = $('danhSachDon')._items?.[Number(btnGn.dataset.gnOrder)];
+        if (don) moTaoGiaoNhanTuDon(don);
+        return;
+      }
+      const btnHs = e.target.closest('[data-hs-order]');
+      if (btnHs) {
+        e.stopPropagation();
+        const don = $('danhSachDon')._items?.[Number(btnHs.dataset.hsOrder)];
+        if (don) moNopHoSoTuDon(don);
+        return;
+      }
+      const btnCopy = e.target.closest('[data-copy-order]');
+      if (btnCopy) {
+        e.stopPropagation();
+        const don = $('danhSachDon')._items?.[Number(btnCopy.dataset.copyOrder)];
+        if (don) saoChepThongTinDon(don);
+        return;
+      }
       const card = e.target.closest('[data-order-id]');
       if (card) moChiTietDon(card.dataset.orderId);
     });
@@ -1417,17 +1810,44 @@
 
     $('btnTraCuuMst').addEventListener('click', traCuuMstTaoDon);
 
-    let henNv = null;
-    $('tdNhanVien').addEventListener('input', e => {
-      clearTimeout(henNv);
-      henNv = setTimeout(() => timNhanVienDangKy(e.target.value), 300);
+    // Chọn / Thêm khách hàng (Bottom Sheet)
+    $('btnChonKhachHang').addEventListener('click', moSheetChonKhachHang);
+    let henTimKh = null;
+    $('inpTimKhachHang').addEventListener('input', e => {
+      clearTimeout(henTimKh);
+      henTimKh = setTimeout(() => timKhachHangTrongSheet(e.target.value), 350);
     });
-    $('tdNhanVien').addEventListener('focus', () => timNhanVienDangKy($('tdNhanVien').value));
-    $('goiYNhanVien').addEventListener('click', e => {
-      const muc = e.target.closest('[data-nv]');
-      if (!muc) return;
-      $('tdNhanVien').value = muc.dataset.nv;
-      $('goiYNhanVien').hidden = true;
+    $('danhSachKhachHang').addEventListener('click', e => {
+      const card = e.target.closest('[data-pick-kh]');
+      if (!card) return;
+      const kh = $('danhSachKhachHang')._items?.[Number(card.dataset.pickKh)];
+      if (kh) {
+        datKhachHangChoDon(kh);
+        dongSheet('sheetChonKhachHang');
+      }
+    });
+    $('btnMoThemKhachMoi').addEventListener('click', moFormThemKhachMoi);
+    $('btnQuayLaiTimKhach').addEventListener('click', () => {
+      $('khPanelThem').hidden = true;
+      $('khPanelTim').hidden = false;
+    });
+    $('btnLuuKhachHangMoi').addEventListener('click', luuKhachHangMoi);
+
+    // Chọn nhân viên đăng ký (Bottom Sheet)
+    $('btnChonNhanVien').addEventListener('click', moSheetChonNhanVien);
+    let henNv = null;
+    $('inpTimNhanVienSheet').addEventListener('input', e => {
+      clearTimeout(henNv);
+      henNv = setTimeout(() => timNhanVienTrongSheet(e.target.value), 300);
+    });
+    $('danhSachNhanVienSheet').addEventListener('click', e => {
+      const card = e.target.closest('[data-pick-nv]');
+      if (!card) return;
+      const ten = card.dataset.pickNv;
+      $('tdNhanVien').value = ten;
+      $('nhanNhanVienChon').textContent = ten;
+      $('nhanNhanVienChon').classList.remove('chua-chon');
+      dongSheet('sheetChonNhanVien');
     });
 
     let henGoi = null;
@@ -1561,6 +1981,128 @@
       if (btn && trangThai.lichSu.donId) moLichSuDon(trangThai.lichSu.donId, btn.dataset.cat);
     });
     $('btnLuuGhiChuKiemTra').addEventListener('click', luuGhiChuKiemTra);
+
+    // Tra cứu toàn hệ thống
+    $('btnMoTraCuuToanHeThong').addEventListener('click', moSheetTraCuuHeThong);
+    $('btnThucHienTraCuu').addEventListener('click', thucHienTraCuuHeThong);
+    $('inpTraCuuHeThong').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        thucHienTraCuuHeThong();
+      }
+    });
+
+    // Giao nhận
+    $('btnMoGiaoNhan').addEventListener('click', moSheetGiaoNhan);
+    $('btnShortcutGiaoNhan').addEventListener('click', moSheetGiaoNhan);
+    $('btnMoHoSo')?.addEventListener('click', () => window.MobileHoSo?.moHoSo());
+    $('btnShortcutHoSo')?.addEventListener('click', () => window.MobileHoSo?.moHoSo());
+    let henTimGn = null;
+    $('inpTimGiaoNhan').addEventListener('input', e => {
+      clearTimeout(henTimGn);
+      henTimGn = setTimeout(() => {
+        trangThai.giaoNhan.tuKhoa = e.target.value.trim();
+        trangThai.giaoNhan.trang = 1;
+        taiDanhSachGiaoNhan();
+      }, 350);
+    });
+    $('locTrangThaiGn').addEventListener('change', () => {
+      trangThai.giaoNhan.status = $('locTrangThaiGn').value;
+      trangThai.giaoNhan.trang = 1;
+      taiDanhSachGiaoNhan();
+    });
+    $('btnGnTruoc').addEventListener('click', () => {
+      if (trangThai.giaoNhan.trang > 1) { trangThai.giaoNhan.trang -= 1; taiDanhSachGiaoNhan(); }
+    });
+    $('btnGnSau').addEventListener('click', () => {
+      if (trangThai.giaoNhan.coThem) { trangThai.giaoNhan.trang += 1; taiDanhSachGiaoNhan(); }
+    });
+    $('danhSachGiaoNhan').addEventListener('click', e => {
+      if (e.target.closest('a')) return;
+      const card = e.target.closest('[data-gn-index]');
+      if (!card) return;
+      const phieu = $('danhSachGiaoNhan')._items?.[Number(card.dataset.gnIndex)];
+      if (phieu) moChiTietGiaoNhan(phieu);
+    });
+    $('btnMoTaoGiaoNhan').addEventListener('click', moTaoGiaoNhan);
+    $('btnTraCuuMstGn').addEventListener('click', traCuuMstGiaoNhan);
+    $('btnLuuTaoGiaoNhan').addEventListener('click', luuTaoGiaoNhan);
+    $('hsNguoiNhanChips')?.addEventListener('click', e => {
+      const chip = e.target.closest('[data-hs-receiver]');
+      if (!chip) return;
+      $('hsNguoiNhanDau').value = chip.dataset.hsReceiver;
+      $('hsNguoiNhanChips').querySelectorAll('[data-hs-receiver]').forEach(btn => {
+        btn.classList.toggle('dang-chon', btn === chip);
+      });
+    });
+    $('hsFileInput')?.addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 8 * 1024 * 1024) {
+        hsDinhKemTam = null;
+        $('hsFileTen').textContent = '';
+        return hienThongBao('Tệp đính kèm hồ sơ tối đa 8MB', 'loi');
+      }
+      try {
+        let duLieu = '';
+        if (file.type.startsWith('image/') && typeof window.nenTepTruocKhiTaiLen === 'function') {
+          duLieu = await window.nenTepTruocKhiTaiLen(file, CAU_HINH_NEN_TEP);
+        } else {
+          duLieu = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Không thể đọc tệp đính kèm.'));
+            reader.readAsDataURL(file);
+          });
+        }
+        hsDinhKemTam = { ten: file.name || `hoso-${Date.now()}`, duLieu };
+        $('hsFileTen').textContent = `Đã chọn: ${file.name}`;
+      } catch (loi) {
+        hienThongBao(loi.message, 'loi');
+      }
+    });
+    $('btnLuuNopHoSo')?.addEventListener('click', luuNopHoSo);
+    $('gnTaoFileInput').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        gnTaoDinhKemDataUrl = await window.nenTepTruocKhiTaiLen(file, CAU_HINH_NEN_TEP);
+        $('gnTaoFileTen').textContent = `Đã chọn: ${file.name}`;
+      } catch (loi) {
+        hienThongBao(loi.message, 'loi');
+      }
+    });
+    $('gnSuaFileInput').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        gnSuaDinhKemDataUrl = await window.nenTepTruocKhiTaiLen(file, CAU_HINH_NEN_TEP);
+        $('gnSuaFileTen').textContent = `Đã chọn: ${file.name}`;
+        if (gnSuaDinhKemDataUrl.startsWith('data:image/')) {
+          $('gnSuaPreviewImg').src = gnSuaDinhKemDataUrl;
+          $('gnSuaPreviewWrap').hidden = false;
+        } else {
+          $('gnSuaPreviewWrap').hidden = true;
+        }
+      } catch (loi) {
+        hienThongBao(loi.message, 'loi');
+      }
+    });
+    $('btnLuuSuaGiaoNhan').addEventListener('click', luuSuaGiaoNhan);
+
+    // Thông báo
+    $('btnMoThongBao').addEventListener('click', moSheetThongBao);
+    $('btnBatThongBaoDay').addEventListener('click', batThongBaoDay);
+    $('btnTbTruoc').addEventListener('click', () => {
+      if (tbTrang > 1) { tbTrang -= 1; taiDanhSachThongBao(); }
+    });
+    $('btnTbSau').addEventListener('click', () => {
+      if (tbTrang < tbTongTrang) { tbTrang += 1; taiDanhSachThongBao(); }
+    });
+    $('danhSachThongBao').addEventListener('click', e => {
+      const card = e.target.closest('[data-notif-id]');
+      if (card) moChiTietThongBao(card.dataset.notifId);
+    });
 
     // Công nợ nhân viên
     $('cnNam').addEventListener('change', () => {
@@ -1838,6 +2380,1224 @@
       ? khoi.join('')
       : '<div class="trang-thai-rong">Chưa có lịch sử thanh toán trong kỳ này.</div>';
   }
+
+  // ==================== BẢNG ĐIỀU KHIỂN (TỔNG QUAN) ====================
+  function dinhDangTienGon(so) {
+    const val = Number(so || 0);
+    if (!Number.isFinite(val) || val === 0) return '0';
+    const dau = val < 0 ? '-' : '';
+    const abs = Math.abs(val);
+    if (abs >= 1e9) return `${dau}${(abs / 1e9).toFixed(1).replace(/\.0$/, '')}tỷ`;
+    if (abs >= 1e6) return `${dau}${(abs / 1e6).toFixed(1).replace(/\.0$/, '')}tr`;
+    if (abs >= 1e3) return `${dau}${Math.round(abs / 1e3)}k`;
+    return `${dau}${Math.round(abs)}`;
+  }
+
+  function tinhDeltaPhanTram(nay, truoc) {
+    const h = Number(nay || 0);
+    const t = Number(truoc || 0);
+    if (h === t) return { text: '0%', cls: 'ngang' };
+    if (t === 0) return { text: h > 0 ? 'Mới' : '-100%', cls: h > 0 ? 'tang' : 'giam' };
+    const pct = ((h - t) / Math.abs(t)) * 100;
+    const dau = pct > 0 ? '+' : '';
+    return { text: `${dau}${pct.toFixed(1).replace(/\.0$/, '')}%`, cls: pct > 0 ? 'tang' : 'giam' };
+  }
+
+  function capNhatBoLocDashboard() {
+    if ($('dbNam') && !$('dbNam').options.length) {
+      const namHienTai = new Date().getFullYear();
+      const ds = [];
+      for (let y = namHienTai; y >= 2024; y -= 1) ds.push(y);
+      $('dbNam').innerHTML = ds.map(y => `<option value="${y}">Năm ${y}</option>`).join('');
+      $('dbNam').value = String(trangThai.dashboard.nam);
+      $('dbThang').value = String(trangThai.dashboard.thang);
+      $('dbQuy').value = String(trangThai.dashboard.quy);
+    }
+    const cheDo = trangThai.dashboard.cheDo;
+    $('dbBoLocThoiGian').hidden = cheDo === 'day';
+    $('dbThang').hidden = cheDo !== 'month';
+    $('dbQuy').hidden = cheDo !== 'quarter';
+  }
+
+  async function taiBangDieuKhien() {
+    capNhatBoLocDashboard();
+    if (trangThai.dashboard.boDieuKhien) trangThai.dashboard.boDieuKhien.abort();
+    const controller = new AbortController();
+    trangThai.dashboard.boDieuKhien = controller;
+
+    $('dbKpiChinh').innerHTML = '<div class="khung-cho" style="grid-column:span 2;"></div>';
+    $('dbTrangThai').innerHTML = '<div class="khung-cho"></div>';
+    $('dbBieuDo').innerHTML = '<div class="khung-cho"></div>';
+    $('dbTopNcc').innerHTML = '<div class="khung-cho"></div>';
+
+    try {
+      const db = trangThai.dashboard;
+      const p = new URLSearchParams({ period: db.cheDo });
+      if (db.cheDo === 'month') {
+        p.set('thangTongQuan', `${db.nam}-${String(db.thang).padStart(2, '0')}`);
+      } else if (db.cheDo === 'quarter') {
+        const thangDauQuy = (db.quy - 1) * 3 + 1;
+        p.set('thangTongQuan', `${db.nam}-${String(thangDauQuy).padStart(2, '0')}`);
+      } else if (db.cheDo === 'year') {
+        p.set('thangTongQuan', `${db.nam}-01`);
+      }
+
+      const res = await goiApi(`/api/orders/stats?${p.toString()}`, { signal: controller.signal });
+      trangThai.dashboard.duLieu = res.data || {};
+      veBangDieuKhien();
+    } catch (loi) {
+      if (loi.name === 'AbortError') return;
+      $('dbKpiChinh').innerHTML = `<div class="hop-loi" style="grid-column:span 2;">${thoatHtml(loi.message)}</div>`;
+      $('dbTrangThai').innerHTML = '';
+      $('dbBieuDo').innerHTML = '';
+      $('dbTopNcc').innerHTML = '';
+    }
+  }
+
+  function veBangDieuKhien() {
+    const d = trangThai.dashboard.duLieu;
+    if (!d) return;
+
+    const tenNv = trangThai.nguoiDung?.employee?.name || trangThai.nguoiDung?.username || '';
+    $('dbLoiChao').textContent = tenNv ? `Xin chào, ${tenNv}` : 'Tổng quan hoạt động';
+    $('dbCapNhatLuc').textContent = d.capNhatLuc
+      ? `Cập nhật lúc ${new Date(d.capNhatLuc).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+      : 'Số liệu trực tiếp';
+
+    const db = trangThai.dashboard;
+    const nhanMap = {
+      day: { ky: 'Hôm nay', soSanh: 'so với hôm qua' },
+      month: { ky: `Tháng ${db.thang}/${db.nam}`, soSanh: 'so với tháng trước' },
+      quarter: { ky: `Quý ${db.quy}/${db.nam}`, soSanh: 'so với quý trước' },
+      year: { ky: `Năm ${db.nam}`, soSanh: 'so với năm trước' }
+    };
+    const { ky: nhanKy, soSanh: nhanSoSanh } = nhanMap[db.cheDo] || nhanMap.day;
+
+    const cur = d.current || {};
+    const prev = d.previous || {};
+
+    const deltaDt = tinhDeltaPhanTram(cur.totalRevenue, prev.totalRevenue);
+    const deltaDon = tinhDeltaPhanTram(cur.orderCount, prev.orderCount);
+    const coTaiChinh = Boolean(d.coQuyenTaiChinh);
+
+    const kpiCards = [
+      `<div class="the-chi-so-cn noi-bat">
+        <div class="nhan-chi-so">Doanh thu (${thoatHtml(nhanKy)}) <span class="db-ty-le-badge ${deltaDt.cls}">${thoatHtml(deltaDt.text)}</span></div>
+        <div class="gia-tri-chi-so">${dinhDangTien(cur.totalRevenue)}</div>
+        <div class="phu-de" style="color:rgba(255,255,255,0.82);margin-top:4px;">${thoatHtml(nhanSoSanh)}: ${dinhDangTien(prev.totalRevenue)}</div>
+      </div>`,
+      `<div class="the-chi-so-cn">
+        <div class="nhan-chi-so">Tổng đơn <span class="db-ty-le-badge ${deltaDon.cls}">${thoatHtml(deltaDon.text)}</span></div>
+        <div class="gia-tri-chi-so">${Number(cur.orderCount || 0).toLocaleString('vi-VN')}</div>
+      </div>`,
+      `<div class="the-chi-so-cn">
+        <div class="nhan-chi-so">Đã kích hoạt</div>
+        <div class="gia-tri-chi-so vang">${Number(cur.activatedCount || 0).toLocaleString('vi-VN')}</div>
+      </div>`
+    ];
+
+    if (coTaiChinh) {
+      kpiCards.push(
+        `<div class="the-chi-so-cn">
+          <div class="nhan-chi-so">Đã thu</div>
+          <div class="gia-tri-chi-so">${dinhDangTien(cur.totalCollected)}</div>
+        </div>`,
+        `<div class="the-chi-so-cn">
+          <div class="nhan-chi-so">Còn nợ</div>
+          <div class="gia-tri-chi-so ${Number(cur.totalDebt || 0) > 0 ? 'do' : ''}">${dinhDangTien(cur.totalDebt)}</div>
+        </div>`
+      );
+    }
+    $('dbKpiChinh').innerHTML = kpiCards.join('');
+
+    // Cơ cấu trạng thái trong kỳ
+    const tongTt = Number(cur.orderCount || 0);
+    const hoanThanh = Number(cur.completedCount || 0);
+    const daKichHoat = Number(cur.activatedCount || 0);
+    const daHuy = Number(cur.rejectedCount || 0);
+    const dangXuLy = Math.max(0, tongTt - daKichHoat - daHuy);
+    const danhMucTt = [
+      { nhan: 'Hoàn thành', sl: hoanThanh, mau: '#047857' },
+      { nhan: 'Đã kích hoạt', sl: daKichHoat, mau: '#0F8A64' },
+      { nhan: 'Đang xử lý', sl: dangXuLy, mau: '#D4AF37' },
+      { nhan: 'Đã hủy', sl: daHuy, mau: '#DC2626' }
+    ];
+    $('dbTrangThai').innerHTML = `
+      <div class="hang-giua">
+        <strong style="color:var(--mau-chinh);">Cơ cấu trạng thái (${thoatHtml(nhanKy)})</strong>
+        <span class="phu-de">${tongTt} đơn</span>
+      </div>
+      <div class="thanh-ti-le-tong">
+        ${tongTt > 0 ? danhMucTt.filter(x => x.sl > 0).map(x => `<span style="width:${(x.sl / tongTt) * 100}%;background:${x.mau};"></span>`).join('') : '<span style="width:100%;background:#E2E8F0;"></span>'}
+      </div>
+      <div class="chu-thich-trang-thai">
+        ${danhMucTt.map(x => `
+          <div class="muc-chu-thich">
+            <span class="cham-mau" style="background:${x.mau};"></span>
+            <span>${x.nhan}: <strong>${x.sl}</strong></span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    // Biểu đồ xu hướng
+    const rawXuHuong = Array.isArray(d.xuHuong) ? d.xuHuong : [];
+    let cotList = [];
+    let tieuDeBieuDo = 'Xu hướng doanh thu';
+    if (db.cheDo === 'year') {
+      tieuDeBieuDo = `Xu hướng doanh thu Năm ${db.nam}`;
+      cotList = rawXuHuong.map(x => ({ nhan: x.nhan || '', giaTri: Number(x.doanhThu || 0) }));
+    } else if (db.cheDo === 'quarter') {
+      tieuDeBieuDo = `Xu hướng doanh thu Quý ${db.quy}/${db.nam}`;
+      const gopThang = new Map();
+      rawXuHuong.forEach(x => {
+        const thang = Number(String(x.moc || '').slice(5, 7));
+        if (!thang) return;
+        gopThang.set(thang, (gopThang.get(thang) || 0) + Number(x.doanhThu || 0));
+      });
+      cotList = Array.from(gopThang.entries()).map(([t, gt]) => ({ nhan: `T${t}`, giaTri: gt }));
+    } else {
+      tieuDeBieuDo = db.cheDo === 'day' ? 'Xu hướng 7 ngày gần nhất' : `Xu hướng 7 ngày gần nhất (${nhanKy})`;
+      const coDuLieu = rawXuHuong.filter(x => x.doanhThu > 0 || x.soDon > 0);
+      const nguon = coDuLieu.length ? rawXuHuong.slice(0, rawXuHuong.lastIndexOf(coDuLieu[coDuLieu.length - 1]) + 1) : rawXuHuong;
+      cotList = nguon.slice(-7).map(x => ({ nhan: x.nhan || '', giaTri: Number(x.doanhThu || 0) }));
+    }
+
+    const maxCot = Math.max(1, ...cotList.map(c => c.giaTri));
+    $('dbBieuDo').innerHTML = `
+      <strong style="color:var(--mau-chinh);">${thoatHtml(tieuDeBieuDo)}</strong>
+      <div class="bieu-do-cot-wrap">
+        ${cotList.length ? cotList.map(c => {
+          const chieuCao = Math.max(4, Math.round((c.giaTri / maxCot) * 100));
+          return `
+            <div class="bieu-do-cot-item">
+              <span class="bieu-do-gia-tri">${dinhDangTienGon(c.giaTri)}</span>
+              <div class="bieu-do-cot" style="height:${chieuCao}%;"></div>
+              <span class="bieu-do-nhan">${thoatHtml(c.nhan)}</span>
+            </div>
+          `;
+        }).join('') : '<div class="phu-de">Chưa có dữ liệu xu hướng.</div>'}
+      </div>
+    `;
+
+    // Top NCC trong kỳ
+    const topNcc = (Array.isArray(d.theoNcc) ? d.theoNcc : []).slice(0, 6);
+    const maxNcc = Math.max(1, ...topNcc.map(n => Number(n.doanhThu || 0)));
+    $('dbTopNcc').innerHTML = `
+      <strong style="color:var(--mau-chinh);">Top nhà cung cấp (${thoatHtml(nhanKy)})</strong>
+      ${topNcc.length ? topNcc.map(n => {
+        const dt = Number(n.doanhThu || 0);
+        const pct = Math.max(4, Math.round((dt / maxNcc) * 100));
+        return `
+          <div class="muc-ncc-row">
+            <div class="hang-giua" style="font-size:13px;">
+              <span><strong>${thoatHtml(n.ncc || n._id || 'Khác')}</strong> (${Number(n.soDon || n.soLuong || 0)} đơn)</span>
+              <span class="so-tien" style="font-size:13px;">${dinhDangTien(dt)}</span>
+            </div>
+            <div class="muc-ncc-bar"><span style="width:${pct}%;"></span></div>
+          </div>
+        `;
+      }).join('') : '<div class="phu-de" style="margin-top:8px;">Chưa có số liệu NCC trong kỳ.</div>'}
+    `;
+  }
+
+  // ==================== THÔNG BÁO (CHỈ XEM) & WEB PUSH ====================
+  let tbTrang = 1;
+  let tbTongTrang = 1;
+  let swRegistration = null;
+
+  function datBadgeAppIcon(so) {
+    try {
+      if (so > 0 && typeof navigator.setAppBadge === 'function') {
+        navigator.setAppBadge(so).catch(() => {});
+      } else if (so <= 0 && typeof navigator.clearAppBadge === 'function') {
+        navigator.clearAppBadge().catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function base64UrlSangUint8Array(base64Url) {
+    const pad = '='.repeat((4 - (base64Url.length % 4)) % 4);
+    const base64 = (base64Url + pad).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = window.atob(base64);
+    const arr = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) arr[i] = raw.charCodeAt(i);
+    return arr;
+  }
+
+  async function dangKyServiceWorkerVaPush() {
+    if (!('serviceWorker' in navigator)) return null;
+    try {
+      swRegistration = await navigator.serviceWorker.register('/mobile/sw.js', { scope: '/mobile' });
+      navigator.serviceWorker.addEventListener('message', event => {
+        if (event.data?.loai === 'MO_THONG_BAO') {
+          moSheetThongBao();
+        }
+      });
+      return swRegistration;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function capNhatSoThongBaoChuaDoc() {
+    if (!trangThai.token || !coQuyen('view_notifications')) return;
+    try {
+      const since = localStorage.getItem(KHOA_MOC_DOC_THONG_BAO) || '';
+      const q = since ? `?since=${encodeURIComponent(since)}` : '';
+      const res = await goiApi(`/api/notifications/unread-count${q}`);
+      const so = Number(res.data?.count || 0);
+      const badge = $('badgeThongBaoHeader');
+      badge.textContent = so > 99 ? '99+' : String(so);
+      badge.hidden = so <= 0;
+      datBadgeAppIcon(so);
+    } catch (_) {}
+  }
+
+  async function capNhatTrangThaiNutPush() {
+    const hop = $('hopBatPush');
+    const txt = $('trangThaiPushText');
+    const btn = $('btnBatThongBaoDay');
+    if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+      hop.hidden = false;
+      txt.textContent = 'Trên iPhone: bấm Chia sẻ (↑) → Thêm vào Màn hình chính để bật thông báo đẩy.';
+      btn.hidden = true;
+      return;
+    }
+    try {
+      const cfg = await goiApi('/api/notifications/push-config');
+      if (!cfg.data?.enabled || !cfg.data?.publicKey) {
+        hop.hidden = true;
+        return;
+      }
+      const reg = swRegistration || await dangKyServiceWorkerVaPush();
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      if (sub && Notification.permission === 'granted') {
+        hop.hidden = true;
+        return;
+      }
+      hop.hidden = false;
+      btn.hidden = Notification.permission === 'denied';
+      txt.textContent = Notification.permission === 'denied'
+        ? 'Bạn đã chặn thông báo. Hãy bật lại trong Cài đặt iPhone.'
+        : 'Bật để hiện thông báo & số đỏ ngoài icon ứng dụng.';
+    } catch (_) {
+      hop.hidden = true;
+    }
+  }
+
+  async function batThongBaoDay() {
+    const btn = $('btnBatThongBaoDay');
+    btn.disabled = true;
+    btn.textContent = 'Đang bật...';
+    try {
+      const quyen = await Notification.requestPermission();
+      if (quyen !== 'granted') {
+        throw new Error('Bạn chưa cấp quyền nhận thông báo.');
+      }
+      const cfg = await goiApi('/api/notifications/push-config');
+      const publicKey = cfg.data?.publicKey;
+      if (!publicKey) throw new Error('Máy chủ chưa cấu hình khóa thông báo đẩy.');
+      const reg = swRegistration || await dangKyServiceWorkerVaPush();
+      if (!reg) throw new Error('Trình duyệt chưa hỗ trợ Service Worker.');
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: base64UrlSangUint8Array(publicKey)
+        });
+      }
+      await goiApi('/api/notifications/push-subscribe', {
+        method: 'POST',
+        body: sub.toJSON()
+      });
+      hienThongBao('Đã bật thông báo đẩy cho thiết bị này', 'thanh-cong');
+      $('hopBatPush').hidden = true;
+    } catch (loi) {
+      hienThongBao(loi.message || 'Không thể bật thông báo đẩy', 'loi');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Bật ngay';
+    }
+  }
+
+  async function moSheetThongBao() {
+    tbTrang = 1;
+    moSheet('sheetThongBao');
+    capNhatTrangThaiNutPush();
+    taiDanhSachThongBao();
+    localStorage.setItem(KHOA_MOC_DOC_THONG_BAO, new Date().toISOString());
+    $('badgeThongBaoHeader').hidden = true;
+    datBadgeAppIcon(0);
+    goiApi('/api/notifications/mark-read', { method: 'POST' }).catch(() => {});
+  }
+
+  async function taiDanhSachThongBao() {
+    const hop = $('danhSachThongBao');
+    const phanTrang = $('phanTrangThongBao');
+    hop.innerHTML = '<div class="khung-cho"></div><div class="khung-cho"></div>';
+    phanTrang.hidden = true;
+    try {
+      const res = await goiApi(`/api/notifications?published=1&page=${tbTrang}&limit=20`);
+      const items = res.data || [];
+      tbTongTrang = res.meta?.totalPages || 1;
+      if (!items.length) {
+        hop.innerHTML = '<div class="trang-thai-rong">Chưa có thông báo nào.</div>';
+        return;
+      }
+      const nhanMucDo = { urgent: ['Khẩn', 'do'], important: ['Quan trọng', 'vang'], normal: ['Thông báo', 'xanh-la'] };
+      hop.innerHTML = items.map(tb => {
+        const [nhan, cls] = nhanMucDo[tb.priority] || nhanMucDo.normal;
+        const ngay = tb.createdAt ? new Date(tb.createdAt).toLocaleString('vi-VN') : '';
+        return `
+          <article class="the-thong-bao" data-notif-id="${thoatHtml(tb._id)}">
+            <div class="the-dau">
+              <span class="nhan-tt ${cls}">${nhan}</span>
+              <span class="phu-de">${thoatHtml(ngay)}</span>
+            </div>
+            <div class="ten-khach">${thoatHtml(tb.title || 'Thông báo')}</div>
+            <div class="phu-de">${tb.announcer ? `Người đăng: ${thoatHtml(tb.announcer)}` : 'Golden Sign ERP'}${tb.attachmentName ? ' • Có tệp đính kèm' : ''}</div>
+          </article>
+        `;
+      }).join('');
+      phanTrang.hidden = false;
+      $('nhanTrangTb').textContent = `Trang ${tbTrang} / ${tbTongTrang}`;
+      $('btnTbTruoc').disabled = tbTrang <= 1;
+      $('btnTbSau').disabled = tbTrang >= tbTongTrang;
+    } catch (loi) {
+      hop.innerHTML = `<div class="hop-loi">${thoatHtml(loi.message)}</div>`;
+    }
+  }
+
+  function lamSachHtmlThongBao(rawHtml) {
+    const chuoi = String(rawHtml || '').trim();
+    if (!chuoi) return '';
+    const coTheHtml = /<\/?[a-z][\s\S]*>/i.test(chuoi);
+    if (!coTheHtml) {
+      return thoatHtml(chuoi).replace(/\n/g, '<br>');
+    }
+    const theChoPhep = new Set(['P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'DIV', 'SPAN', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'A', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD']);
+    const theXoaBo = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'LINK', 'META']);
+    const doc = new DOMParser().parseFromString(chuoi, 'text/html');
+
+    function duyetNode(node) {
+      Array.from(node.childNodes).forEach(con => {
+        if (con.nodeType === Node.COMMENT_NODE) {
+          con.remove();
+          return;
+        }
+        if (con.nodeType !== Node.ELEMENT_NODE) return;
+        const tag = con.tagName;
+        if (theXoaBo.has(tag)) {
+          con.remove();
+          return;
+        }
+        duyetNode(con);
+        if (!theChoPhep.has(tag)) {
+          con.replaceWith(...Array.from(con.childNodes));
+          return;
+        }
+        const href = tag === 'A' ? String(con.getAttribute('href') || '').trim() : '';
+        Array.from(con.attributes).forEach(attr => con.removeAttribute(attr.name));
+        if (tag === 'A' && /^(https?:|mailto:|tel:)/i.test(href)) {
+          con.setAttribute('href', href);
+          con.setAttribute('target', '_blank');
+          con.setAttribute('rel', 'noopener noreferrer');
+        }
+      });
+    }
+
+    duyetNode(doc.body);
+    return doc.body.innerHTML;
+  }
+
+  async function moChiTietThongBao(id) {
+    $('ctTbTieuDe').textContent = 'Đang tải...';
+    $('ctTbNoiDung').innerHTML = '<div class="khung-cho"></div>';
+    moSheet('sheetChiTietThongBao');
+    try {
+      const res = await goiApi(`/api/notifications/detail/${encodeURIComponent(id)}`);
+      const tb = res.data || {};
+      $('ctTbTieuDe').textContent = tb.title || 'Chi tiết thông báo';
+      const ngay = tb.createdAt ? new Date(tb.createdAt).toLocaleString('vi-VN') : '';
+      const nutTep = tb.attachmentData
+        ? `<div style="margin-top:12px;"><button type="button" id="btnXemTepThongBao" class="nut nut-vang nut-rong">Xem tệp đính kèm (${thoatHtml(tb.attachmentName || 'Tệp')})</button></div>`
+        : '';
+      $('ctTbNoiDung').innerHTML = `
+        <div class="nhom-chi-tiet">
+          <div class="phu-de"><strong>${thoatHtml(tb.announcer || 'Golden Sign ERP')}</strong>${ngay ? ` • ${thoatHtml(ngay)}` : ''}</div>
+        </div>
+        <div class="the-trang">
+          <div class="noi-dung-thong-bao">${lamSachHtmlThongBao(tb.content || '')}</div>
+          ${nutTep}
+        </div>
+      `;
+      $('btnXemTepThongBao')?.addEventListener('click', () => {
+        moLightbox(tb.attachmentName || 'Tệp thông báo', tb.attachmentData);
+      });
+    } catch (loi) {
+      $('ctTbNoiDung').innerHTML = `<div class="hop-loi">${thoatHtml(loi.message)}</div>`;
+    }
+  }
+
+  // ==================== TRA CỨU TOÀN HỆ THỐNG ====================
+  let boDieuKhienTraCuu = null;
+  let nguCanhTraCuu = { mst: '', company: '', customerName: '', customerPhone: '' };
+
+  function moSheetTraCuuHeThong() {
+    moSheet('sheetTraCuuToanHeThong');
+    setTimeout(() => $('inpTraCuuHeThong')?.focus(), 120);
+  }
+
+  async function thucHienTraCuuHeThong() {
+    const tuKhoa = String($('inpTraCuuHeThong').value || '').trim();
+    const hop = $('ketQuaTraCuuHeThong');
+    if (tuKhoa.length < 2) {
+      hop.innerHTML = '<div class="hop-loi">Vui lòng nhập ít nhất 2 ký tự để tra cứu.</div>';
+      return;
+    }
+
+    if (boDieuKhienTraCuu) boDieuKhienTraCuu.abort();
+    const controller = new AbortController();
+    boDieuKhienTraCuu = controller;
+
+    hop.innerHTML = '<div class="khung-cho"></div><div class="khung-cho" style="margin-top:10px;"></div>';
+
+    try {
+      const res = await goiApi(`/api/mst-lookup?q=${encodeURIComponent(tuKhoa)}`, { signal: controller.signal });
+      const orders = res.data?.orders || [];
+      const customers = res.data?.customers || [];
+      const hoso = res.data?.hoso || [];
+
+      if (!orders.length && !customers.length && !hoso.length) {
+        hop.innerHTML = `<div class="trang-thai-rong">Không tìm thấy dữ liệu liên quan đến <strong>${thoatHtml(tuKhoa)}</strong>.</div>`;
+        return;
+      }
+
+      const firstOrder = orders[0] || {};
+      const firstCustomer = customers[0] || {};
+      const firstHoso = hoso[0] || {};
+
+      const mstSo = String(
+        tuKhoa.replace(/\D/g, '').length >= 10
+          ? tuKhoa.replace(/\D/g, '')
+          : (firstOrder.MST || firstCustomer.mst || firstHoso.MST || '')
+      ).replace(/\D/g, '');
+
+      const company = firstOrder['Tên Công Ty '] || firstCustomer.company || firstHoso['TÊN CÔNG TY'] || firstCustomer.name || '--';
+      const address = firstOrder['Địa Chỉ Công Ty'] || firstCustomer.deliveryAddress || '--';
+
+      nguCanhTraCuu = {
+        mst: mstSo,
+        company,
+        customerName: firstOrder['Tên Khách Hàng'] || firstCustomer.name || '',
+        customerPhone: firstOrder.SĐT || firstCustomer.phone || ''
+      };
+
+      const tongGiaTri = orders.reduce((s, o) => s + (Number(o['Thành Tiền']) || 0), 0);
+      const daThanhToan = orders.reduce((s, o) => s + (Number(o['KH Thanh Toán']) || Number(o['Thực Thu']) || 0), 0);
+      const conNo = orders.reduce((s, o) => {
+        const gt = Number(o['Thành Tiền']) || 0;
+        const tt = Number(o['KH Thanh Toán']) || Number(o['Thực Thu']) || 0;
+        return s + (o['Còn lại'] !== undefined ? (Number(o['Còn lại']) || 0) : Math.max(0, gt - tt));
+      }, 0);
+
+      const nutHoTro = mstSo
+        ? `<div class="hang-2-nut" style="margin-bottom:12px;">
+            ${coQuyen('manage_orders') ? '<button type="button" id="btnMoFormHoTro" class="nut nut-nho nut-chinh">Ghi nhận hỗ trợ</button>' : '<span></span>'}
+            <button type="button" id="btnXemLichSuHoTro" class="nut nut-nho nut-vang">Lịch sử hỗ trợ</button>
+          </div>`
+        : '';
+
+      hop.innerHTML = `
+        <div class="the-trang khoang-duoi">
+          <div class="ten-khach">${thoatHtml(company)}</div>
+          <div class="phu-de">${mstSo ? `MST: ${thoatHtml(mstSo)} • ` : ''}${thoatHtml(address)}</div>
+        </div>
+
+        <div class="luoi-chi-so-cn">
+          <div class="the-chi-so-cn">
+            <div class="nhan-chi-so">Đơn hàng</div>
+            <div class="gia-tri-chi-so">${orders.length}</div>
+          </div>
+          <div class="the-chi-so-cn">
+            <div class="nhan-chi-so">Tổng giá trị</div>
+            <div class="gia-tri-chi-so">${dinhDangTien(tongGiaTri)}</div>
+          </div>
+          <div class="the-chi-so-cn">
+            <div class="nhan-chi-so">Đã thanh toán</div>
+            <div class="gia-tri-chi-so">${dinhDangTien(daThanhToan)}</div>
+          </div>
+          <div class="the-chi-so-cn">
+            <div class="nhan-chi-so">Còn nợ</div>
+            <div class="gia-tri-chi-so ${conNo > 0 ? 'do' : ''}">${dinhDangTien(conNo)}</div>
+          </div>
+        </div>
+
+        ${nutHoTro}
+
+        <div id="hopHoTroOnline" class="the-form khoang-duoi" hidden>
+          <div class="hang-giua khoang-duoi">
+            <strong>Ghi nhận hỗ trợ online</strong>
+            <button type="button" id="btnDongFormHoTro" class="nut nut-nho nut-phu">Đóng</button>
+          </div>
+          <label class="truong-nhap"><span>MST</span><input id="htMst" type="text" readonly value="${thoatHtml(mstSo)}"></label>
+          <label class="truong-nhap">
+            <span>Kênh hỗ trợ</span>
+            <select id="htKenh">
+              <option>Điện thoại</option><option>Zalo</option><option>Email</option><option>Trực tiếp</option><option>Khác</option>
+            </select>
+          </label>
+          <label class="truong-nhap">
+            <span>Loại hỗ trợ</span>
+            <select id="htLoai">
+              <option>Tư vấn</option><option>Hướng dẫn sử dụng</option><option>Xử lý lỗi</option>
+              <option>Hỗ trợ hóa đơn</option><option>Thay đổi thông tin</option><option>Đăng ký mới</option><option>Khác</option>
+            </select>
+          </label>
+          <label class="truong-nhap"><span>Nội dung cần hỗ trợ *</span><textarea id="htYeuCau" rows="2" maxlength="600" placeholder="Nhập vấn đề của khách hàng..."></textarea></label>
+          <label class="truong-nhap"><span>Hướng xử lý / Đã hỗ trợ</span><textarea id="htXuLy" rows="2" maxlength="600" placeholder="Nội dung đã tư vấn hoặc xử lý..."></textarea></label>
+          <label class="truong-nhap">
+            <span>Trạng thái</span>
+            <select id="htTrangThai">
+              <option>Đã xử lý</option><option>Đang xử lý</option><option>Chờ khách hàng phản hồi</option><option>Cần chuyển bộ phận khác</option>
+            </select>
+          </label>
+          <label class="truong-nhap"><span>Hẹn xử lý tiếp</span><input id="htHenTiep" type="text" maxlength="180" placeholder="VD: Gọi lại ngày mai..."></label>
+          <button type="button" id="btnLuuHoTroOnline" class="nut nut-chinh nut-rong">Lưu hỗ trợ</button>
+        </div>
+
+        <div id="hopLichSuHoTro" class="khoang-duoi" hidden></div>
+
+        <div class="thanh-buoc" id="tcSubTabs">
+          <button type="button" class="buoc-tab dang-chon" data-tc-tab="don">Đơn (${orders.length})</button>
+          <button type="button" class="buoc-tab" data-tc-tab="khach">Khách (${customers.length})</button>
+          <button type="button" class="buoc-tab" data-tc-tab="hoso">Hồ sơ (${hoso.length})</button>
+        </div>
+
+        <div id="tcPanelDon" class="danh-sach-the">
+          ${orders.length ? orders.map(don => {
+            const gt = Number(don['Thành Tiền']) || 0;
+            const tt = Number(don['KH Thanh Toán']) || Number(don['Thực Thu']) || 0;
+            const no = don['Còn lại'] !== undefined ? (Number(don['Còn lại']) || 0) : Math.max(0, gt - tt);
+            const tinhTrang = don['TÌNH TRẠNG'] || 'MỚI';
+            return `
+              <article class="the-don" data-order-id="${thoatHtml(don._id)}">
+                <div class="the-dau">
+                  <span class="ma-don">${thoatHtml(don['Mã Đơn Hàng'] || '---')}</span>
+                  <span class="nhan-tt ${layNhanTrangThaiClass(tinhTrang)}">${thoatHtml(tinhTrang)}</span>
+                </div>
+                <div class="ten-khach">${thoatHtml(layTenKhach(don))}</div>
+                ${taoDongTenKhachHang(don)}
+                <div class="phu-de">MST: ${thoatHtml(don.MST || '---')} • ${thoatHtml(don['Gói '] || don.NCC || '---')}</div>
+                <div class="the-chan">
+                  <span>Giá trị: ${dinhDangTien(gt)}</span>
+                  <span class="so-tien" style="${no > 0 ? 'color:var(--mau-do);' : ''}">${no > 0 ? `Nợ ${dinhDangTien(no)}` : 'Đã thanh toán'}</span>
+                </div>
+              </article>
+            `;
+          }).join('') : '<div class="trang-thai-rong">Chưa có đơn hàng nào.</div>'}
+        </div>
+
+        <div id="tcPanelKhach" class="danh-sach-the" hidden>
+          ${customers.length ? customers.map(kh => `
+            <article class="the-trang">
+              <div class="the-dau">
+                <span class="ma-don">${thoatHtml(kh.code || 'KH')}</span>
+                ${kh.phone ? `<a href="tel:${thoatHtml(kh.phone)}" class="lien-ket-phu">${thoatHtml(kh.phone)}</a>` : ''}
+              </div>
+              <div class="ten-khach ten-khach-gold">${thoatHtml(kh.name || '---')}</div>
+              ${kh.company ? `<div class="phu-de">${thoatHtml(kh.company)}</div>` : ''}
+              ${kh.mst ? `<div class="phu-de">MST: ${thoatHtml(kh.mst)}</div>` : ''}
+              ${kh.deliveryAddress ? `<div class="phu-de">${thoatHtml(kh.deliveryAddress)}</div>` : ''}
+            </article>
+          `).join('') : '<div class="trang-thai-rong">Không có hồ sơ khách hàng khớp.</div>'}
+        </div>
+
+        <div id="tcPanelHoso" class="danh-sach-the" hidden>
+          ${hoso.length ? hoso.map(hs => `
+            <article class="the-trang">
+              <div class="the-dau">
+                <span class="ma-don">${thoatHtml(hs.ID || 'HS')}</span>
+                <span class="nhan-tt ${layNhanTrangThaiClass(hs['TÌNH TRẠNG HỒ SƠ'])}">${thoatHtml(hs['TÌNH TRẠNG HỒ SƠ'] || '---')}</span>
+              </div>
+              <div class="ten-khach">${thoatHtml(hs['TÊN CÔNG TY'] || '---')}</div>
+              <div class="phu-de">MST: ${thoatHtml(hs.MST || '---')} • Ngày nhận: ${thoatHtml(hs['NGÀY NHẬN'] || '---')}</div>
+              ${hs['TÊN NHÂN VIÊN NHẬN'] ? `<div class="phu-de">NV nhận: ${thoatHtml(hs['TÊN NHÂN VIÊN NHẬN'])}</div>` : ''}
+            </article>
+          `).join('') : '<div class="trang-thai-rong">Không có hồ sơ nào khớp.</div>'}
+        </div>
+      `;
+
+      $('tcSubTabs').addEventListener('click', e => {
+        const btn = e.target.closest('[data-tc-tab]');
+        if (!btn) return;
+        const tab = btn.dataset.tcTab;
+        document.querySelectorAll('#tcSubTabs .buoc-tab').forEach(b => b.classList.toggle('dang-chon', b.dataset.tcTab === tab));
+        $('tcPanelDon').hidden = tab !== 'don';
+        $('tcPanelKhach').hidden = tab !== 'khach';
+        $('tcPanelHoso').hidden = tab !== 'hoso';
+      });
+
+      $('tcPanelDon').addEventListener('click', e => {
+        const card = e.target.closest('[data-order-id]');
+        if (card) moChiTietDon(card.dataset.orderId);
+      });
+
+      $('btnMoFormHoTro')?.addEventListener('click', () => {
+        $('hopLichSuHoTro').hidden = true;
+        $('hopHoTroOnline').hidden = false;
+      });
+      $('btnDongFormHoTro')?.addEventListener('click', () => {
+        $('hopHoTroOnline').hidden = true;
+      });
+      $('btnLuuHoTroOnline')?.addEventListener('click', luuHoTroOnline);
+      $('btnXemLichSuHoTro')?.addEventListener('click', () => {
+        $('hopHoTroOnline').hidden = true;
+        taiLichSuHoTro(mstSo);
+      });
+    } catch (loi) {
+      if (loi.name === 'AbortError') return;
+      hop.innerHTML = `<div class="hop-loi">${thoatHtml(loi.message)}</div>`;
+    }
+  }
+
+  async function taiLichSuHoTro(mst) {
+    const box = $('hopLichSuHoTro');
+    if (!box || !mst) return;
+    box.hidden = false;
+    box.innerHTML = '<div class="khung-cho"></div>';
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    try {
+      const res = await goiApi(`/api/support-logs?mst=${encodeURIComponent(mst)}`);
+      const logs = res.data || [];
+      if (!logs.length) {
+        box.innerHTML = '<div class="trang-thai-rong">Chưa có lịch sử hỗ trợ cho MST này.</div>';
+        return;
+      }
+      box.innerHTML = `<div class="hang-giua khoang-duoi"><strong style="color:var(--mau-chinh);">Lịch sử hỗ trợ (${logs.length})</strong><button type="button" id="btnDongLichSuHoTro" class="nut nut-nho nut-phu">Đóng</button></div><div class="danh-sach-the">` +
+        logs.map(log => {
+          const tg = log.createdAt ? new Date(log.createdAt).toLocaleString('vi-VN') : '';
+          return `
+            <article class="the-trang">
+              <div class="the-dau">
+                <span class="ma-don">${thoatHtml(log.supportCode || 'HT')}</span>
+                <span class="nhan-tt ${layNhanTrangThaiClass(log.status)}">${thoatHtml(log.status || '')}</span>
+              </div>
+              <div class="phu-de">${thoatHtml(log.channel || '')} • ${thoatHtml(log.type || '')}${tg ? ` • ${thoatHtml(tg)}` : ''}</div>
+              <div style="margin-top:4px;font-size:13.5px;"><strong>Yêu cầu:</strong> ${thoatHtml(log.request || '')}</div>
+              ${log.resolution ? `<div style="margin-top:2px;font-size:13.5px;"><strong>Xử lý:</strong> ${thoatHtml(log.resolution)}</div>` : ''}
+            </article>
+          `;
+        }).join('') + '</div>';
+      $('btnDongLichSuHoTro')?.addEventListener('click', () => { box.hidden = true; });
+    } catch (loi) {
+      box.innerHTML = `<div class="hop-loi">${thoatHtml(loi.message)}</div>`;
+    }
+  }
+
+  async function luuHoTroOnline() {
+    const request = $('htYeuCau').value.trim();
+    if (!request) return hienThongBao('Vui lòng nhập nội dung cần hỗ trợ', 'loi');
+    const btn = $('btnLuuHoTroOnline');
+    btn.disabled = true;
+    btn.textContent = 'Đang lưu...';
+    try {
+      await goiApi('/api/support-logs', {
+        method: 'POST',
+        body: {
+          mst: nguCanhTraCuu.mst,
+          company: nguCanhTraCuu.company,
+          customerName: nguCanhTraCuu.customerName,
+          customerPhone: nguCanhTraCuu.customerPhone,
+          channel: $('htKenh').value,
+          type: $('htLoai').value,
+          request,
+          resolution: $('htXuLy').value.trim(),
+          status: $('htTrangThai').value,
+          followUp: $('htHenTiep').value.trim()
+        }
+      });
+      $('hopHoTroOnline').hidden = true;
+      $('htYeuCau').value = '';
+      $('htXuLy').value = '';
+      $('htHenTiep').value = '';
+      hienThongBao('Đã lưu ghi nhận hỗ trợ', 'thanh-cong');
+      taiLichSuHoTro(nguCanhTraCuu.mst);
+    } catch (loi) {
+      hienThongBao(loi.message, 'loi');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Lưu hỗ trợ';
+    }
+  }
+
+  // ==================== GIAO NHẬN & CHUYỂN PHÁT NHANH ====================
+  async function moSheetGiaoNhan() {
+    moSheet('sheetGiaoNhan');
+    if (!trangThai.giaoNhan.daTaiOptions) {
+      trangThai.giaoNhan.daTaiOptions = true;
+      try {
+        const res = await goiApi('/api/giao-nhan/options');
+        const ds = res.statuses || [];
+        $('locTrangThaiGn').innerHTML = '<option value="">Tất cả trạng thái</option>' +
+          ds.map(s => `<option value="${thoatHtml(s)}">${thoatHtml(s)}</option>`).join('');
+      } catch (_) {}
+    }
+    taiDanhSachGiaoNhan();
+  }
+
+  async function taiDanhSachGiaoNhan() {
+    const hop = $('danhSachGiaoNhan');
+    const phanTrang = $('phanTrangGn');
+    if (trangThai.giaoNhan.boDieuKhien) trangThai.giaoNhan.boDieuKhien.abort();
+    const controller = new AbortController();
+    trangThai.giaoNhan.boDieuKhien = controller;
+
+    hop.innerHTML = '<div class="khung-cho"></div><div class="khung-cho"></div>';
+    phanTrang.hidden = true;
+
+    try {
+      const gn = trangThai.giaoNhan;
+      const p = new URLSearchParams({ page: String(gn.trang), limit: '20' });
+      if (gn.tuKhoa) p.set('q', gn.tuKhoa);
+      if (gn.status) p.set('status', gn.status);
+      const res = await goiApi(`/api/giao-nhan?${p.toString()}`, { signal: controller.signal });
+      const items = res.items || [];
+      gn.coThem = Boolean(res.hasMore);
+
+      if (!items.length) {
+        hop.innerHTML = '<div class="trang-thai-rong">Không có phiếu giao nhận phù hợp.</div>';
+        return;
+      }
+
+      hop.innerHTML = items.map((phieu, idx) => {
+        const tt = phieu['TÌNH TRẠNG'] || 'Mới';
+        const tenCty = phieu['TÊN CÔNG TY'] || phieu['TÊN KHÁCH HÀNG'] || 'Khách hàng';
+        const tenKh = phieu['TÊN KHÁCH HÀNG'] || '';
+        const sdt = String(phieu['SỐ ĐIỆN THOẠI'] || '').trim();
+        const diaChi = String(phieu['ĐỊA CHỈ NGƯỜI NHẬN'] || '').trim();
+        const bill = phieu['SỐ  BILL'] || '';
+        const donVi = phieu['ĐƠN VỊ CPN'] || '';
+        return `
+          <article class="the-don" data-gn-index="${idx}">
+            <div class="the-dau">
+              <span class="ma-don">${thoatHtml(phieu.ID || 'GN')}</span>
+              <span class="nhan-tt ${layNhanTrangThaiClass(tt)}">${thoatHtml(tt)}</span>
+            </div>
+            <div class="ten-khach">${thoatHtml(tenCty)}</div>
+            ${tenKh && tenKh !== tenCty ? `<div class="phu-de ten-khach-gold">KH: ${thoatHtml(tenKh)}</div>` : ''}
+            <div class="phu-de">${phieu.MST ? `MST: ${thoatHtml(phieu.MST)} • ` : ''}${thoatHtml(phieu['LOẠI CÔNG VIỆC'] || phieu['MỤC ĐÍCH CPN'] || 'Giao nhận')}</div>
+            ${diaChi ? `<div class="phu-de">${thoatHtml(diaChi)}</div>` : ''}
+            <div class="the-chan">
+              <span>${thoatHtml(phieu['Nhân Viên Thực Hiện'] || donVi || phieu['TÊN NHÂN VIÊN'] || '---')}${bill ? ` • Bill: ${thoatHtml(bill)}` : ''}</span>
+              ${sdt ? `<a href="tel:${thoatHtml(sdt)}" class="lien-ket-phu">${thoatHtml(sdt)}</a>` : `<span>${thoatHtml(phieu['NGÀY GỬI'] || '')}</span>`}
+            </div>
+          </article>
+        `;
+      }).join('');
+      hop._items = items;
+
+      phanTrang.hidden = false;
+      $('nhanTrangGn').textContent = `Trang ${gn.trang}`;
+      $('btnGnTruoc').disabled = gn.trang <= 1;
+      $('btnGnSau').disabled = !gn.coThem;
+    } catch (loi) {
+      if (loi.name === 'AbortError') return;
+      hop.innerHTML = `<div class="hop-loi">${thoatHtml(loi.message)}</div>`;
+    }
+  }
+
+  function moChiTietGiaoNhan(phieu) {
+    trangThai.giaoNhan.phieuDangMo = phieu;
+    $('ctGnTieuDe').textContent = `Phiếu ${phieu.ID || ''}`;
+    const dong = (nhan, gt) => gt ? `<div class="dong-chi-tiet"><span>${thoatHtml(nhan)}</span><strong>${thoatHtml(gt)}</strong></div>` : '';
+    const sdt = String(phieu['SỐ ĐIỆN THOẠI'] || '').trim();
+    const diaChi = String(phieu['ĐỊA CHỈ NGƯỜI NHẬN'] || '').trim();
+    const mapUrl = diaChi ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(diaChi)}` : '';
+    const nguoiGiaoMacDinh = phieu['Nhân Viên Thực Hiện'] || trangThai.nguoiDung?.employee?.name || trangThai.nguoiDung?.username || '';
+    const lichSu = Array.isArray(phieu.quyTrinhGiaoNhan?.lichSu) ? phieu.quyTrinhGiaoNhan.lichSu : [];
+
+    const htmlQuyTrinh = coQuyen('manage_orders') ? `
+      <div class="nhom-chi-tiet">
+        <h4>Cập nhật quy trình giao nhận</h4>
+        <label class="truong-nhap"><span>Người giao</span><input id="gnNguoiGiao" type="text" value="${thoatHtml(nguoiGiaoMacDinh)}"></label>
+        <div class="hang-2-nut" style="margin-top:0;">
+          <button type="button" class="nut nut-nho nut-vang" data-gn-step="dang_giao">Đang giao</button>
+          <button type="button" class="nut nut-nho nut-xanh" data-gn-step="da_giao">✓ Đã giao</button>
+        </div>
+        ${laAdmin() ? '<button type="button" class="nut nut-nho nut-phu nut-rong" style="margin-top:8px;" data-gn-step="da_kich_hoat">Đặt lại Đã kích hoạt</button>' : ''}
+      </div>
+    ` : '';
+
+    const htmlLichSu = lichSu.length ? `
+      <div class="nhom-chi-tiet">
+        <h4>Lịch sử quy trình</h4>
+        ${lichSu.slice().reverse().map(ls => `
+          <div class="phu-de" style="padding:4px 0;border-bottom:1px solid rgba(6,78,59,0.07);">
+            <strong>${thoatHtml(ls.buoc)}</strong> • ${thoatHtml(ls.nguoiGiao || ls.nguoiThaoTac || '')}
+            ${ls.thoiGian ? ` (${new Date(ls.thoiGian).toLocaleString('vi-VN')})` : ''}
+          </div>
+        `).join('')}
+      </div>
+    ` : '';
+
+    const htmlHanhDongGn = `
+      <div class="hang-2-nut" style="margin-bottom:12px;">
+        ${phieu['ĐÍNH KÈM'] ? '<button type="button" id="btnXemAnhGn" class="nut nut-nho nut-vang">Xem ảnh đính kèm</button>' : '<span></span>'}
+        ${coQuyen('manage_orders') ? '<button type="button" id="btnMoSuaGn" class="nut nut-nho nut-chinh">Sửa &amp; Đính kèm</button>' : '<span></span>'}
+      </div>
+    `;
+
+    $('ctGnNoiDung').innerHTML = `
+      ${(phieu['ĐÍNH KÈM'] || coQuyen('manage_orders')) ? htmlHanhDongGn : ''}
+      <div class="nhom-chi-tiet">
+        <h4>Thông tin người nhận</h4>
+        ${dong('Mã phiếu', phieu.ID)}
+        ${dong('Tình trạng', phieu['TÌNH TRẠNG'])}
+        ${dong('Công ty', phieu['TÊN CÔNG TY'])}
+        ${dong('Khách hàng', phieu['TÊN KHÁCH HÀNG'])}
+        ${dong('MST', phieu.MST)}
+        ${sdt ? `<div class="dong-chi-tiet"><span>SĐT</span><a href="tel:${thoatHtml(sdt)}">${thoatHtml(sdt)} (Gọi)</a></div>` : ''}
+        ${diaChi ? `<div class="dong-chi-tiet"><span>Địa chỉ</span><a href="${mapUrl}" target="_blank" rel="noopener">${thoatHtml(diaChi)} (Bản đồ)</a></div>` : ''}
+      </div>
+      <div class="nhom-chi-tiet">
+        <h4>Chi tiết chuyển phát</h4>
+        ${dong('Ngày gửi', phieu['NGÀY GỬI'])}
+        ${dong('Ngày thực hiện', phieu['NGÀY THỰC HIỆN'])}
+        ${dong('NV gửi', phieu['TÊN NHÂN VIÊN'])}
+        ${dong('NV thực hiện', phieu['Nhân Viên Thực Hiện'])}
+        ${dong('Loại công việc', phieu['LOẠI CÔNG VIỆC'])}
+        ${dong('Mục đích CPN', phieu['MỤC ĐÍCH CPN'])}
+        ${dong('Đơn vị CPN', phieu['ĐƠN VỊ CPN'])}
+        ${dong('Số Bill', phieu['SỐ  BILL'])}
+        ${dong('Chi phí', phieu['CHI PHÍ'])}
+        ${dong('Ghi chú KH', phieu['GHI CHÚ NHU CẦU KHÁCH HÀNG'])}
+        ${dong('Ghi chú CPN', phieu['GHI CHÚ\nCPN'])}
+      </div>
+      ${htmlQuyTrinh}
+      ${htmlLichSu}
+    `;
+
+    $('ctGnNoiDung').querySelectorAll('[data-gn-step]').forEach(btn => {
+      btn.addEventListener('click', () => capNhatQuyTrinhGiaoNhan(btn.dataset.gnStep));
+    });
+    $('btnXemAnhGn')?.addEventListener('click', () => xemAnhGiaoNhan(phieu._id));
+    $('btnMoSuaGn')?.addEventListener('click', () => moSuaGiaoNhan(phieu));
+    moSheet('sheetChiTietGiaoNhan');
+  }
+
+  let gnTaoDinhKemDataUrl = '';
+  let gnSuaDinhKemDataUrl = '';
+
+  async function xemAnhGiaoNhan(id) {
+    try {
+      hienThongBao('Đang tải tệp đính kèm...');
+      const res = await goiApi(`/api/giao-nhan/${encodeURIComponent(id)}/attachment`);
+      if (res.data?.url) {
+        window.open(res.data.url, '_blank', 'noopener');
+        return;
+      }
+      moLightbox(res.data?.fileName || 'Ảnh giao nhận', res.data?.dataUrl);
+    } catch (loi) {
+      hienThongBao(loi.message, 'loi');
+    }
+  }
+
+  function moSuaGiaoNhan(phieu) {
+    trangThai.giaoNhan.phieuDangMo = phieu;
+    gnSuaDinhKemDataUrl = '';
+    $('gnSuaTieuDe').textContent = `Sửa ${phieu.ID || 'phiếu'}`;
+    $('gnSuaSoBill').value = phieu['SỐ  BILL'] || '';
+    $('gnSuaDonViCpn').value = phieu['ĐƠN VỊ CPN'] || '';
+    $('gnSuaChiPhi').value = phieu['CHI PHÍ'] || '';
+    $('gnSuaNvThucHien').value = phieu['Nhân Viên Thực Hiện'] || '';
+    $('gnSuaCongTy').value = phieu['TÊN CÔNG TY'] || '';
+    $('gnSuaKhachHang').value = phieu['TÊN KHÁCH HÀNG'] || '';
+    $('gnSuaSdt').value = phieu['SỐ ĐIỆN THOẠI'] || '';
+    $('gnSuaDiaChi').value = phieu['ĐỊA CHỈ NGƯỜI NHẬN'] || '';
+    $('gnSuaLoaiCv').value = phieu['LOẠI CÔNG VIỆC'] || '';
+    $('gnSuaMucDich').value = phieu['MỤC ĐÍCH CPN'] || '';
+    $('gnSuaGhiChuKh').value = phieu['GHI CHÚ NHU CẦU KHÁCH HÀNG'] || '';
+    $('gnSuaGhiChuCpn').value = phieu['GHI CHÚ\nCPN'] || '';
+    $('gnSuaFileInput').value = '';
+    $('gnSuaFileTen').textContent = phieu['ĐÍNH KÈM'] ? 'Đang có tệp đính kèm cũ (chọn ảnh mới nếu muốn thay)' : '';
+    $('gnSuaPreviewWrap').hidden = true;
+    moSheet('sheetSuaGiaoNhan');
+  }
+
+  async function luuSuaGiaoNhan() {
+    const phieu = trangThai.giaoNhan.phieuDangMo;
+    if (!phieu) return;
+    const btn = $('btnLuuSuaGiaoNhan');
+    btn.disabled = true;
+    btn.textContent = 'Đang lưu...';
+    try {
+      const body = {
+        'SỐ  BILL': $('gnSuaSoBill').value.trim(),
+        'ĐƠN VỊ CPN': $('gnSuaDonViCpn').value.trim(),
+        'CHI PHÍ': $('gnSuaChiPhi').value.trim(),
+        'Nhân Viên Thực Hiện': $('gnSuaNvThucHien').value.trim(),
+        'TÊN CÔNG TY': $('gnSuaCongTy').value.trim(),
+        'TÊN KHÁCH HÀNG': $('gnSuaKhachHang').value.trim(),
+        'SỐ ĐIỆN THOẠI': $('gnSuaSdt').value.trim(),
+        'ĐỊA CHỈ NGƯỜI NHẬN': $('gnSuaDiaChi').value.trim(),
+        'LOẠI CÔNG VIỆC': $('gnSuaLoaiCv').value.trim(),
+        'MỤC ĐÍCH CPN': $('gnSuaMucDich').value.trim(),
+        'GHI CHÚ NHU CẦU KHÁCH HÀNG': $('gnSuaGhiChuKh').value.trim(),
+        'GHI CHÚ\nCPN': $('gnSuaGhiChuCpn').value.trim()
+      };
+      if (gnSuaDinhKemDataUrl) body['ĐÍNH KÈM'] = gnSuaDinhKemDataUrl;
+      const res = await goiApi(`/api/giao-nhan/${encodeURIComponent(phieu._id)}`, { method: 'PUT', body });
+      dongSheet('sheetSuaGiaoNhan');
+      hienThongBao('Đã cập nhật phiếu giao nhận', 'thanh-cong');
+      if (res.data) moChiTietGiaoNhan(res.data);
+      taiDanhSachGiaoNhan();
+    } catch (loi) {
+      hienThongBao(loi.message, 'loi');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Lưu thay đổi';
+    }
+  }
+
+  async function capNhatQuyTrinhGiaoNhan(buoc) {
+    const phieu = trangThai.giaoNhan.phieuDangMo;
+    if (!phieu) return;
+    const nguoiGiao = $('gnNguoiGiao')?.value?.trim() || '';
+    try {
+      const res = await goiApi(`/api/giao-nhan/${encodeURIComponent(phieu._id)}/quy-trinh`, {
+        method: 'PATCH',
+        body: { buoc, nguoiGiao }
+      });
+      hienThongBao(res.message || 'Đã cập nhật quy trình giao nhận', 'thanh-cong');
+      if (res.data) moChiTietGiaoNhan(res.data);
+      taiDanhSachGiaoNhan();
+    } catch (loi) {
+      hienThongBao(loi.message, 'loi');
+    }
+  }
+
+  function moTaoGiaoNhan() {
+    $('formTaoGiaoNhan').reset();
+    gnTaoDinhKemDataUrl = '';
+    $('gnTaoFileTen').textContent = '';
+    $('gnTaoNgayGui').value = ngayHomNayIso();
+    if (trangThai.nguoiDung?.employee?.name) {
+      $('gnTaoNvThucHien').value = trangThai.nguoiDung.employee.name;
+    }
+    moSheet('sheetTaoGiaoNhan');
+  }
+
+  async function traCuuMstGiaoNhan() {
+    const mst = $('gnTaoMst').value.trim().replace(/\s+/g, '');
+    if (!mst || mst.replace(/\D/g, '').length < 5) return hienThongBao('Vui lòng nhập MST hợp lệ', 'loi');
+    try {
+      const response = await fetch(`https://api.vietqr.io/v2/business/${encodeURIComponent(mst)}`);
+      const result = await response.json().catch(() => ({}));
+      if (result.code === '00' && result.data) {
+        $('gnTaoMst').value = result.data.id || mst;
+        $('gnTaoCongTy').value = result.data.name || '';
+        $('gnTaoDiaChi').value = result.data.address || result.data.diaChi || result.data.addresses || '';
+        hienThongBao('Đã điền tên công ty & địa chỉ từ MST', 'thanh-cong');
+      } else {
+        hienThongBao('Không tìm thấy MST trên API', 'loi');
+      }
+    } catch (_) {
+      hienThongBao('Lỗi kết nối API tra cứu MST', 'loi');
+    }
+  }
+
+  async function luuTaoGiaoNhan() {
+    const ngayGui = $('gnTaoNgayGui').value;
+    const congTy = $('gnTaoCongTy').value.trim();
+    const khach = $('gnTaoKhachHang').value.trim();
+    const diaChi = $('gnTaoDiaChi').value.trim();
+    if (!ngayGui) return hienThongBao('Vui lòng chọn ngày gửi', 'loi');
+    if (!congTy && !khach) return hienThongBao('Vui lòng nhập tên công ty hoặc khách hàng', 'loi');
+    if (!diaChi) return hienThongBao('Vui lòng nhập địa chỉ người nhận', 'loi');
+
+    const btn = $('btnLuuTaoGiaoNhan');
+    btn.disabled = true;
+    btn.textContent = 'Đang tạo...';
+    try {
+      const body = {
+        'NGÀY GỬI': ngayGui,
+        MST: $('gnTaoMst').value.trim(),
+        'TÊN CÔNG TY': congTy,
+        'TÊN KHÁCH HÀNG': khach,
+        'SỐ ĐIỆN THOẠI': $('gnTaoSdt').value.trim(),
+        'ĐỊA CHỈ NGƯỜI NHẬN': diaChi,
+        'LOẠI CÔNG VIỆC': $('gnTaoLoaiCv').value.trim(),
+        'MỤC ĐÍCH CPN': $('gnTaoMucDich').value.trim(),
+        'ĐƠN VỊ CPN': $('gnTaoDonViCpn').value.trim(),
+        'SỐ  BILL': $('gnTaoSoBill').value.trim(),
+        'Nhân Viên Thực Hiện': $('gnTaoNvThucHien').value.trim(),
+        'CHI PHÍ': $('gnTaoChiPhi').value.trim(),
+        'GHI CHÚ NHU CẦU KHÁCH HÀNG': $('gnTaoGhiChu').value.trim(),
+        ...(gnTaoDinhKemDataUrl ? { 'ĐÍNH KÈM': gnTaoDinhKemDataUrl } : {})
+      };
+      const res = await goiApi('/api/giao-nhan', { method: 'POST', body });
+      dongSheet('sheetTaoGiaoNhan');
+      hienThongBao(`Đã tạo phiếu ${res.data?.ID || ''}`, 'thanh-cong');
+      trangThai.giaoNhan.trang = 1;
+      taiDanhSachGiaoNhan();
+    } catch (loi) {
+      hienThongBao(loi.message, 'loi');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Tạo phiếu';
+    }
+  }
+
+  let hsDinhKemTam = null;
+
+  function chuyenNgayVnSangIso(giaTri) {
+    const chuoi = String(giaTri || '').trim();
+    const khopVn = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(chuoi);
+    if (khopVn) {
+      return `${khopVn[3]}-${khopVn[2].padStart(2, '0')}-${khopVn[1].padStart(2, '0')}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(chuoi)) return chuoi.slice(0, 10);
+    return '';
+  }
+
+  function chuyenNgayIsoSangVn(giaTri) {
+    const chuoi = String(giaTri || '').trim();
+    const khopIso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chuoi);
+    if (khopIso) return `${khopIso[3]}/${khopIso[2]}/${khopIso[1]}`;
+    return chuoi;
+  }
+
+  function moTaoGiaoNhanTuDon(don) {
+    if (!duocTaoGiaoNhan()) return hienThongBao('Bạn không có quyền tạo giao nhận', 'loi');
+    moTaoGiaoNhan();
+    $('gnTaoMst').value = don?.MST || '';
+    $('gnTaoCongTy').value = don?.['Tên Công Ty '] || don?.['Tên Công Ty'] || '';
+    $('gnTaoKhachHang').value = don?.['Tên Khách Hàng'] || '';
+    $('gnTaoSdt').value = don?.['SĐT'] || '';
+    $('gnTaoDiaChi').value = don?.['Địa Chỉ Giao Nhận'] || don?.['Địa Chỉ'] || don?.['Địa Chỉ Công Ty'] || '';
+    $('gnTaoLoaiCv').value = [don?.['Loại Sản Phẩm'], don?.NCC].filter(Boolean).join(' - ');
+    $('gnTaoGhiChu').value = don?.['Mã Đơn Hàng'] ? `Mã đơn: ${don['Mã Đơn Hàng']}` : '';
+  }
+
+  function moNopHoSoTuDon(don) {
+    if (!duocNopHoSo()) return hienThongBao('Chỉ Admin mới được tạo hồ sơ', 'loi');
+    $('formNopHoSo').reset();
+    hsDinhKemTam = null;
+    $('hsFileTen').textContent = '';
+
+    const congTy = don?.['Tên Công Ty '] || don?.['Tên Công Ty'] || '';
+    const mst = String(don?.MST || '').trim();
+    const nvNhan = don?.['Nhân Viên Đăng Ký'] || don?.['Nhân Viên Nhập Liệu'] || trangThai.nguoiDung?.employee?.name || trangThai.nguoiDung?.username || '';
+
+    $('hsBannerTuDong').innerHTML = `<strong>${thoatHtml(congTy || 'Chưa có tên công ty')}</strong><div class="phu-de">MST: ${thoatHtml(mst || 'Chưa có')}${don?.['Mã Đơn Hàng'] ? ` • Đơn: ${thoatHtml(don['Mã Đơn Hàng'])}` : ''}</div>`;
+    $('hsNgayNhan').value = chuyenNgayVnSangIso(don?.['Ngày Đăng Ký']) || ngayHomNayIso();
+    $('hsNgayNop').value = ngayHomNayIso();
+    $('hsNvNhan').value = nvNhan;
+    $('hsMst').value = mst;
+    $('hsTenCongTy').value = congTy;
+    $('hsLoai').value = don?.['Loại Sản Phẩm'] || don?.['Hình Thức'] || '';
+    $('hsNcc').value = don?.NCC || '';
+
+    const coHd = Boolean(String(don?.['HĐ/ Phiếu ĐK'] || '').trim());
+    const coXn = Boolean(String(don?.['Giấy XN/ BBBG'] || '').trim());
+    const coDkkd = Boolean(String(don?.['ĐKKD'] || '').trim());
+    const coCmnd = Boolean(String(don?.['CMND'] || '').trim());
+    $('hsGiayHd').checked = coHd;
+    $('hsGiayXn').checked = coXn;
+    $('hsGiayDkkd').checked = coDkkd;
+    $('hsGiayCmnd').checked = coCmnd;
+    const soGiayTo = [coHd, coXn, coDkkd, coCmnd].filter(Boolean).length;
+    $('hsTinhTrang').value = soGiayTo === 4 ? 'Đủ hồ sơ' : (soGiayTo > 0 ? 'Chờ bổ sung' : '');
+
+    $('hsNguoiGui').value = don?.['Tên Khách Hàng'] || '';
+    $('hsSdtNguoiGui').value = String(don?.['SĐT'] || '').trim();
+    $('hsDiaChi').value = don?.['Địa Chỉ Công Ty'] || don?.['Địa Chỉ'] || don?.['Địa Chỉ Giao Nhận'] || '';
+    $('hsGhiChu').value = don?.['Ghi Chú'] || (don?.['Mã Đơn Hàng'] ? `Mã đơn: ${don['Mã Đơn Hàng']}` : '');
+
+    const tenCuoi = String(nvNhan).trim().toLowerCase().split(/\s+/).pop();
+    const goiY = ['Hi', 'Thắng', 'Nguyên'].find(t => t.toLowerCase() === tenCuoi) || 'Hi';
+    $('hsNguoiNhanDau').value = goiY;
+    $('hsNguoiNhanChips').querySelectorAll('[data-hs-receiver]').forEach(btn => {
+      btn.classList.toggle('dang-chon', btn.dataset.hsReceiver === goiY);
+    });
+
+    moSheet('sheetNopHoSo');
+  }
+
+  async function luuNopHoSo() {
+    const tenCongTy = $('hsTenCongTy').value.trim();
+    const ngayNhan = chuyenNgayIsoSangVn($('hsNgayNhan').value);
+    const ngayNop = chuyenNgayIsoSangVn($('hsNgayNop').value);
+    if (!ngayNhan) return hienThongBao('Vui lòng chọn ngày nhận', 'loi');
+    if (!tenCongTy) return hienThongBao('Vui lòng nhập tên công ty', 'loi');
+
+    const btn = $('btnLuuNopHoSo');
+    btn.disabled = true;
+    btn.textContent = 'Đang nộp...';
+    try {
+      const body = {
+        data: {
+          'NGÀY NHẬN': ngayNhan,
+          'TÊN NHÂN VIÊN NHẬN': $('hsNvNhan').value.trim(),
+          MST: $('hsMst').value.trim(),
+          'TÊN CÔNG TY': tenCongTy,
+          'LOẠI': $('hsLoai').value.trim(),
+          NCC: $('hsNcc').value.trim(),
+          'TÌNH TRẠNG HỒ SƠ': $('hsTinhTrang').value,
+          'HĐ/ Phiếu ĐK': $('hsGiayHd').checked ? 'Có' : '',
+          'Giấy XN/ BBBG': $('hsGiayXn').checked ? 'Có' : '',
+          'ĐKKD': $('hsGiayDkkd').checked ? 'Có' : '',
+          'CMND': $('hsGiayCmnd').checked ? 'Có' : '',
+          'NGƯỜI GỬI': $('hsNguoiGui').value.trim(),
+          'SDT NGƯỜI GỪI': $('hsSdtNguoiGui').value.trim(),
+          'ĐỊA CHỈ': $('hsDiaChi').value.trim(),
+          'Nơi Nộp': $('hsNoiNop').value.trim(),
+          'Ngày Nộp': ngayNop,
+          'GHI CHÚ': $('hsGhiChu').value.trim()
+        },
+        nguoiNhanDauTien: $('hsNguoiNhanDau').value || 'Hi',
+        ...(hsDinhKemTam ? { dinhKem: hsDinhKemTam } : {})
+      };
+      const res = await goiApi('/api/hoso', { method: 'POST', body });
+      dongSheet('sheetNopHoSo');
+      hienThongBao(`Đã tạo hồ sơ ${res.data?.ID || ''}`, 'thanh-cong');
+      window.MobileHoSo?.lamMoiNeuDangMo();
+    } catch (loi) {
+      hienThongBao(loi.message, 'loi');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Nộp hồ sơ';
+    }
+  }
+
+  function lamMoiSauHanhDongGoku(loaiHanhDong) {
+    if (loaiHanhDong === 'create_order' || loaiHanhDong === 'update_order') {
+      if (trangThai.tabHienTai === 'don-hang') taiDanhSachDon();
+      if (trangThai.tabHienTai === 'tong-quan') taiBangDieuKhien();
+    } else if (loaiHanhDong === 'upload_unc') {
+      if (duocXemUnc()) capNhatBadgeUnc();
+      if (trangThai.tabHienTai === 'unc') taiDanhSachUnc();
+    } else if (loaiHanhDong === 'create_giao_nhan' || loaiHanhDong === 'advance_giao_nhan') {
+      const sheetGn = $('sheetGiaoNhan');
+      if (sheetGn && !sheetGn.hidden) taiDanhSachGiaoNhan();
+    } else if (loaiHanhDong === 'create_hoso' || loaiHanhDong === 'advance_hoso') {
+      window.MobileHoSo?.lamMoiNeuDangMo();
+    }
+  }
+
+  window.MobileAppBridge = {
+    goiApi,
+    layNguoiDung: () => trangThai.nguoiDung,
+    moSheet,
+    dongSheet,
+    hienThongBao,
+    moLightbox,
+    moNopHoSoTuDon,
+    lamMoiSauHanhDongGoku
+  };
 
   ganSuKien();
   khoiTaoUngDung();

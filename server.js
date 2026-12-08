@@ -164,6 +164,11 @@ app.get('/mobile/manifest.json', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'mobile-manifest.json'));
 });
 
+app.get('/mobile/sw.js', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'public', 'mobile-sw.js'));
+});
+
 const phienBanUngDung = require('./package.json').version || '1.0.0';
 
 app.get('/api/version', (req, res) => {
@@ -5322,7 +5327,8 @@ app.get('/api/support-logs', requireAuth, requirePermission('view_orders'), asyn
   try {
     const mst = String(req.query.mst || '').replace(/\D/g, '');
     if (!mst) return res.status(400).json({ success: false, message: 'Thiếu MST để tra cứu lịch sử hỗ trợ.' });
-    const logs = await SupportLog.find({ mst }).sort({ createdAt: 1 }).lean();
+    const mstVariants = [...new Set([mst, mst.replace(/^0+/, '')].filter(Boolean))];
+    const logs = await SupportLog.find({ mst: { $in: mstVariants } }).sort({ createdAt: 1 }).lean();
     const allCodes = await SupportLog.find({ supportCode: /^HT\d+$/ }).select('supportCode').lean();
     let nextNumber = allCodes.reduce((max, item) => Math.max(max, Number(String(item.supportCode).replace(/\D/g, '')) || 0), 0) + 1;
     for (const log of logs) {

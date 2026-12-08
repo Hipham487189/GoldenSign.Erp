@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="GS Đơn Hàng">
+  <meta name="apple-mobile-web-app-title" content="Golden Sign ERP">
   <meta name="theme-color" content="#064E3B">
-  <title>GS Đơn Hàng - Mobile</title>
+  <title>Golden Sign ERP - Mobile</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -25,8 +25,8 @@
       <div class="dang-nhap-logo">
         <img src="/public/img/goldensign-logo.png" alt="GoldenSign">
       </div>
-      <h1>GS Đơn Hàng</h1>
-      <p class="dang-nhap-mo-ta">Không gian quản lý di động GoldenSign</p>
+      <h1>Golden Sign ERP</h1>
+      <p class="dang-nhap-phien-ban">Phiên bản <span id="dnPhienBan">v1.0.79</span></p>
 
       <form id="formDangNhap" class="form-dang-nhap">
         <label class="truong-nhap">
@@ -35,7 +35,21 @@
         </label>
         <label class="truong-nhap">
           <span>Mật khẩu</span>
-          <input id="inpMatKhau" type="password" autocomplete="current-password" required placeholder="Nhập mật khẩu">
+          <div class="o-mat-khau-wrap">
+            <input id="inpMatKhau" type="password" autocomplete="current-password" required placeholder="Nhập mật khẩu">
+            <button id="btnXemMatKhau" type="button" class="nut-xem-mat-khau" aria-label="Hiện mật khẩu" aria-pressed="false">
+              <svg class="icon-mat-mo" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+              <svg class="icon-mat-dong" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" hidden>
+                <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>
+              </svg>
+            </button>
+          </div>
+        </label>
+        <label class="dong-ghi-nho">
+          <input id="chkGhiNhoTaiKhoan" type="checkbox">
+          <span>Ghi nhớ tên đăng nhập</span>
         </label>
         <div id="loiDangNhap" class="hop-loi" hidden></div>
         <button id="btnDangNhap" type="submit" class="nut nut-chinh nut-rong">Đăng nhập</button>
@@ -60,6 +74,27 @@
         </div>
       </div>
       <div class="thanh-tren-phai">
+        <button id="btnMoGiaoNhan" type="button" class="nut-icon" title="Giao nhận" aria-label="Giao nhận">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>
+          </svg>
+        </button>
+        <button id="btnMoHoSo" type="button" class="nut-icon" title="Hồ sơ" aria-label="Hồ sơ" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>
+          </svg>
+        </button>
+        <button id="btnMoTraCuuToanHeThong" type="button" class="nut-icon" title="Tra cứu toàn hệ thống" aria-label="Tra cứu toàn hệ thống">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+        </button>
+        <button id="btnMoThongBao" type="button" class="nut-icon nut-chuong" title="Thông báo" aria-label="Thông báo" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+          </svg>
+          <span id="badgeThongBaoHeader" class="badge-header" hidden>0</span>
+        </button>
         <button id="btnLamMoi" type="button" class="nut-icon" title="Làm mới" aria-label="Làm mới">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
@@ -69,8 +104,73 @@
     </header>
 
     <main class="noi-dung-chinh">
-      <!-- TAB 1: ĐƠN HÀNG -->
-      <section id="manDonHang" class="man-hinh">
+      <!-- TAB 1: TỔNG QUAN (BẢNG ĐIỀU KHIỂN) -->
+      <section id="manTongQuan" class="man-hinh">
+        <div class="hang-giua khoang-duoi">
+          <div>
+            <strong id="dbLoiChao" style="color:var(--mau-chinh);font-size:15px;">Tổng quan hoạt động</strong>
+            <div id="dbCapNhatLuc" class="phu-de">Đang tải số liệu...</div>
+          </div>
+        </div>
+
+        <div class="thanh-buoc thanh-buoc-4" id="dbSubTabs">
+          <button type="button" class="buoc-tab dang-chon" data-db-tab="day">Hôm nay</button>
+          <button type="button" class="buoc-tab" data-db-tab="month">Tháng</button>
+          <button type="button" class="buoc-tab" data-db-tab="quarter">Quý</button>
+          <button type="button" class="buoc-tab" data-db-tab="year">Năm</button>
+        </div>
+
+        <div id="dbBoLocThoiGian" class="db-bo-loc-row" hidden>
+          <select id="dbNam" aria-label="Chọn năm"></select>
+          <select id="dbThang" aria-label="Chọn tháng" hidden>
+            <option value="1">Tháng 1</option><option value="2">Tháng 2</option><option value="3">Tháng 3</option>
+            <option value="4">Tháng 4</option><option value="5">Tháng 5</option><option value="6">Tháng 6</option>
+            <option value="7">Tháng 7</option><option value="8">Tháng 8</option><option value="9">Tháng 9</option>
+            <option value="10">Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+          </select>
+          <select id="dbQuy" aria-label="Chọn quý" hidden>
+            <option value="1">Quý 1 (T1–T3)</option>
+            <option value="2">Quý 2 (T4–T6)</option>
+            <option value="3">Quý 3 (T7–T9)</option>
+            <option value="4">Quý 4 (T10–T12)</option>
+          </select>
+        </div>
+
+        <div id="dbKpiChinh" class="luoi-chi-so-cn"></div>
+
+        <div id="dbTrangThai" class="the-trang khoang-duoi"></div>
+        <div id="dbBieuDo" class="the-trang khoang-duoi"></div>
+        <div id="dbTopNcc" class="the-trang khoang-duoi"></div>
+
+        <button id="btnShortcutGiaoNhan" type="button" class="the-trang khoang-duoi hang-giua" style="width:100%;cursor:pointer;text-align:left;">
+          <span style="display:flex;align-items:center;gap:10px;">
+            <span style="width:36px;height:36px;border-radius:11px;background:var(--mau-ngoc-nhat);color:var(--mau-chinh);display:inline-flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+            </span>
+            <span>
+              <strong style="color:var(--mau-chinh);display:block;font-size:14.5px;">Giao nhận &amp; Chuyển phát nhanh</strong>
+              <span class="phu-de">Tra cứu, tạo phiếu &amp; cập nhật trạng thái giao</span>
+            </span>
+          </span>
+          <span class="mui-ten">›</span>
+        </button>
+
+        <button id="btnShortcutHoSo" type="button" class="the-trang khoang-duoi hang-giua" style="width:100%;cursor:pointer;text-align:left;" hidden>
+          <span style="display:flex;align-items:center;gap:10px;">
+            <span style="width:36px;height:36px;border-radius:11px;background:var(--mau-vang-nhat);color:var(--mau-vang-dam);display:inline-flex;align-items:center;justify-content:center;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+            </span>
+            <span>
+              <strong style="color:var(--mau-chinh);display:block;font-size:14.5px;">Hồ sơ &amp; Quy trình nộp</strong>
+              <span class="phu-de">Tra cứu, nộp mới &amp; chuyển bước hồ sơ</span>
+            </span>
+          </span>
+          <span class="mui-ten">›</span>
+        </button>
+      </section>
+
+      <!-- TAB 2: ĐƠN HÀNG -->
+      <section id="manDonHang" class="man-hinh" hidden>
         <div class="thanh-tim-kiem-wrap">
           <div class="o-tim-kiem">
             <span class="bieu-tuong-tim" aria-hidden="true">
@@ -131,11 +231,17 @@
                 <button id="btnTraCuuMst" type="button" class="nut nut-vang">Tra cứu</button>
               </div>
               <div id="ketQuaTraCuuMst" class="ghi-chu-nho"></div>
+              <div id="badgeTrangThaiCty" class="badge-mst-wrap" hidden></div>
 
-              <label class="truong-nhap">
+              <div class="truong-nhap">
                 <span>Tên khách hàng *</span>
-                <input id="tdTenKh" type="text" required placeholder="Họ tên người liên hệ">
-              </label>
+                <input id="tdCustomerId" type="hidden">
+                <input id="tdTenKh" type="hidden">
+                <button id="btnChonKhachHang" type="button" class="nut-chon-truong">
+                  <span id="nhanKhachHangChon" class="nut-chon-chu chua-chon">Chọn hoặc thêm khách hàng mới...</span>
+                  <span class="mui-ten">›</span>
+                </button>
+              </div>
               <label class="truong-nhap">
                 <span>Tên công ty</span>
                 <input id="tdTenCongTy" type="text" placeholder="Tên doanh nghiệp">
@@ -152,13 +258,14 @@
                 <span>Địa chỉ giao nhận / Công ty</span>
                 <input id="tdDiaChi" type="text" placeholder="Địa chỉ giao nhận">
               </label>
-              <label class="truong-nhap">
+              <div class="truong-nhap">
                 <span>Nhân viên đăng ký *</span>
-                <div class="o-goi-y-wrap">
-                  <input id="tdNhanVien" type="text" placeholder="Tìm hoặc chọn nhân viên..." autocomplete="off">
-                  <div id="goiYNhanVien" class="danh-sach-goi-y" hidden></div>
-                </div>
-              </label>
+                <input id="tdNhanVien" type="hidden">
+                <button id="btnChonNhanVien" type="button" class="nut-chon-truong">
+                  <span id="nhanNhanVienChon" class="nut-chon-chu chua-chon">Chọn nhân viên đăng ký...</span>
+                  <span class="mui-ten">›</span>
+                </button>
+              </div>
             </div>
             <button type="button" class="nut nut-chinh nut-rong" data-next-step="2">Tiếp tục: Chọn sản phẩm ›</button>
           </div>
@@ -228,8 +335,8 @@
               <label class="truong-nhap">
                 <span>Tình trạng đơn</span>
                 <select id="tdTinhTrang">
+                  <option value="Soạn Hồ Sơ" selected>Soạn Hồ Sơ</option>
                   <option value="MỚI">MỚI</option>
-                  <option value="Soạn Hồ Sơ">Soạn Hồ Sơ</option>
                   <option value="Đã Kích Hoạt">Đã Kích Hoạt</option>
                 </select>
               </label>
@@ -391,23 +498,37 @@
       </section>
     </main>
 
-    <!-- THANH MENU ĐÁY (FLOATING DOCK) -->
+    <!-- NÚT CHAT GOKU AI NỔI (FAB TRÁI) -->
+    <button id="fabGokuAi" type="button" class="fab-goku-ai" title="Chat với Goku AI" aria-label="Chat với Goku AI">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+      </svg>
+    </button>
+
+    <!-- NÚT TẠO ĐƠN NỔI (FAB) -->
+    <button id="fabTaoDon" type="button" class="fab-tao-don" title="Tạo đơn mới" aria-label="Tạo đơn mới" hidden>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 5v14"/><path d="M5 12h14"/>
+      </svg>
+    </button>
+
+    <!-- THANH MENU ĐÁY (FLOATING DOCK - 5 MỤC) -->
     <nav class="thanh-day" aria-label="Điều hướng chính">
-      <button type="button" class="tab-day dang-chon" data-tab="don-hang">
+      <button type="button" class="tab-day dang-chon" data-tab="tong-quan">
         <span class="tab-icon" aria-hidden="true">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>
+          </svg>
+        </span>
+        <span class="tab-nhan">Tổng quan</span>
+      </button>
+      <button type="button" class="tab-day" data-tab="don-hang">
+        <span class="tab-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>
           </svg>
         </span>
         <span class="tab-nhan">Đơn hàng</span>
-      </button>
-      <button type="button" class="tab-day" data-tab="tao-don" id="navTaoDon" hidden>
-        <span class="tab-icon" aria-hidden="true">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>
-          </svg>
-        </span>
-        <span class="tab-nhan">Tạo đơn</span>
       </button>
       <button type="button" class="tab-day" data-tab="cong-no" id="navCongNo" hidden>
         <span class="tab-icon" aria-hidden="true">
@@ -556,6 +677,73 @@
     </div>
   </div>
 
+  <!-- SHEET CHỌN / THÊM KHÁCH HÀNG -->
+  <div id="sheetChonKhachHang" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3>Khách hàng</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetChonKhachHang" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="sheet-than">
+        <div id="khPanelTim">
+          <div class="thanh-tim-kiem-wrap">
+            <div class="o-tim-kiem">
+              <span class="bieu-tuong-tim" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              </span>
+              <input id="inpTimKhachHang" type="search" placeholder="Tìm tên, SĐT, MST, mã KH...">
+            </div>
+            <button id="btnMoThemKhachMoi" type="button" class="nut nut-vang nut-nho" style="min-height:46px;white-space:nowrap;">+ Thêm mới</button>
+          </div>
+          <div id="danhSachKhachHang" class="danh-sach-the"></div>
+        </div>
+
+        <div id="khPanelThem" hidden>
+          <div class="hang-giua khoang-duoi">
+            <strong>Thêm khách hàng mới</strong>
+            <button id="btnQuayLaiTimKhach" type="button" class="nut nut-nho nut-phu">‹ Quay lại tìm</button>
+          </div>
+          <label class="truong-nhap"><span>Tên khách hàng *</span><input id="khmTen" type="text" placeholder="Họ tên người liên hệ"></label>
+          <label class="truong-nhap"><span>Số điện thoại</span><input id="khmSdt" type="tel" inputmode="tel" placeholder="Số điện thoại"></label>
+          <label class="truong-nhap"><span>Email</span><input id="khmEmail" type="email" inputmode="email" placeholder="Email"></label>
+          <label class="truong-nhap"><span>MST</span><input id="khmMst" type="text" inputmode="numeric" placeholder="Mã số thuế"></label>
+          <label class="truong-nhap"><span>Tên công ty</span><input id="khmCongTy" type="text" placeholder="Tên công ty"></label>
+          <label class="truong-nhap"><span>Địa chỉ giao nhận</span><input id="khmDiaChi" type="text" placeholder="Địa chỉ"></label>
+          <label class="truong-nhap">
+            <span>Nhân viên quản lý *</span>
+            <select id="khmNhanVienQl"></select>
+          </label>
+          <button id="btnLuuKhachHangMoi" type="button" class="nut nut-chinh nut-rong">Lưu &amp; Chọn khách hàng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET CHỌN NHÂN VIÊN ĐĂNG KÝ -->
+  <div id="sheetChonNhanVien" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3>Chọn nhân viên đăng ký</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetChonNhanVien" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="sheet-than">
+        <div class="o-tim-kiem khoang-duoi">
+          <span class="bieu-tuong-tim" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </span>
+          <input id="inpTimNhanVienSheet" type="search" placeholder="Tìm tên nhân viên...">
+        </div>
+        <div id="danhSachNhanVienSheet" class="danh-sach-the"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- SHEET CHỌN ĐƠN HÀNG ĐỂ GỬI UNC -->
   <div id="sheetChonDonUnc" class="lop-phu" hidden>
     <div class="sheet-day sheet-cao">
@@ -686,6 +874,435 @@
     </div>
   </div>
 
+  <!-- SHEET THÔNG BÁO (CHỈ XEM) -->
+  <div id="sheetThongBao" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3>Thông báo</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetThongBao" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="sheet-than">
+        <div id="hopBatPush" class="hop-bat-push" hidden>
+          <div>
+            <strong>Nhận thông báo trên iPhone</strong>
+            <div id="trangThaiPushText" class="phu-de">Bật để hiện thông báo &amp; số đỏ ngoài icon ứng dụng.</div>
+          </div>
+          <button id="btnBatThongBaoDay" type="button" class="nut nut-nho nut-vang">Bật ngay</button>
+        </div>
+
+        <div id="danhSachThongBao" class="danh-sach-the"></div>
+        <div id="phanTrangThongBao" class="phan-trang" hidden>
+          <button id="btnTbTruoc" type="button" class="nut nut-phu">‹ Trước</button>
+          <span id="nhanTrangTb" class="nhan-trang">Trang 1</span>
+          <button id="btnTbSau" type="button" class="nut nut-phu">Sau ›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET CHI TIẾT THÔNG BÁO -->
+  <div id="sheetChiTietThongBao" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3 id="ctTbTieuDe">Chi tiết thông báo</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetChiTietThongBao" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="ctTbNoiDung" class="sheet-than"></div>
+    </div>
+  </div>
+
+  <!-- SHEET TRA CỨU TOÀN HỆ THỐNG -->
+  <div id="sheetTraCuuToanHeThong" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3>Tra cứu toàn hệ thống</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetTraCuuToanHeThong" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="sheet-than">
+        <div class="thanh-tim-kiem-wrap">
+          <div class="o-tim-kiem">
+            <span class="bieu-tuong-tim" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </span>
+            <input id="inpTraCuuHeThong" type="search" placeholder="MST, tên công ty, tên KH, SĐT, mã đơn..." enterkeyhint="search">
+          </div>
+          <button id="btnThucHienTraCuu" type="button" class="nut nut-chinh nut-nho" style="min-height:46px;white-space:nowrap;">Tra cứu</button>
+        </div>
+
+        <div id="ketQuaTraCuuHeThong">
+          <div class="trang-thai-rong">Nhập tối thiểu 2 ký tự (MST, tên công ty, tên KH, SĐT hoặc mã đơn) để tra cứu toàn hệ thống.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET DANH SÁCH GIAO NHẬN -->
+  <div id="sheetGiaoNhan" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3>Giao nhận</h3>
+        <div class="hang-nut-nho">
+          <button id="btnMoTaoGiaoNhan" type="button" class="nut nut-nho nut-vang" hidden>+ Tạo phiếu</button>
+          <button type="button" class="nut-dong" data-close-sheet="sheetGiaoNhan" aria-label="Đóng">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="sheet-than">
+        <div class="thanh-tim-kiem-wrap">
+          <div class="o-tim-kiem">
+            <span class="bieu-tuong-tim" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </span>
+            <input id="inpTimGiaoNhan" type="search" placeholder="Tìm ID, MST, công ty, khách hàng..." enterkeyhint="search">
+          </div>
+        </div>
+        <label class="truong-nhap">
+          <select id="locTrangThaiGn"><option value="">Tất cả trạng thái</option></select>
+        </label>
+        <div id="danhSachGiaoNhan" class="danh-sach-the"></div>
+        <div id="phanTrangGn" class="phan-trang" hidden>
+          <button id="btnGnTruoc" type="button" class="nut nut-phu">‹ Trước</button>
+          <span id="nhanTrangGn" class="nhan-trang">Trang 1</span>
+          <button id="btnGnSau" type="button" class="nut nut-phu">Sau ›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET CHI TIẾT & QUY TRÌNH GIAO NHẬN -->
+  <div id="sheetChiTietGiaoNhan" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3 id="ctGnTieuDe">Chi tiết giao nhận</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetChiTietGiaoNhan" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="ctGnNoiDung" class="sheet-than"></div>
+    </div>
+  </div>
+
+  <!-- SHEET TẠO PHIẾU GIAO NHẬN -->
+  <div id="sheetTaoGiaoNhan" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3>Tạo phiếu giao nhận</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetTaoGiaoNhan" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="formTaoGiaoNhan" class="sheet-than">
+        <label class="truong-nhap"><span>Ngày gửi *</span><input id="gnTaoNgayGui" type="date" required></label>
+        <div class="hang-mst">
+          <label class="truong-nhap"><span>MST</span><input id="gnTaoMst" type="text" inputmode="numeric" placeholder="Nhập MST"></label>
+          <button id="btnTraCuuMstGn" type="button" class="nut nut-vang">Tra cứu</button>
+        </div>
+        <label class="truong-nhap"><span>Tên công ty</span><input id="gnTaoCongTy" type="text" placeholder="Tên công ty"></label>
+        <label class="truong-nhap"><span>Tên khách hàng *</span><input id="gnTaoKhachHang" type="text" placeholder="Họ tên người nhận / liên hệ"></label>
+        <label class="truong-nhap"><span>Số điện thoại</span><input id="gnTaoSdt" type="tel" inputmode="tel" placeholder="Số điện thoại"></label>
+        <label class="truong-nhap"><span>Địa chỉ người nhận *</span><input id="gnTaoDiaChi" type="text" required placeholder="Địa chỉ giao nhận"></label>
+        <label class="truong-nhap"><span>Loại công việc</span><input id="gnTaoLoaiCv" type="text" placeholder="VD: Giao Token, Giao Hóa đơn, Thu HS..."></label>
+        <label class="truong-nhap"><span>Mục đích CPN</span><input id="gnTaoMucDich" type="text" placeholder="Mục đích chuyển phát"></label>
+        <label class="truong-nhap"><span>Đơn vị CPN</span><input id="gnTaoDonViCpn" type="text" placeholder="VD: ViettelPost, Grab, NV giao..."></label>
+        <label class="truong-nhap"><span>Số Bill</span><input id="gnTaoSoBill" type="text" placeholder="Mã vận đơn / Số Bill"></label>
+        <label class="truong-nhap"><span>Nhân viên thực hiện</span><input id="gnTaoNvThucHien" type="text" placeholder="Tên nhân viên giao"></label>
+        <label class="truong-nhap"><span>Chi phí</span><input id="gnTaoChiPhi" type="number" inputmode="numeric" min="0" placeholder="0"></label>
+        <label class="truong-nhap"><span>Ghi chú nhu cầu khách hàng</span><textarea id="gnTaoGhiChu" rows="2" maxlength="1000"></textarea></label>
+        <div class="truong-nhap">
+          <span>Ảnh / Tệp đính kèm (phiếu giao / Bill)</span>
+          <label class="nut nut-vang nut-rong">
+            Chụp / Chọn ảnh đính kèm
+            <input id="gnTaoFileInput" type="file" accept="image/*,.pdf" hidden>
+          </label>
+          <div id="gnTaoFileTen" class="ghi-chu-nho" style="margin-top:6px;"></div>
+        </div>
+      </form>
+      <div class="sheet-chan hang-2-nut">
+        <button type="button" class="nut nut-phu" data-close-sheet="sheetTaoGiaoNhan">Hủy</button>
+        <button id="btnLuuTaoGiaoNhan" type="button" class="nut nut-chinh">Tạo phiếu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET SỬA & ĐÍNH KÈM ẢNH PHIẾU GIAO NHẬN -->
+  <div id="sheetSuaGiaoNhan" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3 id="gnSuaTieuDe">Sửa phiếu giao nhận</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetSuaGiaoNhan" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="formSuaGiaoNhan" class="sheet-than">
+        <label class="truong-nhap"><span>Số Bill</span><input id="gnSuaSoBill" type="text" placeholder="Mã vận đơn / Số Bill"></label>
+        <label class="truong-nhap"><span>Đơn vị CPN</span><input id="gnSuaDonViCpn" type="text" placeholder="ViettelPost, Grab, NV giao..."></label>
+        <label class="truong-nhap"><span>Chi phí</span><input id="gnSuaChiPhi" type="number" inputmode="numeric" min="0"></label>
+        <label class="truong-nhap"><span>Nhân viên thực hiện</span><input id="gnSuaNvThucHien" type="text"></label>
+        <label class="truong-nhap"><span>Tên công ty</span><input id="gnSuaCongTy" type="text"></label>
+        <label class="truong-nhap"><span>Tên khách hàng</span><input id="gnSuaKhachHang" type="text"></label>
+        <label class="truong-nhap"><span>Số điện thoại</span><input id="gnSuaSdt" type="tel" inputmode="tel"></label>
+        <label class="truong-nhap"><span>Địa chỉ người nhận</span><input id="gnSuaDiaChi" type="text"></label>
+        <label class="truong-nhap"><span>Loại công việc</span><input id="gnSuaLoaiCv" type="text"></label>
+        <label class="truong-nhap"><span>Mục đích CPN</span><input id="gnSuaMucDich" type="text"></label>
+        <label class="truong-nhap"><span>Ghi chú nhu cầu khách hàng</span><textarea id="gnSuaGhiChuKh" rows="2" maxlength="1000"></textarea></label>
+        <label class="truong-nhap"><span>Ghi chú CPN</span><textarea id="gnSuaGhiChuCpn" rows="2" maxlength="1000"></textarea></label>
+
+        <div class="hop-chon-anh-unc">
+          <label class="nut nut-vang nut-rong">
+            Chụp / Chọn ảnh đính kèm mới
+            <input id="gnSuaFileInput" type="file" accept="image/*,.pdf" hidden>
+          </label>
+          <div id="gnSuaFileTen" class="ghi-chu-nho"></div>
+          <div id="gnSuaPreviewWrap" class="unc-preview-wrap" hidden>
+            <img id="gnSuaPreviewImg" alt="Xem trước ảnh giao nhận">
+          </div>
+        </div>
+      </form>
+      <div class="sheet-chan hang-2-nut">
+        <button type="button" class="nut nut-phu" data-close-sheet="sheetSuaGiaoNhan">Hủy</button>
+        <button id="btnLuuSuaGiaoNhan" type="button" class="nut nut-chinh">Lưu thay đổi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET DANH SÁCH HỒ SƠ -->
+  <div id="sheetHoSo" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3>Hồ sơ</h3>
+        <div class="hang-nut-nho">
+          <button id="btnMoTaoHoSoMoi" type="button" class="nut nut-nho nut-vang" hidden>+ Tạo HS</button>
+          <button type="button" class="nut-dong" data-close-sheet="sheetHoSo" aria-label="Đóng">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="sheet-than">
+        <div class="thanh-tim-kiem-wrap">
+          <div class="o-tim-kiem">
+            <span class="bieu-tuong-tim" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </span>
+            <input id="inpTimHoSo" type="search" placeholder="Tìm mã HS, MST, tên công ty..." enterkeyhint="search">
+          </div>
+        </div>
+        <div class="hang-chip khoang-duoi" id="chipChangHoSo">
+          <button type="button" class="chip dang-chon" data-stage="">Tất cả</button>
+          <button type="button" class="chip" data-stage="khach_hang">Khách hàng</button>
+          <button type="button" class="chip" data-stage="hi_nhan">Hi nhận</button>
+          <button type="button" class="chip" data-stage="xu_ly_noi_bo">Xử lý nội bộ</button>
+          <button type="button" class="chip" data-stage="nop_ncc">Đã nộp NCC</button>
+        </div>
+        <div id="thongTinDanhSachHoSo" class="thong-tin-danh-sach"></div>
+        <div id="danhSachHoSo" class="danh-sach-the"></div>
+        <div id="phanTrangHoSo" class="phan-trang" hidden>
+          <button id="btnHsTruoc" type="button" class="nut nut-phu">‹ Trước</button>
+          <span id="nhanTrangHoSo" class="nhan-trang">Trang 1</span>
+          <button id="btnHsSau" type="button" class="nut nut-phu">Sau ›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET CHI TIẾT & QUY TRÌNH HỒ SƠ -->
+  <div id="sheetChiTietHoSo" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3 id="ctHsTieuDe">Chi tiết hồ sơ</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetChiTietHoSo" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="ctHsNoiDung" class="sheet-than"></div>
+    </div>
+  </div>
+
+  <!-- SHEET SỬA HỒ SƠ (ADMIN) -->
+  <div id="sheetSuaHoSo" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3 id="hsSuaTieuDe">Sửa hồ sơ</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetSuaHoSo" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="formSuaHoSo" class="sheet-than">
+        <label class="truong-nhap"><span>Ngày nhận *</span><input id="hsSuaNgayNhan" type="date" required></label>
+        <label class="truong-nhap"><span>Nhân viên nhận</span><input id="hsSuaNvNhan" type="text"></label>
+        <label class="truong-nhap"><span>MST</span><input id="hsSuaMst" type="text" inputmode="numeric"></label>
+        <label class="truong-nhap"><span>Tên công ty *</span><input id="hsSuaTenCongTy" type="text" required></label>
+        <label class="truong-nhap"><span>Loại sản phẩm</span><input id="hsSuaLoai" type="text"></label>
+        <label class="truong-nhap"><span>NCC</span><input id="hsSuaNcc" type="text"></label>
+        <label class="truong-nhap">
+          <span>Tình trạng hồ sơ</span>
+          <select id="hsSuaTinhTrang">
+            <option value="">-- Chọn tình trạng --</option>
+            <option value="Đủ hồ sơ">Đủ hồ sơ</option>
+            <option value="Chờ bổ sung">Chờ bổ sung</option>
+            <option value="Đã nộp NCC">Đã nộp NCC</option>
+          </select>
+        </label>
+        <div class="truong-nhap">
+          <span>Giấy tờ kèm theo</span>
+          <div class="luoi-checkbox-hs">
+            <label class="dong-checkbox"><input id="hsSuaGiayHd" type="checkbox"><span>HĐ/ Phiếu ĐK</span></label>
+            <label class="dong-checkbox"><input id="hsSuaGiayXn" type="checkbox"><span>Giấy XN/ BBBG</span></label>
+            <label class="dong-checkbox"><input id="hsSuaGiayDkkd" type="checkbox"><span>ĐKKD</span></label>
+            <label class="dong-checkbox"><input id="hsSuaGiayCmnd" type="checkbox"><span>CMND / CCCD</span></label>
+          </div>
+        </div>
+        <label class="truong-nhap"><span>Người gửi</span><input id="hsSuaNguoiGui" type="text"></label>
+        <label class="truong-nhap"><span>SĐT người gửi</span><input id="hsSuaSdtNguoiGui" type="tel" inputmode="tel"></label>
+        <label class="truong-nhap"><span>Địa chỉ</span><input id="hsSuaDiaChi" type="text"></label>
+        <label class="truong-nhap"><span>Nơi nộp</span><input id="hsSuaNoiNop" type="text"></label>
+        <label class="truong-nhap"><span>Ngày nộp</span><input id="hsSuaNgayNop" type="date"></label>
+        <label class="truong-nhap"><span>Ghi chú</span><textarea id="hsSuaGhiChu" rows="2" maxlength="1000"></textarea></label>
+      </form>
+      <div class="sheet-chan hang-2-nut">
+        <button type="button" class="nut nut-phu" data-close-sheet="sheetSuaHoSo">Hủy</button>
+        <button id="btnLuuSuaHoSo" type="button" class="nut nut-chinh">Lưu thay đổi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET NỘP HỒ SƠ TỪ ĐƠN HÀNG -->
+  <div id="sheetNopHoSo" class="lop-phu" hidden>
+    <div class="sheet-day sheet-cao">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <h3>Nộp hồ sơ</h3>
+        <button type="button" class="nut-dong" data-close-sheet="sheetNopHoSo" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <form id="formNopHoSo" class="sheet-than">
+        <div id="hsBannerTuDong" class="the-tom-tat"></div>
+
+        <div class="truong-nhap">
+          <span>Người nhận đầu tiên</span>
+          <input id="hsNguoiNhanDau" type="hidden" value="Hi">
+          <div id="hsNguoiNhanChips" class="hang-chip" style="margin-top:4px;">
+            <button type="button" class="chip dang-chon" data-hs-receiver="Hi">Hi</button>
+            <button type="button" class="chip" data-hs-receiver="Thắng">Thắng</button>
+            <button type="button" class="chip" data-hs-receiver="Nguyên">Nguyên</button>
+          </div>
+        </div>
+
+        <label class="truong-nhap"><span>Ngày nhận *</span><input id="hsNgayNhan" type="date" required></label>
+        <label class="truong-nhap"><span>Nhân viên nhận</span><input id="hsNvNhan" type="text" placeholder="Tên nhân viên nhận"></label>
+        <label class="truong-nhap"><span>MST</span><input id="hsMst" type="text" inputmode="numeric" placeholder="Mã số thuế"></label>
+        <label class="truong-nhap"><span>Tên công ty *</span><input id="hsTenCongTy" type="text" required placeholder="Tên công ty"></label>
+        <label class="truong-nhap"><span>Loại sản phẩm</span><input id="hsLoai" type="text" placeholder="Chữ ký số, Hóa đơn..."></label>
+        <label class="truong-nhap"><span>NCC</span><input id="hsNcc" type="text" placeholder="VIETTEL, VINA, BKAV..."></label>
+        <label class="truong-nhap">
+          <span>Tình trạng hồ sơ</span>
+          <select id="hsTinhTrang">
+            <option value="">-- Chọn tình trạng --</option>
+            <option value="Đủ hồ sơ">Đủ hồ sơ</option>
+            <option value="Chờ bổ sung">Chờ bổ sung</option>
+            <option value="Đã nộp NCC">Đã nộp NCC</option>
+          </select>
+        </label>
+
+        <div class="truong-nhap">
+          <span>Giấy tờ kèm theo</span>
+          <div class="luoi-checkbox-hs">
+            <label class="dong-checkbox"><input id="hsGiayHd" type="checkbox"><span>HĐ/ Phiếu ĐK</span></label>
+            <label class="dong-checkbox"><input id="hsGiayXn" type="checkbox"><span>Giấy XN/ BBBG</span></label>
+            <label class="dong-checkbox"><input id="hsGiayDkkd" type="checkbox"><span>ĐKKD</span></label>
+            <label class="dong-checkbox"><input id="hsGiayCmnd" type="checkbox"><span>CMND / CCCD</span></label>
+          </div>
+        </div>
+
+        <label class="truong-nhap"><span>Người gửi</span><input id="hsNguoiGui" type="text" placeholder="Tên khách hàng / người gửi"></label>
+        <label class="truong-nhap"><span>SĐT người gửi</span><input id="hsSdtNguoiGui" type="tel" inputmode="tel" placeholder="Số điện thoại"></label>
+        <label class="truong-nhap"><span>Địa chỉ</span><input id="hsDiaChi" type="text" placeholder="Địa chỉ công ty / giao nhận"></label>
+        <label class="truong-nhap"><span>Nơi nộp</span><input id="hsNoiNop" type="text" placeholder="VD: NCC, Bưu điện..."></label>
+        <label class="truong-nhap"><span>Ngày nộp</span><input id="hsNgayNop" type="date"></label>
+        <label class="truong-nhap"><span>Ghi chú</span><textarea id="hsGhiChu" rows="2" maxlength="1000"></textarea></label>
+
+        <div class="hop-chon-anh-unc">
+          <label class="nut nut-vang nut-rong">
+            Chụp / Chọn ảnh hoặc PDF hồ sơ
+            <input id="hsFileInput" type="file" accept="image/*,.pdf" hidden>
+          </label>
+          <div id="hsFileTen" class="ghi-chu-nho"></div>
+        </div>
+      </form>
+      <div class="sheet-chan hang-2-nut">
+        <button type="button" class="nut nut-phu" data-close-sheet="sheetNopHoSo">Hủy</button>
+        <button id="btnLuuNopHoSo" type="button" class="nut nut-chinh">Nộp hồ sơ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET CHAT GOKU AI -->
+  <div id="sheetGokuChat" class="lop-phu" hidden>
+    <div class="sheet-day sheet-goku">
+      <div class="sheet-handle"></div>
+      <div class="sheet-dau">
+        <div class="goku-header-info">
+          <span class="goku-avatar-nho" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+          </span>
+          <div>
+            <h3>Goku AI</h3>
+            <p class="phu-de">Trợ lý nghiệp vụ Golden Sign</p>
+          </div>
+        </div>
+        <div class="hang-nut-nho">
+          <button id="btnGokuLamMoi" type="button" class="nut nut-nho nut-phu">Làm mới</button>
+          <button type="button" class="nut-dong" data-close-sheet="sheetGokuChat" aria-label="Đóng">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="gokuChatBody" class="goku-chat-body"></div>
+
+      <div id="gokuAttachBar" class="goku-attach-bar" hidden>
+        <span id="gokuAttachName" class="goku-attach-name"></span>
+        <button id="btnGokuBoTep" type="button" class="goku-attach-clear" aria-label="Bỏ tệp đính kèm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="goku-input-bar">
+        <input id="gokuFileInput" type="file" accept="image/*,.pdf" hidden>
+        <button id="btnGokuDinhKem" type="button" class="goku-icon-btn" title="Đính kèm ảnh/PDF UNC" aria-label="Đính kèm ảnh hoặc PDF UNC">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+          </svg>
+        </button>
+        <textarea id="gokuChatInput" class="goku-input" rows="1" placeholder="Nhắn cho Goku AI..."></textarea>
+        <button id="btnGokuGui" type="button" class="goku-send-btn" title="Gửi tin nhắn" aria-label="Gửi tin nhắn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- LIGHTBOX XEM TỆP / ẢNH -->
   <div id="lightboxTep" class="lightbox" hidden>
     <div class="lightbox-dau">
@@ -702,5 +1319,7 @@
 
   <script src="/public/js/file-compressor.js"></script>
   <script src="/public/js/mobile-app.js"></script>
+  <script src="/public/js/mobile-goku.js"></script>
+  <script src="/public/js/mobile-hoso.js"></script>
 </body>
 </html>

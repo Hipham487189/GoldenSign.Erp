@@ -6,6 +6,16 @@ const User = require('../models/User');
 const { requirePermission, yeuCauCongCu } = require('../middleware/auth');
 const { dongBoChuyenPhatNhanh, layTinhTrangDongBo, chuanHoaNgay, taoBanGhi, taoMaGiaoNhan } = require('../services/chuyenPhatNhanhSheetSync');
 const { ghiSauCapNhat } = require('../services/nhatKyCongCu');
+const { luuTepNang, docTepNang, laThamChieuTep } = require('../services/fileStorageService');
+
+const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+function chuanHoaTepDinhKemTraVe(val) {
+  if (typeof val !== 'string') return '';
+  const s = val.trim();
+  if (!s) return '';
+  if (laThamChieuTep(s) || s.startsWith('data:')) return '__HAS_ATTACHMENT__';
+  return s;
+}
 
 const router = express.Router();
 const escapeRegex = giaTri => String(giaTri).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -90,6 +100,9 @@ router.get('/', requirePermission('view_orders'), async (req, res) => {
       .lean();
     const hasMore = items.length > limit;
     if (hasMore) items.pop();
+    items.forEach(item => {
+      if (item['ĐÍNH KÈM']) item['ĐÍNH KÈM'] = chuanHoaTepDinhKemTraVe(item['ĐÍNH KÈM']);
+    });
     res.json({ success: true, items, page, limit, hasMore });
   } catch (loi) {
     const status = loi.message === 'Tài khoản chưa được phân quyền.' ? 403 : 500;
@@ -192,6 +205,9 @@ router.get('/khach-hang-da-cap-nhat', ...quyenCapNhatKhachHang, async (req, res)
     const items = await Customer.aggregate(quyTrinh).allowDiskUse(true).option({ maxTimeMS: 15000 });
     const hasMore = items.length > limit;
     if (hasMore) items.pop();
+    items.forEach(item => {
+      if (item['ĐÍNH KÈM']) item['ĐÍNH KÈM'] = chuanHoaTepDinhKemTraVe(item['ĐÍNH KÈM']);
+    });
     res.json({ success: true, items, page, limit, hasMore });
   } catch (loi) {
     console.error('Lỗi tải khách hàng đã cập nhật:', loi.message);
@@ -212,6 +228,9 @@ router.get('/nhom-cap-nhat-khach-hang', ...quyenCapNhatKhachHang, async (req, re
       .collation({ locale: 'simple' }).allowDiskUse(true).option({ maxTimeMS: 15000 });
     const hasMore = items.length > limit;
     if (hasMore) items.pop();
+    items.forEach(item => {
+      if (item['ĐÍNH KÈM']) item['ĐÍNH KÈM'] = chuanHoaTepDinhKemTraVe(item['ĐÍNH KÈM']);
+    });
     res.json({ success: true, items, page, limit, hasMore });
   } catch (loi) {
     console.error('Lỗi tổng hợp gợi ý khách hàng:', loi.message);
@@ -258,6 +277,9 @@ router.get('/phieu-cap-nhat-khach-hang', ...quyenCapNhatKhachHang, async (req, r
       .sort({ ngayGuiDate: -1, _id: -1 }).skip((page - 1) * limit).limit(limit + 1).lean();
     const hasMore = items.length > limit;
     if (hasMore) items.pop();
+    items.forEach(item => {
+      if (item['ĐÍNH KÈM']) item['ĐÍNH KÈM'] = chuanHoaTepDinhKemTraVe(item['ĐÍNH KÈM']);
+    });
     res.json({ success: true, items, page, limit, hasMore });
   } catch (loi) {
     console.error('Lỗi tải phiếu để cập nhật khách hàng:', loi.message);
@@ -399,7 +421,15 @@ router.post('/', requirePermission('manage_orders'), async (req, res) => {
         ? String(giaTri).trim().slice(0, gioiHan)
         : '';
     };
-    const duLieu = Object.fromEntries(cacCot.map(cot => [cot, layGiaTri(cot, cot === 'ĐÍNH KÈM' ? 2000 : 1000)]));
+    const dinhKemRaw = typeof req.body?.['ĐÍNH KÈM'] === 'string' ? req.body['ĐÍNH KÈM'].trim() : '';
+    const laDataUrlDinhKem = dinhKemRaw.startsWith('data:');
+    if (laDataUrlDinhKem && Buffer.byteLength(dinhKemRaw, 'utf8') > MAX_ATTACHMENT_BYTES) {
+      return res.status(400).json({ success: false, message: 'Tệp đính kèm không được vượt quá 8MB.' });
+    }
+    const duLieu = Object.fromEntries(cacCot.map(cot => [
+      cot,
+      cot === 'ĐÍNH KÈM' && laDataUrlDinhKem ? '' : layGiaTri(cot, cot === 'ĐÍNH KÈM' ? 2000 : 1000)
+    ]));
     duLieu['TÊN NHÂN VIÊN'] = laPhamViCaNhan
       ? tenNhanVien
       : (duLieu['TÊN NHÂN VIÊN'] || tenNhanVien);
@@ -413,6 +443,13 @@ router.post('/', requirePermission('manage_orders'), async (req, res) => {
     let giaoNhan;
     for (let lan = 0; lan < 3; lan += 1) {
       duLieu.ID = await taoMaGiaoNhan();
+      if (laDataUrlDinhKem) {
+        duLieu['ĐÍNH KÈM'] = await luuTepNang({
+          dataUrl: dinhKemRaw,
+          fileName: `${duLieu.ID}-dinh-kem`,
+          prefix: 'giao-nhan'
+        });
+      }
       const banGhi = taoBanGhi(tieuDe, tieuDe.map(cot => duLieu[cot] || ''));
       try {
         giaoNhan = await ChuyenPhatNhanh.create({ ...banGhi, nguonTaoGiaoNhan: 'web' });
@@ -421,13 +458,93 @@ router.post('/', requirePermission('manage_orders'), async (req, res) => {
         if (loi.code !== 11000 || lan === 2) throw loi;
       }
     }
-    res.status(201).json({ success: true, data: giaoNhan });
+    const ketQua = giaoNhan.toObject();
+    if (ketQua['ĐÍNH KÈM']) ketQua['ĐÍNH KÈM'] = chuanHoaTepDinhKemTraVe(ketQua['ĐÍNH KÈM']);
+    res.status(201).json({ success: true, data: ketQua });
   } catch (loi) {
     console.error('Lỗi tạo giao nhận:', loi.message);
     res.status(loi.statusCode || (loi.code === 11000 ? 409 : 500)).json({
       success: false,
       message: loi.statusCode ? loi.message : (loi.code === 11000 ? 'Mã giao nhận đã tồn tại, vui lòng thử lại.' : 'Không thể tạo giao nhận.')
     });
+  }
+});
+
+router.get('/:id/attachment', requirePermission('view_orders'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã phiếu giao nhận không hợp lệ.' });
+    }
+    const boLocPhamVi = await layBoLocPhamVi(req);
+    const phieu = await ChuyenPhatNhanh.findOne({ $and: [boLocPhamVi, { _id: req.params.id }] })
+      .select({ 'ĐÍNH KÈM': 1 })
+      .lean();
+    const dinhKem = String(phieu?.['ĐÍNH KÈM'] || '').trim();
+    if (!dinhKem) {
+      return res.status(404).json({ success: false, message: 'Phiếu giao nhận chưa có tệp đính kèm.' });
+    }
+    if (/^https?:\/\//i.test(dinhKem)) {
+      return res.json({ success: true, data: { url: dinhKem } });
+    }
+    const tep = await docTepNang(dinhKem);
+    if (!tep?.dataUrl) {
+      return res.status(404).json({ success: false, message: 'Không thể đọc tệp đính kèm.' });
+    }
+    return res.json({ success: true, data: { dataUrl: tep.dataUrl, fileName: tep.fileName || 'dinh-kem' } });
+  } catch (loi) {
+    const status = loi.message === 'Tài khoản chưa được phân quyền.' ? 403 : 500;
+    return res.status(status).json({ success: false, message: loi.message || 'Không thể tải tệp đính kèm.' });
+  }
+});
+
+router.put('/:id', requirePermission('manage_orders'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã phiếu giao nhận không hợp lệ.' });
+    }
+    const boLocPhamVi = await layBoLocPhamVi(req);
+    const phieu = await ChuyenPhatNhanh.findOne({ $and: [boLocPhamVi, { _id: req.params.id }] });
+    if (!phieu) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu giao nhận.' });
+
+    const truongChoPhep = [
+      'SỐ  BILL', 'ĐƠN VỊ CPN', 'CHI PHÍ', 'ĐỊA CHỈ NGƯỜI NHẬN', 'SỐ ĐIỆN THOẠI',
+      'TÊN KHÁCH HÀNG', 'TÊN CÔNG TY', 'LOẠI CÔNG VIỆC', 'MỤC ĐÍCH CPN',
+      'Nhân Viên Thực Hiện', 'GHI CHÚ NHU CẦU KHÁCH HÀNG', 'GHI CHÚ\nCPN'
+    ];
+    for (const truong of truongChoPhep) {
+      if (!Object.prototype.hasOwnProperty.call(req.body || {}, truong)) continue;
+      const val = req.body[truong];
+      const str = typeof val === 'string' || typeof val === 'number' ? String(val).trim().slice(0, 1000) : '';
+      phieu.set(truong, str);
+      if (truong === 'Nhân Viên Thực Hiện') {
+        const chuan = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('vi').replace(/đ/g, 'd');
+        phieu.set('nhanVienThucHienTimKiem', chuan);
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, 'ĐÍNH KÈM')) {
+      const dk = typeof req.body['ĐÍNH KÈM'] === 'string' ? req.body['ĐÍNH KÈM'].trim() : '';
+      if (dk && dk !== '__HAS_ATTACHMENT__') {
+        if (dk.startsWith('data:')) {
+          if (Buffer.byteLength(dk, 'utf8') > MAX_ATTACHMENT_BYTES) {
+            return res.status(400).json({ success: false, message: 'Tệp đính kèm không được vượt quá 8MB.' });
+          }
+          const maPhieu = String(phieu.get('ID') || phieu._id);
+          const ref = await luuTepNang({ dataUrl: dk, fileName: `${maPhieu}-dinh-kem`, prefix: 'giao-nhan' });
+          phieu.set('ĐÍNH KÈM', ref);
+        } else {
+          phieu.set('ĐÍNH KÈM', dk.slice(0, 2000));
+        }
+      }
+    }
+
+    await phieu.save();
+    const ketQua = phieu.toObject();
+    if (ketQua['ĐÍNH KÈM']) ketQua['ĐÍNH KÈM'] = chuanHoaTepDinhKemTraVe(ketQua['ĐÍNH KÈM']);
+    return res.json({ success: true, data: ketQua });
+  } catch (loi) {
+    const status = loi.message === 'Tài khoản chưa được phân quyền.' ? 403 : 500;
+    return res.status(status).json({ success: false, message: loi.message || 'Không thể cập nhật phiếu giao nhận.' });
   }
 });
 
