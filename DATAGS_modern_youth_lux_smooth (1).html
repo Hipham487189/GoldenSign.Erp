@@ -4036,7 +4036,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <link rel="stylesheet" href="public/css/token-management.css?v=token-12">
   <link rel="stylesheet" href="public/css/contracts.css?v=contract-13">
   <link rel="stylesheet" href="public/css/layout.css">
-  <link rel="stylesheet" href="public/css/components.css?v=goku-quick-2">
+  <link rel="stylesheet" href="public/css/components.css?v=goku-quick-3">
   <link rel="stylesheet" href="public/css/forms.css">
   <link rel="stylesheet" href="public/css/cards.css">
   <link rel="stylesheet" href="public/css/tables.css?v=ncc-group-5">
@@ -4246,7 +4246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.77</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.78</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4301,7 +4301,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.77</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.78</span></div>
     </div>
   </div>
 
@@ -4458,6 +4458,13 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         <button class="overview-period-btn active" data-period="month" onclick="setOverviewPeriod('month')">Tháng</button>
         <button class="overview-period-btn" data-period="quarter" onclick="setOverviewPeriod('quarter')">Quý</button>
         <button class="overview-period-btn" data-period="year" onclick="setOverviewPeriod('year')">Năm</button>
+      </div>
+      <div class="overview-period-picker" id="overviewPeriodPicker">
+        <input type="month" id="overviewMonth" min="1900-01" max="9998-12" aria-label="Chọn tháng" onchange="chonKyTongQuan()">
+        <select id="overviewQuarter" aria-label="Chọn quý" onchange="chonKyTongQuan()" hidden>
+          <option value="1">Quý 1</option><option value="2">Quý 2</option><option value="3">Quý 3</option><option value="4">Quý 4</option>
+        </select>
+        <input type="number" id="overviewYear" min="1900" max="9998" step="1" aria-label="Chọn năm" onchange="chonKyTongQuan()" hidden>
       </div>
       <div id="nccDebtFilterSlot" class="ncc-debt-filter-slot" style="display:none;"></div>
     </div>
@@ -5537,6 +5544,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     let dashboardRequestId = 0;
     let tongQuanYeuCauId = 0;
     let overviewPeriod = 'month';
+    let ngayTongQuan = new Date();
     let startupDataPromise = null;
     let allOrders = [];
     let allOrdersLoadedFully = false;
@@ -10930,7 +10938,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
 
     function getOverviewPeriodLabel() {
-      const now = new Date();
+      const now = ['month', 'quarter', 'year'].includes(overviewPeriod) ? ngayTongQuan : new Date();
       if (overviewPeriod === 'day') return `Ngày ${now.toLocaleDateString('vi-VN')}`;
       if (overviewPeriod === 'week') return 'Tuần này';
       if (overviewPeriod === 'quarter') return `Quý ${Math.floor(now.getMonth() / 3) + 1}/${now.getFullYear()}`;
@@ -10965,11 +10973,43 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     function setOverviewPeriod(period) {
       overviewPeriod = period;
+      if (period === 'day' || period === 'week') ngayTongQuan = new Date();
+      capNhatBoChonKyTongQuan();
       document.querySelectorAll('.overview-period-btn').forEach(button => button.classList.toggle('active', button.dataset.period === period));
       const label = document.getElementById('overviewPeriodLabel');
       if (label) label.textContent = `Khoảng thời gian: ${getOverviewPeriodLabel()}`;
       if (currentTab === 'overview') renderOverviewDashboard();
       if (currentTab === 'ncc-debts') renderNccDebtManagement();
+    }
+
+    function capNhatBoChonKyTongQuan() {
+      const picker = document.getElementById('overviewPeriodPicker');
+      const month = document.getElementById('overviewMonth');
+      const quarter = document.getElementById('overviewQuarter');
+      const year = document.getElementById('overviewYear');
+      picker.hidden = !['month', 'quarter', 'year'].includes(overviewPeriod);
+      month.hidden = overviewPeriod !== 'month';
+      quarter.hidden = overviewPeriod !== 'quarter';
+      year.hidden = !['quarter', 'year'].includes(overviewPeriod);
+      month.value = `${ngayTongQuan.getFullYear()}-${String(ngayTongQuan.getMonth() + 1).padStart(2, '0')}`;
+      quarter.value = String(Math.floor(ngayTongQuan.getMonth() / 3) + 1);
+      year.value = ngayTongQuan.getFullYear();
+    }
+
+    function chonKyTongQuan() {
+      const month = document.getElementById('overviewMonth');
+      const quarter = document.getElementById('overviewQuarter');
+      const year = document.getElementById('overviewYear');
+      const nam = overviewPeriod === 'month' ? Number(month.value.slice(0, 4)) : Number(year.value);
+      const thang = overviewPeriod === 'month' ? Number(month.value.slice(5, 7)) : overviewPeriod === 'quarter' ? (Number(quarter.value) - 1) * 3 + 1 : 1;
+      if (!Number.isInteger(nam) || nam < 1900 || nam > 9998 || !Number.isInteger(thang) || thang < 1 || thang > 12 || (overviewPeriod === 'month' && !month.validity.valid)) {
+        showAppToast('Vui lòng chọn kỳ hợp lệ với năm từ 1900 đến 9998.', 'Kỳ không hợp lệ');
+        capNhatBoChonKyTongQuan();
+        return;
+      }
+      ngayTongQuan = new Date(nam, thang - 1, 1);
+      capNhatBoChonKyTongQuan();
+      if (currentTab === 'overview') renderOverviewDashboard();
     }
 
     function getSupplierCost(order) {
@@ -16961,7 +17001,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/ai-agent-chat.js?v=goku-brand-4"></script>
   <script src="public/js/system-config.js?v=1"></script>
   <script src="public/js/dashboard.js?v=dashboard-v2-2"></script>
-  <script src="public/js/tong-quan.js?v=tq-1"></script>
+  <script src="public/js/tong-quan.js?v=tq-2"></script>
   <script src="public/js/loi-nhuan.js?v=ln-1"></script>
   <script src="public/js/lich-admin.js?v=la-1"></script>
   <script src="public/js/quan-ly-luong.js?v=qll-tam-ung-1"></script>
@@ -17010,5 +17050,39 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       <button class="ai-chat-send" onclick="sendAiChat()" title="Gửi"><i class="fa-solid fa-paper-plane"></i></button>
     </div>
   </div>
+
+  <div id="bannerGoiYMobile" hidden style="display:none;position:fixed;bottom:14px;left:12px;right:12px;z-index:9999;background:linear-gradient(135deg,#064E3B,#0B6B50);border:1px solid rgba(212,175,55,0.45);color:#fff;padding:11px 14px;border-radius:16px;box-shadow:0 12px 26px rgba(6,78,59,.28);align-items:center;justify-content:space-between;gap:10px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+    <div style="font-size:13px;line-height:1.35;">
+      <strong>Dùng bản Mobile gọn nhẹ?</strong><br>
+      <span style="opacity:.88;color:#F4DFA0;">Tối ưu thao tác trên iPhone</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <a href="/mobile" style="background:linear-gradient(135deg,#D4AF37,#B8862B);color:#fff;text-decoration:none;padding:8px 13px;border-radius:11px;font-size:13px;font-weight:700;">Mở bản Mobile</a>
+      <button type="button" id="btnDongGoiYMobile" aria-label="Đóng" style="background:rgba(255,255,255,.16);color:#fff;border:none;width:28px;height:28px;border-radius:50%;font-size:14px;cursor:pointer;">✕</button>
+    </div>
+  </div>
+  <style>
+    @media (max-width: 768px) {
+      #bannerGoiYMobile:not([hidden]) { display: flex !important; }
+    }
+  </style>
+  <script>
+    (function () {
+      var banner = document.getElementById('bannerGoiYMobile');
+      if (!banner) return;
+      try {
+        if (sessionStorage.getItem('an_goi_y_mobile') !== '1') banner.hidden = false;
+      } catch (_) {
+        banner.hidden = false;
+      }
+      var btnDong = document.getElementById('btnDongGoiYMobile');
+      if (btnDong) {
+        btnDong.addEventListener('click', function () {
+          banner.hidden = true;
+          try { sessionStorage.setItem('an_goi_y_mobile', '1'); } catch (_) {}
+        });
+      }
+    })();
+  </script>
 </body>
 </html>

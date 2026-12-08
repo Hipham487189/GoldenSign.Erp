@@ -152,10 +152,34 @@ app.get('/add-order', (req, res) => {
   res.sendFile(path.join(__dirname, 'add-order.html'));
 });
 
+app.get('/mobile', (req, res) => {
+  res.sendFile(path.join(__dirname, 'mobile.html'));
+});
+
+app.get('/mobie', (req, res) => {
+  res.redirect(301, '/mobile');
+});
+
+app.get('/mobile/manifest.json', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'mobile-manifest.json'));
+});
+
 const phienBanUngDung = require('./package.json').version || '1.0.0';
 
 app.get('/api/version', (req, res) => {
   res.json({ version: phienBanUngDung });
+});
+
+app.get('/api/orders/mobile-config', requireAuth, (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      version: phienBanUngDung,
+      hoTroNhieuSanPham,
+      taoDonNhieuSanPham: hoTroNhieuSanPham && daBatTinhNang(process.env.TAO_DON_NHIEU_SAN_PHAM_ENABLED),
+      uncNhieuSanPham: hoTroNhieuSanPham && daBatTinhNang(process.env.UNC_NHIEU_SAN_PHAM_ENABLED)
+    }
+  });
 });
 
 app.use('/api/auth', authRoutes);
@@ -1285,15 +1309,31 @@ app.get('/api/orders', requirePermission('view_orders'), async (req, res) => {
   }
 });
 
-function getStatsRange(period) {
+function getStatsRange(period, thangDuocChon) {
   const now = ngayHienTaiVietNam();
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  let end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
   let start;
   if (period === 'day') start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   else if (period === 'week') start = new Date(end.getTime() - 6 * 24 * 60 * 60 * 1000);
   else if (period === 'quarter') start = new Date(Date.UTC(now.getUTCFullYear(), Math.floor(now.getUTCMonth() / 3) * 3, 1));
   else if (period === 'year') start = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
   else start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  if (thangDuocChon) {
+    const [nam, thang] = thangDuocChon.split('-').map(Number);
+    const thangBatDau = period === 'year' ? 0 : period === 'quarter' ? Math.floor((thang - 1) / 3) * 3 : thang - 1;
+    const soThang = period === 'year' ? 12 : period === 'quarter' ? 3 : 1;
+    const batDauChon = new Date(Date.UTC(nam, thangBatDau, 1));
+    if (batDauChon.getTime() !== start.getTime()) {
+      start = batDauChon;
+      end = new Date(Date.UTC(nam, thangBatDau + soThang, 1));
+      return {
+        start,
+        end,
+        previousStart: new Date(Date.UTC(nam, thangBatDau - soThang, 1)),
+        previousEnd: start
+      };
+    }
+  }
   const duration = end.getTime() - start.getTime();
   return { start, end, previousStart: new Date(start.getTime() - duration), previousEnd: start };
 }
@@ -1339,7 +1379,13 @@ app.get('/api/orders/stats', requirePermission('view_orders'), async (req, res) 
     const accessUser = await getAccessUser(req);
     const coQuyenTaiChinh = Boolean(req.auth?.isSuperAdmin || canViewFinancialOrderFields(accessUser));
     const period = ['day', 'week', 'month', 'quarter', 'year'].includes(req.query.period) ? req.query.period : 'month';
-    const range = getStatsRange(period);
+    const thangDuocChon = req.query.thangTongQuan;
+    if (thangDuocChon !== undefined &&
+      (typeof thangDuocChon !== 'string' || !/^(?:19\d{2}|[2-9]\d{3})-(?:0[1-9]|1[0-2])$/.test(thangDuocChon)
+        || thangDuocChon.startsWith('9999-') || !['month', 'quarter', 'year'].includes(period))) {
+      return res.status(400).json({ success: false, message: 'Kỳ thống kê không hợp lệ.' });
+    }
+    const range = getStatsRange(period, thangDuocChon);
     const baseMatch = buildOrderFilter(req.query, { scopeUser: accessUser });
     const baseConditions = Object.entries(baseMatch).map(([key, value]) => ({ [key]: value }));
     const buildMatch = (start, end) => ({

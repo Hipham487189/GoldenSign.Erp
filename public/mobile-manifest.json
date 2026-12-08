@@ -1,0 +1,25 @@
+{
+  "name": "GS Đơn Hàng",
+  "short_name": "GS Đơn Hàng",
+  "description": "Ứng dụng quản lý đơn hàng và UNC GoldenSign trên điện thoại",
+  "start_url": "/mobile",
+  "scope": "/mobile",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F7F5",
+  "theme_color": "#064E3B",
+  "icons": [
+    {
+      "src": "/public/img/goldensign-logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/public/img/goldensign-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
