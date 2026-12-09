@@ -4497,7 +4497,7 @@ app.put('/api/orders/update/:id', requireAuth, requirePermission('manage_orders'
     const existingOrder = await DonHang.findById(req.params.id).lean();
     if (!existingOrder) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
     if (orderScope(accessUser) === 'own' && String(existingOrder['Nhân Viên Đăng Ký'] || '').trim() !== String(accessUser.employeeId?.name || accessUser.username).trim()) return res.status(403).json({ success: false, message: 'Bạn chỉ được sửa đơn hàng của mình.' });
-    const truongHeThongBoQua = ['_id', '__v', 'createdAt', 'updatedAt', 'Lịch Sử Đơn Hàng', 'historyReason', 'nguonTaoDon', 'trangThaiDonCu'];
+    const truongHeThongBoQua = ['_id', '__v', 'createdAt', 'updatedAt', 'Lịch Sử Đơn Hàng', 'historyReason', 'nguonTaoDon', 'trangThaiDonCu', 'tomTatUnc', 'laDonNhieuSanPham'];
     const truongCam = truongDonKhongDuocSua(accessUser, req.body, truongHeThongBoQua, existingOrder);
     if (truongCam.length) return res.status(403).json({ success: false, message: `Không có quyền sửa các trường: ${truongCam.join(', ')}` });
     const tongTheoDong = ['Thành Tiền', 'Thực Thu', 'KH Thanh Toán', 'Còn lại', 'Thực Đóng Công Ty', 'Thực Đóng NCC', 'THỰC CÔNG NỢ CTY'];
@@ -4515,7 +4515,7 @@ app.put('/api/orders/update/:id', requireAuth, requirePermission('manage_orders'
       return res.status(403).json({ success: false, message: 'Không thể cập nhật ghi chú từ chối qua chức năng sửa đơn hàng.' });
     }
     if (existingOrder.lockedAt && accessUser.roleId?.name !== 'Admin' && !accessUser.roleId?.permissions?.includes('manage_financials')) return res.status(423).json({ success: false, message: 'Đơn hàng đã khóa, cần quyền quản lý để chỉnh sửa.' });
-    const ignoredFields = new Set(['_id', '__v', 'updatedAt', 'createdAt', 'Lịch Sử Đơn Hàng', 'historyReason', 'nguonTaoDon', 'trangThaiDonCu']);
+    const ignoredFields = new Set(['_id', '__v', 'updatedAt', 'createdAt', 'Lịch Sử Đơn Hàng', 'historyReason', 'nguonTaoDon', 'trangThaiDonCu', 'tomTatUnc', 'laDonNhieuSanPham']);
     const coTrangThai = Object.prototype.hasOwnProperty.call(req.body, 'TÌNH TRẠNG');
     const doiTrangThai = coTrangThai && existingOrder['TÌNH TRẠNG'] !== req.body['TÌNH TRẠNG'];
     if (coTrangThai && Object.prototype.hasOwnProperty.call(req.body, 'trangThaiDonCu') && req.body.trangThaiDonCu !== (existingOrder['TÌNH TRẠNG'] || 'Soạn Hồ Sơ')) return res.status(409).json({ success: false, message: 'Trạng thái đơn đã thay đổi. Vui lòng tải lại.' });
@@ -4570,7 +4570,7 @@ app.put('/api/orders/update/:id', requireAuth, requirePermission('manage_orders'
     delete updateData['Lịch Sử Đơn Hàng'];
     delete updateData.historyReason;
     delete updateData.trangThaiDonCu;
-    ['priceSnapshot', 'lockedAt', 'lockedReason', 'archivedAt', 'archivedBy', 'nguonTaoDon'].forEach(field => delete updateData[field]);
+    ['priceSnapshot', 'lockedAt', 'lockedReason', 'archivedAt', 'archivedBy', 'nguonTaoDon', 'tomTatUnc', 'laDonNhieuSanPham'].forEach(field => delete updateData[field]);
     if (typeof nenVaLuuCacTepDonHang === 'function') await nenVaLuuCacTepDonHang(updateData, existingOrder['Mã Đơn Hàng']);
     const updateOperation = { $set: updateData };
     const ghiLichSuSauKhiLuu = dongBoTrangThai || capNhatConLaiTheoThanhToan;
