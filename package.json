@@ -1,6 +1,6 @@
 {
   "name": "gs-donhang-system",
-  "version": "1.0.80",
+  "version": "1.0.81",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -13,18 +13,22 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "exceljs": "^4.4.0",
-    "express": "^5.2.1",
+    "express": "^5.3.0",
     "googleapis": "^181.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.10.1",
+    "mongoose": "^9.13.4",
     "web-push": "^4.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
+  },
+  "overrides": {
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1"
   }
 }
