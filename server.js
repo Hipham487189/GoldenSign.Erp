@@ -31,6 +31,8 @@ const SupplierDebtAdjustment = require('./models/SupplierDebtAdjustment');
 const SupplierDebtSnapshot = require('./models/SupplierDebtSnapshot');
 const UncNccTraPhi = require('./models/UncNccTraPhi');
 const UncTamUngNhanVien = require('./models/UncTamUngNhanVien');
+const PhieuUncGop = require('./models/PhieuUncGop');
+const KhauTruCongNoKhach = require('./models/KhauTruCongNoKhach');
 const EmployeePayment = require('./models/EmployeePayment');
 const ExpenseRate = require('./models/ExpenseRate');
 const AiHuanLuyenGoku = require('./models/AiHuanLuyenGoku');
@@ -2662,6 +2664,10 @@ app.use('/api/orders/unc-nhieu-san-pham', require('./routes/unc-nhieu-san-pham')
   Order: DonHang, SupplierPayment, requireAuth, getAccessUser, orderScope, buildOrderFilter,
   daBat: () => hoTroNhieuSanPham && daBatTinhNang(process.env.UNC_NHIEU_SAN_PHAM_ENABLED),
   ghiLichSu: writeOrderAudit
+}));
+app.use('/api/unc-gop-khach', require('./routes/unc-gop-khach')({
+  Order: DonHang, Customer, Employee, User, PhieuUncGop, KhauTruCongNoKhach,
+  requireAuth, getAccessUser, orderScope, buildOrderFilter, ghiLichSu: writeOrderAudit
 }));
 
 app.post('/api/orders/unc/doc-ai', requireAuth, async (req, res) => {

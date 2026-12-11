@@ -363,6 +363,9 @@
     container.querySelector('[data-unc-subtab="ncc-tra-phi"]')?.addEventListener('click', () => {
       window.UncNccTraPhi?.renderTab(container, onSwitchOrderUnc);
     });
+    container.querySelector('[data-unc-subtab="unc-gop-khach"]')?.addEventListener('click', () => {
+      window.UncGopKhach?.renderTab(container, onSwitchOrderUnc);
+    });
     container.querySelector('#utunvFilterStatus')?.addEventListener('change', async e => {
       tabState.status = e.target.value;
       await taiDanhSach(1);

@@ -134,6 +134,10 @@
       const box = document.getElementById('mainContainerBox');
       window.UncTamUngNhanVien?.renderTab(box, () => window.renderUncManagement?.());
     });
+    document.querySelector('[data-unc-subtab="unc-gop-khach"]')?.addEventListener('click', () => {
+      const box = document.getElementById('mainContainerBox');
+      window.UncGopKhach?.renderTab(box, () => window.renderUncManagement?.());
+    });
   }
 
   window.locDanhSachUnc = async function () {
@@ -175,7 +179,8 @@
       const [ok] = await Promise.all([
         loadUncOrders(),
         window.UncNccTraPhi?.laySoChoDuyet?.().catch(() => 0),
-        window.UncTamUngNhanVien?.laySoChoDuyet?.().catch(() => 0)
+        window.UncTamUngNhanVien?.laySoChoDuyet?.().catch(() => 0),
+        window.UncGopKhach?.laySoChoDuyet?.().catch(() => 0)
       ]);
       if (ok && currentTab === 'unc-management') paintUncManagement();
     } catch (error) {

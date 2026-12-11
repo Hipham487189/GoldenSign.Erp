@@ -39,7 +39,7 @@
     const link = document.createElement('link');
     link.id = 'customerDebtStyles';
     link.rel = 'stylesheet';
-    link.href = 'public/css/customer-debts.css?v=customer-multi-thuc-thu-2';
+    link.href = 'public/css/customer-debts.css?v=ugk-2';
     document.head.appendChild(link);
     const employeeLink = link.cloneNode();
     employeeLink.id = 'employeeDebtStyles';
@@ -521,7 +521,7 @@
         { label: 'Doanh số khách hàng', value: summary.sales, note: 'Theo ngày đăng ký đơn', className: 'cd-kpi-sales' },
         { label: 'Công nợ khách hàng', value: summary.debt, note: 'Theo GIÁ THỰC THU KHÁCH HÀNG', className: 'cd-kpi-debt' },
         { label: 'Đã thanh toán', value: summary.paid, note: 'Tổng KH Thanh Toán trên đơn', className: 'cd-kpi-paid' },
-        { label: 'Còn phải thu', value: summary.remaining, note: summary.remaining > 0 ? 'Đang còn công nợ' : 'Đã thanh toán hết', className: summary.remaining > 0 ? 'cd-kpi-open' : 'cd-kpi-clear' }
+        { label: 'Còn phải thu', value: summary.remaining, note: summary.deduction > 0 ? `Đã trừ ${money(summary.deduction)} khấu trừ` : (summary.remaining > 0 ? 'Đang còn công nợ' : 'Đã thanh toán hết'), className: summary.remaining > 0 ? 'cd-kpi-open' : 'cd-kpi-clear' }
       ])}
       ${renderMonthlyChart(monthly.months || [])}
       ${renderMonthlyTable(monthly)}
@@ -530,13 +530,14 @@
           <div class="cd-section-actions"><label class="cd-sort">Sắp xếp<select id="cdCustomerSort"><option value="remaining" ${state.sort === 'remaining' ? 'selected' : ''}>Còn nợ cao nhất</option><option value="debt" ${state.sort === 'debt' ? 'selected' : ''}>Công nợ cao nhất</option><option value="sales" ${state.sort === 'sales' ? 'selected' : ''}>Doanh số cao nhất</option><option value="paid" ${state.sort === 'paid' ? 'selected' : ''}>Đã thu cao nhất</option><option value="name" ${state.sort === 'name' ? 'selected' : ''}>Tên khách hàng</option></select></label>${renderTableToggle('customers', customersCollapsed)}</div>
         </div>
         <div id="cd-customers-table-content" data-table-content="customers" ${customersCollapsed ? 'hidden' : ''}><div class="cd-table-scroll"><table class="cd-table">
-          <thead><tr><th>Khách hàng</th><th>MST</th><th>Nhân viên phụ trách</th><th>Số đơn</th><th>Doanh số</th><th>Công nợ</th><th>Đã thu</th><th>Còn nợ</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th>Khách hàng</th><th>MST</th><th>Nhân viên phụ trách</th><th>Số đơn</th><th>Doanh số</th><th>Công nợ</th><th>Đã thu</th><th>Khấu trừ</th><th>Còn nợ</th><th>Trạng thái</th></tr></thead>
           <tbody>${summary.customers?.length ? summary.customers.map(customer => `<tr class="cd-customer-row" data-customer="${escapeHtml(customer.name)}">
             <td><button type="button" class="cd-link-button" data-customer-detail="${escapeHtml(customer.name)}">${escapeHtml(customer.name || 'Khách lẻ')}</button></td>
             <td>${escapeHtml(customer.mst || '—')}</td><td>${escapeHtml(customer.employee || '—')}</td><td>${customer.orderCount || 0}</td>
             <td>${money(customer.sales)}</td><td>${money(customer.debt)}</td><td class="cd-positive">${money(customer.paid)}</td>
+            <td>${money(customer.deduction || 0)}</td>
             <td class="${customer.remaining ? 'cd-warning' : 'cd-positive'}">${money(customer.remaining)}</td><td>${statusBadge(customer.remaining)}</td>
-          </tr>`).join('') : '<tr><td colspan="9" class="cd-empty">Không có dữ liệu phù hợp với bộ lọc.</td></tr>'}</tbody>
+          </tr>`).join('') : '<tr><td colspan="10" class="cd-empty">Không có dữ liệu phù hợp với bộ lọc.</td></tr>'}</tbody>
         </table></div>
         ${renderPager(summary.page, summary.totalPages, summary.totalCustomers, 'cd-customer-page')}</div>
       </section>`;
@@ -575,13 +576,18 @@
       <header class="cd-drawer-head">
         <div class="cd-drawer-back-group"><button type="button" class="cd-back-button" data-close-drawer><i class="fa-solid fa-arrow-left"></i><span>Quay lại</span></button><span class="cd-drawer-assignee"><i class="fa-solid fa-user-tie"></i><span><small>PHỤ TRÁCH</small><strong>${escapeHtml(data.customer.employee || 'Chưa có')}</strong></span></span></div>
         <div class="cd-drawer-title"><span class="cd-drawer-eyebrow"><i class="fa-regular fa-id-card"></i> HỒ SƠ KHÁCH HÀNG</span><h3>${escapeHtml(data.customer.name)}</h3></div>
-        <div class="cd-drawer-head-actions"><button class="cd-report-button cd-export-button" type="button" data-export-customer><i class="fa-solid fa-file-excel"></i><span>Xuất Excel</span></button></div>
+        <div class="cd-drawer-head-actions">
+          ${state.coQuyenGuiUnc ? `<button class="cd-report-button" type="button" data-open-batch-unc data-customer-name="${escapeHtml(data.customer.name)}" data-employee-name="${escapeHtml(data.customer.employee || '')}"><i class="fa-solid fa-layer-group"></i><span>Up UNC gộp</span></button>
+          <button class="cd-report-button" type="button" data-open-deduction data-customer-name="${escapeHtml(data.customer.name)}" data-employee-name="${escapeHtml(data.customer.employee || '')}"><i class="fa-solid fa-tags"></i><span>+ Khấu trừ / Phí khác</span></button>` : ''}
+          <button class="cd-report-button cd-export-button" type="button" data-export-customer><i class="fa-solid fa-file-excel"></i><span>Xuất Excel</span></button>
+        </div>
       </header>
       <section class="cd-drawer-kpis" aria-label="Tổng quan công nợ">
         <div><small>Tổng số đơn</small><strong>${item.orderCount || 0}</strong><span>Đơn hàng</span></div>
         <div><small>Doanh số</small><strong>${money(item.sales)}</strong><span>Giá trị đơn hàng</span></div>
         <div><small>Công nợ</small><strong>${money(item.debt)}</strong><span>Thực thu khách hàng</span></div>
         <div><small>Đã thanh toán</small><strong>${money(item.paid)}</strong><span>Khách đã thanh toán</span></div>
+        <div><small>Khấu trừ / Phí khác</small><strong>${money(item.deduction || 0)}</strong><span>Khoản đã duyệt</span></div>
         <div><small>Còn nợ</small><strong>${money(item.remaining)}</strong><span>${item.remaining > 0 ? 'Cần tiếp tục thanh toán' : 'Đã thanh toán đủ'}</span></div>
       </section>
       <div id="cdDrawerSaveStatus" class="cd-save-status" role="status" aria-live="polite"></div>
@@ -621,6 +627,14 @@
         <div class="cd-pager"><span>${Number(data.total || 0).toLocaleString('vi-VN')} đơn hàng · Trang ${data.page}/${data.totalPages}</span><div>
           <button type="button" data-detail-page="${data.page - 1}" ${data.page <= 1 ? 'disabled' : ''}>Trước</button>
           <button type="button" data-detail-page="${data.page + 1}" ${data.page >= data.totalPages ? 'disabled' : ''}>Tiếp</button></div></div>
+      </section>
+      <section class="cd-drawer-section cd-deductions-section">
+        <div class="cd-drawer-section-heading"><div><span class="cd-section-eyebrow">ĐỐI SOÁT</span><h4>Khoản khấu trừ / Phí khác</h4><p>Các khoản trả tiền hồ sơ, phí khác hoặc điều chỉnh công nợ của khách (chỉ khoản Đã Duyệt mới trừ vào Còn nợ).</p></div><span class="cd-section-count">${(data.deductions || []).length} khoản</span></div>
+        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Ngày phát sinh</th><th>Loại khấu trừ</th><th>Số tiền</th><th>Ghi chú</th><th>Trạng thái</th><th>Người gửi</th></tr></thead>
+        <tbody>${(data.deductions || []).length ? data.deductions.map(kt => {
+          const badgeCls = kt.trangThai === 'Đã Duyệt' ? 'cd-badge-clear' : kt.trangThai === 'Từ Chối' ? 'cd-badge-open' : 'cd-badge-open';
+          return `<tr><td>${escapeHtml(kt.ngayPhatSinh || '—')}</td><td>${escapeHtml(kt.loai || '—')}</td><td><strong>${money(kt.soTien)}</strong></td><td>${escapeHtml(kt.ghiChu || '—')}${kt.maPhieuGop ? ` <small>(${escapeHtml(kt.maPhieuGop)})</small>` : ''}</td><td><span class="cd-badge ${badgeCls}">${escapeHtml(kt.trangThai || '')}</span></td><td>${escapeHtml(kt.nguoiGui || '—')}</td></tr>`;
+        }).join('') : '<tr><td colspan="6" class="cd-empty">Chưa có khoản khấu trừ / phí khác nào trong kỳ.</td></tr>'}</tbody></table></div>
       </section>
       <section class="cd-drawer-section cd-payment-history"><div class="cd-drawer-section-heading"><div><span class="cd-section-eyebrow">THEO DÕI</span><h4>Lịch sử công nợ &amp; thanh toán</h4><p>Các thay đổi Thực Thu và khoản đã thu được hệ thống ghi nhận.</p></div></div>
         <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Thời điểm</th><th>Mã đơn</th><th>Trường</th><th>Giá trị trước</th><th>Giá trị sau</th><th>Người cập nhật</th></tr></thead>
@@ -869,10 +883,28 @@
   }
 
   function handleDrawerClick(event) {
+    const batchUncButton = event.target.closest('[data-open-batch-unc]');
+    const deductionButton = event.target.closest('[data-open-deduction]');
     const exportButton = event.target.closest('[data-export-customer]');
     const detailActualButton = event.target.closest('[data-detail-actual], [data-detail-actual-trigger]');
     const saveButton = event.target.closest('[data-save-order]');
-    if (exportButton) {
+    if (batchUncButton) {
+      window.UncGopKhach?.openBatchUncModal({
+        customerName: batchUncButton.dataset.customerName || state.customerLabel,
+        employeeName: batchUncButton.dataset.employeeName || '',
+        onSuccess: async () => {
+          await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
+        }
+      });
+    } else if (deductionButton) {
+      window.UncGopKhach?.openDeductionModal({
+        customerName: deductionButton.dataset.customerName || state.customerLabel,
+        employeeName: deductionButton.dataset.employeeName || '',
+        onSuccess: async () => {
+          await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
+        }
+      });
+    } else if (exportButton) {
       xuatExcelThangKhachHang({ currentTarget: exportButton });
     } else if (detailActualButton) {
       const row = detailActualButton.closest('tr[data-order-detail]');
@@ -904,6 +936,7 @@
     state.tab = 'customer';
     state.isAdmin = user?.role?.name === 'Admin';
     const quyen = user?.role?.permissions || [];
+    state.coQuyenGuiUnc = state.isAdmin || quyen.includes('manage_orders');
     state.coQuyenSuaTaiChinh = quyen.includes('manage_orders') && (
       state.isAdmin || quyen.some(quyenHan => ['view_debts', 'manage_financials', 'manage_orders_financial'].includes(quyenHan))
     );
