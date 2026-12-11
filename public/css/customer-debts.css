@@ -89,9 +89,14 @@ body:not(.light-mode) .cd-notice { background: #332817; color: #f1c883; border-c
 .cd-total-row th { border-bottom: 0; }
 .cd-positive { color: var(--cd-green) !important; }
 .cd-warning { color: var(--cd-orange) !important; font-weight: 700; }
-.cd-status { display: inline-flex; padding: 4px 7px; border-radius: 999px; font-size: .64rem; font-weight: 750; }
+.cd-status { display: inline-flex; padding: 4px 7px; border-radius: 999px; font-size: .64rem; font-weight: 750; white-space: nowrap; }
 .cd-status.is-paid { color: var(--cd-green); background: #16866718; }
 .cd-status.is-open { color: var(--cd-orange); background: #bd741f18; }
+.cd-status.is-unpaid { color: #dc2626; background: #dc262618; }
+.cd-status.is-partial { color: #d97706; background: #d977061c; }
+.cd-status.is-warn { color: #c2410c; background: #ea580c1c; }
+.cd-status.is-missing { color: #475569; background: #64748b1c; }
+.cd-status.is-neutral { color: #64748b; background: #94a3b818; }
 .cd-link-button { padding: 0; border: 0; background: none; color: #168667; font: inherit; font-weight: 750; text-align: left; cursor: pointer; }
 .cd-link-button:hover { text-decoration: underline; }
 .cd-pager, .cd-pager-note { padding-top: 12px; color: var(--cd-muted); font-size: .7rem; }

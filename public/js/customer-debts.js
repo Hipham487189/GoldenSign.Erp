@@ -29,6 +29,14 @@
   let customerSearchRequest = 0;
 
   const money = value => `${Number(value || 0).toLocaleString('vi-VN')} đ`;
+  const formatMoneyInput = value => {
+    const raw = String(value ?? '').replace(/[^\d]/g, '');
+    return raw ? Number(raw).toLocaleString('vi-VN') : '';
+  };
+  const parseMoneyInput = value => {
+    const raw = String(value ?? '').replace(/[^\d]/g, '');
+    return raw ? Number(raw) : NaN;
+  };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[character]);
@@ -39,7 +47,7 @@
     const link = document.createElement('link');
     link.id = 'customerDebtStyles';
     link.rel = 'stylesheet';
-    link.href = 'public/css/customer-debts.css?v=ugk-2';
+    link.href = 'public/css/customer-debts.css?v=ugk-3';
     document.head.appendChild(link);
     const employeeLink = link.cloneNode();
     employeeLink.id = 'employeeDebtStyles';
@@ -210,6 +218,10 @@
       }
     });
     find('#cdDrawer').addEventListener('click', handleDrawerClick);
+    find('#cdDrawer').addEventListener('input', event => {
+      const moneyInput = event.target.closest('[data-order-field]');
+      if (moneyInput) moneyInput.value = formatMoneyInput(moneyInput.value);
+    });
   }
 
   async function loadOptions() {
@@ -335,12 +347,14 @@
 
   async function xuatExcelThangKhachHang(event) {
     const nut = event.currentTarget;
+    const options = event.options || {};
     const tenKhachHang = state.customerLabel.trim();
     if (!tenKhachHang) {
       showFilterError(new Error('Không xác định được khách hàng cần xuất.'));
-      return;
+      return false;
     }
     const boLoc = selectedFilters();
+    const nhanCu = nut.innerHTML;
     nut.disabled = true;
     nut.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xuất...';
     try {
@@ -349,7 +363,11 @@
         customerId: tenKhachHang,
         year: boLoc.year,
         fromDate: boLoc.fromDate,
-        toDate: boLoc.toDate
+        toDate: boLoc.toDate,
+        paymentFilter: options.paymentFilter || 'all',
+        columns: Array.isArray(options.columns) && options.columns.length ? options.columns.join(',') : '',
+        includeDeductions: options.includeDeductions === false ? '0' : '1',
+        includeSummary: options.includeSummary === false ? '0' : '1'
       })}`);
       if (!phanHoi.ok) {
         const loi = await phanHoi.json().catch(() => ({}));
@@ -361,15 +379,124 @@
       const tenTep = tenKhachHang.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '');
       const tuNgay = boLoc.fromDate || `${boLoc.year}-01-01`;
       const denNgay = boLoc.toDate || `${boLoc.year}-12-31`;
-      tepTai.download = `HoSoKhachHang-${tenTep || 'KhachHang'}-${tuNgay}-${denNgay}.xlsx`;
+      const hauTo = options.paymentFilter && options.paymentFilter !== 'all' ? `-${options.paymentFilter}` : '';
+      tepTai.download = `HoSoKhachHang-${tenTep || 'KhachHang'}-${tuNgay}-${denNgay}${hauTo}.xlsx`;
       tepTai.click();
       setTimeout(() => URL.revokeObjectURL(duongDan), 1000);
+      return true;
     } catch (loi) {
       showFilterError(loi);
+      return false;
     } finally {
       nut.disabled = false;
-      nut.innerHTML = '<i class="fa-solid fa-file-excel"></i> Xuất Excel';
+      nut.innerHTML = nhanCu;
     }
+  }
+
+  function moModalTuyChinhXuatExcel() {
+    document.getElementById('cdExportOptionsModal')?.remove();
+    const danhSachCot = [
+      { key: 'date', label: 'Ngày đăng ký', checked: true },
+      { key: 'orderCode', label: 'Mã đơn hàng', checked: true },
+      { key: 'company', label: 'Tên công ty', checked: true },
+      { key: 'mst', label: 'MST', checked: true },
+      { key: 'product', label: 'Sản phẩm', checked: true },
+      { key: 'customer', label: 'Khách hàng', checked: true },
+      { key: 'employee', label: 'Nhân viên', checked: true },
+      { key: 'sales', label: 'Doanh số', checked: true },
+      { key: 'due', label: 'Thực Thu', checked: true },
+      { key: 'paid', label: 'Đã thu', checked: true },
+      { key: 'remaining', label: 'Còn nợ', checked: true },
+      { key: 'status', label: 'Trạng thái', checked: true }
+    ];
+    const nhomLoc = [
+      { value: 'all', label: 'Tất cả đơn hàng' },
+      { value: 'remaining', label: 'Chỉ các đơn còn nợ (Còn nợ > 0)' },
+      { value: 'unpaid', label: 'Chỉ các đơn chưa thanh toán hoàn toàn (Đã thu = 0)' },
+      { value: 'paid', label: 'Chỉ các đơn đã thanh toán' },
+      { value: 'missing_due', label: 'Chỉ các đơn chưa nhập / thiếu Thực Thu' }
+    ];
+
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="modal payment-upload-modal active" id="cdExportOptionsModal" onclick="if(event.target===this)this.remove()">
+        <div class="modal-content" role="dialog" aria-modal="true" style="max-width:640px;width:95vw;">
+          <div class="modal-header">
+            <h3><i class="fa-solid fa-file-excel"></i> Tùy chỉnh Xuất Excel • ${escapeHtml(state.customerLabel || '')}</h3>
+            <button type="button" style="width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#f1f5f9;color:#475569;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" aria-label="Đóng" onclick="document.getElementById('cdExportOptionsModal')?.remove()"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="payment-upload-form" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="form-group">
+              <label class="form-label" for="cdExportPaymentFilter">1. Nhóm đơn hàng cần xuất</label>
+              <select id="cdExportPaymentFilter" class="form-select">
+                ${nhomLoc.map(op => `<option value="${op.value}">${op.label}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                <label class="form-label" style="margin:0;">2. Chọn cột dữ liệu muốn xuất</label>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn btn-secondary" id="cdExportPresetCustomer" style="padding:4px 10px;font-size:12px;">Mẫu gửi khách</button>
+                  <button type="button" class="btn btn-secondary" id="cdExportPresetAll" style="padding:4px 10px;font-size:12px;">Chọn tất cả</button>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">
+                ${danhSachCot.map(c => `
+                  <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+                    <input type="checkbox" class="cd-export-col-chk" value="${c.key}" ${c.checked ? 'checked' : ''}>
+                    <span>${c.label}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="cdExportIncludeDeductions" checked>
+                <span>Kèm sheet Khấu trừ / Phí khác (nếu có)</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" id="cdExportIncludeSummary" checked>
+                <span>Kèm sheet Tổng kết đối soát</span>
+              </label>
+            </div>
+            <div id="cdExportErr" style="color:#dc2626;font-size:13px;display:none;"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('cdExportOptionsModal')?.remove()">Hủy</button>
+            <button type="button" class="btn btn-primary" id="cdExportDownloadBtn"><i class="fa-solid fa-download"></i> Tải file Excel</button>
+          </div>
+        </div>
+      </div>`);
+
+    const modal = document.getElementById('cdExportOptionsModal');
+    const colChecks = [...modal.querySelectorAll('.cd-export-col-chk')];
+    modal.querySelector('#cdExportPresetCustomer')?.addEventListener('click', () => {
+      const anNoiBo = new Set(['customer', 'employee', 'sales']);
+      colChecks.forEach(chk => { chk.checked = !anNoiBo.has(chk.value); });
+      modal.querySelector('#cdExportPaymentFilter').value = 'remaining';
+    });
+    modal.querySelector('#cdExportPresetAll')?.addEventListener('click', () => {
+      colChecks.forEach(chk => { chk.checked = true; });
+    });
+    modal.querySelector('#cdExportDownloadBtn')?.addEventListener('click', async e => {
+      const errEl = modal.querySelector('#cdExportErr');
+      errEl.style.display = 'none';
+      const columns = colChecks.filter(chk => chk.checked).map(chk => chk.value);
+      if (!columns.length) {
+        errEl.textContent = 'Vui lòng chọn ít nhất 1 cột để xuất.';
+        errEl.style.display = 'block';
+        return;
+      }
+      const ok = await xuatExcelThangKhachHang({
+        currentTarget: e.currentTarget,
+        options: {
+          paymentFilter: modal.querySelector('#cdExportPaymentFilter').value,
+          columns,
+          includeDeductions: modal.querySelector('#cdExportIncludeDeductions').checked,
+          includeSummary: modal.querySelector('#cdExportIncludeSummary').checked
+        }
+      });
+      if (ok) modal.remove();
+    });
   }
 
   function renderKpis(items) {
@@ -427,7 +554,7 @@
     const totals = monthly.totals || {};
     const collapsed = state.collapsedTables.monthly === true;
     return `<section class="cd-card cd-monthly-card">
-      <div class="cd-section-heading"><div><h3>Chi tiết công nợ theo tháng</h3><p>Năm ${monthly.year} · Nợ cũ được chuyển từ số dư tháng trước</p></div>${renderTableToggle('monthly', collapsed)}</div>
+      <div class="cd-section-heading"><div><h3>Chi tiết công nợ theo tháng</h3><p>Năm ${monthly.year} · Nợ cũ được chuyển từ số dư tháng trước${monthly.openingResetByYear ? ` · <strong style="color:#0f766e;">Đã khóa sổ năm ${monthly.openingResetByYear}, công nợ đầu năm chuyển về 0 đ</strong>` : ''}</p></div>${renderTableToggle('monthly', collapsed)}</div>
       <div id="cd-monthly-table-content" data-table-content="monthly" ${collapsed ? 'hidden' : ''}><div class="cd-table-scroll"><table class="cd-table">
         <thead><tr><th>Tháng</th><th>${label}</th><th>Nợ cũ</th><th>Tổng phải ${employee ? 'đóng' : 'thu'}</th><th>Đã thanh toán</th><th>Còn lại</th></tr></thead>
         <tbody>${months.map(row => `<tr>
@@ -435,11 +562,11 @@
           <td>${money(row.incurred)}</td><td>${money(row.oldDebt)}</td><td>${money(row.receivable)}</td>
           <td class="cd-positive">${row.paid > 0
             ? `<button type="button" class="cd-link-button cd-payment-detail-button" data-payment-detail="${row.month}" aria-label="Xem chi tiết đã thanh toán tháng ${String(row.month).padStart(2, '0')}">${money(row.paid)}</button>`
-            : money(row.paid)}</td><td class="${row.remaining ? 'cd-warning' : 'cd-positive'}">${money(row.remaining)}</td>
+            : money(row.paid)}</td><td class="${row.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(row.remaining)}</td>
         </tr>`).join('')}
         <tr class="cd-total-row"><th>TỔNG NĂM</th><th>${money(totals.incurred)}</th><th>—</th><th>${money(totals.receivable)}</th><th class="cd-positive">${totals.paid > 0
           ? `<button type="button" class="cd-link-button cd-payment-detail-button" data-payment-detail="all" aria-label="Xem chi tiết đã thanh toán cả năm">${money(totals.paid)}</button>`
-          : money(totals.paid)}</th><th class="${totals.remaining ? 'cd-warning' : 'cd-positive'}">${money(totals.remaining)}</th></tr></tbody>
+          : money(totals.paid)}</th><th class="${totals.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(totals.remaining)}</th></tr></tbody>
       </table></div></div>
     </section>`;
   }
@@ -498,9 +625,18 @@
     button.innerHTML = `<i class="fa-solid ${collapsed ? 'fa-eye' : 'fa-eye-slash'}" aria-hidden="true"></i> ${collapsed ? 'Hiện bảng' : 'Ẩn bảng'}`;
   }
 
-  function statusBadge(remaining) {
-    if (remaining <= 0) return '<span class="cd-status is-paid">Đã thanh toán</span>';
-    return '<span class="cd-status is-open">Còn nợ</span>';
+  function statusBadge(item) {
+    const sales = Number(item?.sales) || 0;
+    const debt = Number(item?.debt ?? item?.customerPrice) || 0;
+    const paid = Number(item?.paid) || 0;
+    const deduction = Number(item?.deduction) || 0;
+    const remaining = Number(item?.remaining) || 0;
+    if (debt <= 0 && paid <= 0 && sales <= 0) return '<span class="cd-status is-neutral">Không phát sinh</span>';
+    if (debt <= 0 && paid <= 0 && sales > 0) return '<span class="cd-status is-missing">Chưa nhập Thực Thu</span>';
+    if (debt <= 0 && paid > 0) return '<span class="cd-status is-warn">Thiếu Thực Thu</span>';
+    if (debt > 0 && remaining <= 0) return '<span class="cd-status is-paid">Đã thanh toán</span>';
+    if (debt > 0 && (paid > 0 || deduction > 0) && remaining > 0) return '<span class="cd-status is-partial">Thanh toán 1 phần</span>';
+    return '<span class="cd-status is-unpaid">Chưa thanh toán</span>';
   }
 
   function renderCustomerReport() {
@@ -521,7 +657,7 @@
         { label: 'Doanh số khách hàng', value: summary.sales, note: 'Theo ngày đăng ký đơn', className: 'cd-kpi-sales' },
         { label: 'Công nợ khách hàng', value: summary.debt, note: 'Theo GIÁ THỰC THU KHÁCH HÀNG', className: 'cd-kpi-debt' },
         { label: 'Đã thanh toán', value: summary.paid, note: 'Tổng KH Thanh Toán trên đơn', className: 'cd-kpi-paid' },
-        { label: 'Còn phải thu', value: summary.remaining, note: summary.deduction > 0 ? `Đã trừ ${money(summary.deduction)} khấu trừ` : (summary.remaining > 0 ? 'Đang còn công nợ' : 'Đã thanh toán hết'), className: summary.remaining > 0 ? 'cd-kpi-open' : 'cd-kpi-clear' }
+        { label: 'Còn phải thu', value: summary.remaining, note: summary.deduction > 0 ? `Đã trừ ${money(summary.deduction)} khấu trừ` : (summary.remaining > 0 ? 'Đang còn công nợ' : (summary.remaining < 0 ? 'Khách thanh toán dư' : 'Đã thanh toán hết')), className: summary.remaining > 0 ? 'cd-kpi-open' : 'cd-kpi-clear' }
       ])}
       ${renderMonthlyChart(monthly.months || [])}
       ${renderMonthlyTable(monthly)}
@@ -536,7 +672,7 @@
             <td>${escapeHtml(customer.mst || '—')}</td><td>${escapeHtml(customer.employee || '—')}</td><td>${customer.orderCount || 0}</td>
             <td>${money(customer.sales)}</td><td>${money(customer.debt)}</td><td class="cd-positive">${money(customer.paid)}</td>
             <td>${money(customer.deduction || 0)}</td>
-            <td class="${customer.remaining ? 'cd-warning' : 'cd-positive'}">${money(customer.remaining)}</td><td>${statusBadge(customer.remaining)}</td>
+            <td class="${customer.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(customer.remaining)}</td><td>${statusBadge(customer)}</td>
           </tr>`).join('') : '<tr><td colspan="10" class="cd-empty">Không có dữ liệu phù hợp với bộ lọc.</td></tr>'}</tbody>
         </table></div>
         ${renderPager(summary.page, summary.totalPages, summary.totalCustomers, 'cd-customer-page')}</div>
@@ -566,29 +702,58 @@
     }
   }
 
+  function layNamDonHang(rawDate) {
+    const str = String(rawDate || '').trim();
+    const iso = /^(\d{4})-\d{1,2}-\d{1,2}/.exec(str);
+    if (iso) return Number(iso[1]);
+    const vn = /^\d{1,2}\/\d{1,2}\/(\d{4})/.exec(str);
+    if (vn) return Number(vn[1]);
+    const parsed = Date.parse(str);
+    return Number.isNaN(parsed) ? 0 : new Date(parsed).getUTCFullYear();
+  }
+
   function renderCustomerDetail(data) {
     const drawer = find('#cdDrawer');
     const item = data.summary;
-    const coTheSuaDonHang = order => state.coQuyenSuaTaiChinh && (!state.employeeSelfName || order.employee === state.employeeSelfName);
-    const hienThiGiaTriLichSu = val => (val === '' || val === null || val === undefined ? '—' : escapeHtml(val));
+    const lockedYears = new Set((data.danhSachKhoaSo || []).map(k => Number(k.nam)));
+    state.detailYear = Number(data.year) || new Date().getFullYear();
+    state.detailKhoaSo = data.khoaSo || null;
+    state.detailLockedYears = [...lockedYears];
+    const coTheSuaDonHang = order => state.coQuyenSuaTaiChinh && !lockedYears.has(layNamDonHang(order.date)) && (!state.employeeSelfName || order.employee === state.employeeSelfName);
     const paymentHistory = data.orders.flatMap(order => (order.paymentHistory || []).map(payment => ({ ...payment, orderCode: order.orderCode })));
+    state.detailPaymentHistory = paymentHistory;
+    const nutKhoaSo = state.isAdmin
+      ? `<button class="cd-report-button" type="button" data-open-lock-book style="${state.detailKhoaSo ? 'background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 2px 8px rgba(220,38,38,.35);' : 'background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 2px 8px rgba(217,119,6,.35);'}"><i class="fa-solid fa-${state.detailKhoaSo ? 'lock' : 'lock-open'}"></i><span>${state.detailKhoaSo ? `Đã khóa sổ ${state.detailYear}` : `Khóa sổ ${state.detailYear}`}</span></button>`
+      : (state.detailKhoaSo ? `<span class="cd-status is-warn"><i class="fa-solid fa-lock" style="margin-right:4px;"></i>Đã khóa sổ ${state.detailYear}</span>` : '');
+    const bannerKhoaSo = state.detailKhoaSo
+      ? `<div class="cd-notice" style="margin:0;">
+          <i class="fa-solid fa-lock"></i> <strong>Đã khóa sổ năm ${state.detailKhoaSo.nam}</strong> bởi <strong>${escapeHtml(state.detailKhoaSo.nguoiKhoa || 'Admin')}</strong>
+          (${state.detailKhoaSo.ngayKhoa ? new Date(state.detailKhoaSo.ngayKhoa).toLocaleDateString('vi-VN') : '—'})
+          · Số dư chốt năm: <strong>${money(state.detailKhoaSo.soDuChotNam)}</strong>
+          ${state.detailKhoaSo.chuyenNoNamSauBang0 ? ` · <strong>Công nợ chuyển sang năm ${state.detailKhoaSo.nam + 1}: 0 đ</strong>` : ''}
+          ${state.detailKhoaSo.ghiChu ? ` · Ghi chú: ${escapeHtml(state.detailKhoaSo.ghiChu)}` : ''}
+        </div>`
+      : '';
     drawer.innerHTML = `
       <header class="cd-drawer-head">
         <div class="cd-drawer-back-group"><button type="button" class="cd-back-button" data-close-drawer><i class="fa-solid fa-arrow-left"></i><span>Quay lại</span></button><span class="cd-drawer-assignee"><i class="fa-solid fa-user-tie"></i><span><small>PHỤ TRÁCH</small><strong>${escapeHtml(data.customer.employee || 'Chưa có')}</strong></span></span></div>
         <div class="cd-drawer-title"><span class="cd-drawer-eyebrow"><i class="fa-regular fa-id-card"></i> HỒ SƠ KHÁCH HÀNG</span><h3>${escapeHtml(data.customer.name)}</h3></div>
         <div class="cd-drawer-head-actions">
-          ${state.coQuyenGuiUnc ? `<button class="cd-report-button" type="button" data-open-batch-unc data-customer-name="${escapeHtml(data.customer.name)}" data-employee-name="${escapeHtml(data.customer.employee || '')}"><i class="fa-solid fa-layer-group"></i><span>Up UNC gộp</span></button>
+          ${state.coQuyenGuiUnc && !state.detailKhoaSo ? `<button class="cd-report-button" type="button" data-open-batch-unc data-customer-name="${escapeHtml(data.customer.name)}" data-employee-name="${escapeHtml(data.customer.employee || '')}"><i class="fa-solid fa-layer-group"></i><span>Up UNC gộp</span></button>
           <button class="cd-report-button" type="button" data-open-deduction data-customer-name="${escapeHtml(data.customer.name)}" data-employee-name="${escapeHtml(data.customer.employee || '')}"><i class="fa-solid fa-tags"></i><span>+ Khấu trừ / Phí khác</span></button>` : ''}
+          ${nutKhoaSo}
+          <button class="cd-report-button" type="button" data-open-payment-history><i class="fa-solid fa-clock-rotate-left"></i><span>Lịch sử (${paymentHistory.length})</span></button>
           <button class="cd-report-button cd-export-button" type="button" data-export-customer><i class="fa-solid fa-file-excel"></i><span>Xuất Excel</span></button>
         </div>
       </header>
+      ${bannerKhoaSo}
       <section class="cd-drawer-kpis" aria-label="Tổng quan công nợ">
         <div><small>Tổng số đơn</small><strong>${item.orderCount || 0}</strong><span>Đơn hàng</span></div>
         <div><small>Doanh số</small><strong>${money(item.sales)}</strong><span>Giá trị đơn hàng</span></div>
         <div><small>Công nợ</small><strong>${money(item.debt)}</strong><span>Thực thu khách hàng</span></div>
         <div><small>Đã thanh toán</small><strong>${money(item.paid)}</strong><span>Khách đã thanh toán</span></div>
         <div><small>Khấu trừ / Phí khác</small><strong>${money(item.deduction || 0)}</strong><span>Khoản đã duyệt</span></div>
-        <div><small>Còn nợ</small><strong>${money(item.remaining)}</strong><span>${item.remaining > 0 ? 'Cần tiếp tục thanh toán' : 'Đã thanh toán đủ'}</span></div>
+        <div><small>Còn nợ</small><strong>${money(item.remaining)}</strong><span>${item.remaining > 0 ? 'Cần tiếp tục thanh toán' : (item.remaining < 0 ? 'Khách thanh toán dư' : 'Đã thanh toán đủ')}</span></div>
       </section>
       <div id="cdDrawerSaveStatus" class="cd-save-status" role="status" aria-live="polite"></div>
       <section class="cd-drawer-section cd-orders-section">
@@ -601,18 +766,21 @@
           ? money(order.customerPrice)
           : laNhieuSanPham
             ? `<input class="cd-money-input is-readonly is-clickable" type="text" value="${escapeHtml(Number(order.customerPrice || 0).toLocaleString('vi-VN'))}" readonly data-detail-actual-trigger="${escapeHtml(order.id)}" title="Đơn nhiều sản phẩm: bấm để nhập Thực Thu / Đã Thu theo từng sản phẩm" aria-label="Thực Thu đơn ${escapeHtml(order.orderCode)}">`
-            : `<input class="cd-money-input" type="number" min="0" step="1" value="${order.customerPrice}" data-order-field="Thực Thu" aria-label="Thực Thu đơn ${escapeHtml(order.orderCode)}">`;
+            : `<input class="cd-money-input" type="text" inputmode="numeric" value="${escapeHtml(formatMoneyInput(order.customerPrice ?? 0))}" data-order-field="Thực Thu" aria-label="Thực Thu đơn ${escapeHtml(order.orderCode)}">`;
         const oDaThu = !coQuyenSua
           ? money(order.paid)
           : laNhieuSanPham
             ? `<input class="cd-money-input is-readonly is-clickable" type="text" value="${escapeHtml(Number(order.paid || 0).toLocaleString('vi-VN'))}" readonly data-detail-actual-trigger="${escapeHtml(order.id)}" title="Đơn nhiều sản phẩm: bấm để nhập Thực Thu / Đã Thu theo từng sản phẩm" aria-label="Đã thu đơn ${escapeHtml(order.orderCode)}">`
-            : `<input class="cd-money-input" type="number" min="0" step="1" value="${order.paid}" data-order-field="KH Thanh Toán" aria-label="Đã thu đơn ${escapeHtml(order.orderCode)}">`;
+            : `<input class="cd-money-input" type="text" inputmode="numeric" value="${escapeHtml(formatMoneyInput(order.paid ?? 0))}" data-order-field="KH Thanh Toán" aria-label="Đã thu đơn ${escapeHtml(order.orderCode)}">`;
+        const donBiKhoa = lockedYears.has(layNamDonHang(order.date));
         const oCapNhat = state.coQuyenSuaTaiChinh
-          ? `<td>${!coQuyenSua
-            ? '<span class="cd-muted-note">Chỉ sửa đơn của bạn</span>'
-            : laNhieuSanPham
-              ? `<button type="button" class="cd-save-payment cd-detail-actual-btn" data-detail-actual="${escapeHtml(order.id)}" aria-expanded="false">Nhập TT / Đã thu</button>`
-              : `<button type="button" class="cd-save-payment" data-save-order="${escapeHtml(order.id)}">Lưu</button><span class="cd-save-feedback" aria-live="polite"></span>`}</td>`
+          ? `<td>${donBiKhoa
+            ? '<span class="cd-muted-note">Đã khóa sổ</span>'
+            : !coQuyenSua
+              ? '<span class="cd-muted-note">Chỉ sửa đơn của bạn</span>'
+              : laNhieuSanPham
+                ? `<button type="button" class="cd-save-payment cd-detail-actual-btn" data-detail-actual="${escapeHtml(order.id)}" aria-expanded="false">Nhập TT / Đã thu</button>`
+                : `<button type="button" class="cd-save-payment" data-save-order="${escapeHtml(order.id)}">Lưu</button><span class="cd-save-feedback" aria-live="polite"></span>`}</td>`
           : '';
         return `<tr data-order-detail="${escapeHtml(order.id)}" data-multi-product="${laNhieuSanPham ? '1' : '0'}" data-company="${escapeHtml(order.company || data.customer.company)}" data-mst="${escapeHtml(order.mst || data.customer.mst)}" data-customer-name="${escapeHtml(data.customer.name)}">
         <td><button type="button" class="cd-link-button" data-order="${escapeHtml(order.id)}">${escapeHtml(order.orderCode || '—')}</button></td>
@@ -620,7 +788,7 @@
         <td>${escapeHtml(order.product || '—')}</td><td>${money(order.sales)}</td>
         <td>${oThucThu}</td>
         <td class="cd-positive">${oDaThu}</td>
-        <td class="${order.remaining ? 'cd-warning' : 'cd-positive'}">${money(order.remaining)}</td><td>${statusBadge(order.remaining)}</td>
+        <td class="${order.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(order.remaining)}</td><td>${statusBadge(order)}</td>
         ${oCapNhat}
       </tr>`;
       }).join('') : `<tr><td colspan="${state.coQuyenSuaTaiChinh ? 10 : 9}" class="cd-empty">Không có đơn hàng trong khoảng thời gian này.</td></tr>`}</tbody></table></div>
@@ -635,11 +803,145 @@
           const badgeCls = kt.trangThai === 'Đã Duyệt' ? 'cd-badge-clear' : kt.trangThai === 'Từ Chối' ? 'cd-badge-open' : 'cd-badge-open';
           return `<tr><td>${escapeHtml(kt.ngayPhatSinh || '—')}</td><td>${escapeHtml(kt.loai || '—')}</td><td><strong>${money(kt.soTien)}</strong></td><td>${escapeHtml(kt.ghiChu || '—')}${kt.maPhieuGop ? ` <small>(${escapeHtml(kt.maPhieuGop)})</small>` : ''}</td><td><span class="cd-badge ${badgeCls}">${escapeHtml(kt.trangThai || '')}</span></td><td>${escapeHtml(kt.nguoiGui || '—')}</td></tr>`;
         }).join('') : '<tr><td colspan="6" class="cd-empty">Chưa có khoản khấu trừ / phí khác nào trong kỳ.</td></tr>'}</tbody></table></div>
-      </section>
-      <section class="cd-drawer-section cd-payment-history"><div class="cd-drawer-section-heading"><div><span class="cd-section-eyebrow">THEO DÕI</span><h4>Lịch sử công nợ &amp; thanh toán</h4><p>Các thay đổi Thực Thu và khoản đã thu được hệ thống ghi nhận.</p></div></div>
-        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Thời điểm</th><th>Mã đơn</th><th>Trường</th><th>Giá trị trước</th><th>Giá trị sau</th><th>Người cập nhật</th></tr></thead>
-        <tbody>${paymentHistory.length ? paymentHistory.map(payment => `<tr><td>${escapeHtml(payment.date ? new Date(payment.date).toLocaleString('vi-VN') : '—')}</td><td>${escapeHtml(payment.orderCode || '—')}</td><td>${escapeHtml(payment.field)}</td><td>${hienThiGiaTriLichSu(payment.from)}</td><td>${hienThiGiaTriLichSu(payment.to)}</td><td>${escapeHtml(payment.by || '—')}</td></tr>`).join('') : '<tr><td colspan="6" class="cd-empty">Không có lịch sử thay đổi thanh toán được lưu cho các đơn trong trang này.</td></tr>'}</tbody></table></div>
       </section>`;
+  }
+
+  function moModalKhoaSo() {
+    document.getElementById('cdLockBookModal')?.remove();
+    const nam = state.detailYear || new Date().getFullYear();
+    const daKhoa = state.detailKhoaSo && Number(state.detailKhoaSo.nam) === Number(nam) ? state.detailKhoaSo : null;
+    const baseUrl = window.API_BASE_URL || '';
+
+    const bodyHtml = daKhoa
+      ? `<div style="padding:12px 14px;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;font-size:13px;line-height:1.6;">
+          <div><strong>Khách hàng:</strong> ${escapeHtml(state.customerLabel)}</div>
+          <div><strong>Năm đã khóa:</strong> ${daKhoa.nam}</div>
+          <div><strong>Số dư chốt năm:</strong> ${money(daKhoa.soDuChotNam)}</div>
+          <div><strong>Chuyển công nợ sang năm ${daKhoa.nam + 1}:</strong> ${daKhoa.chuyenNoNamSauBang0 ? 'Về 0 đ (không cộng dồn sang năm sau)' : 'Giữ nguyên theo số dư'}</div>
+          <div><strong>Người khóa:</strong> ${escapeHtml(daKhoa.nguoiKhoa || 'Admin')} (${daKhoa.ngayKhoa ? new Date(daKhoa.ngayKhoa).toLocaleString('vi-VN') : '—'})</div>
+          ${daKhoa.ghiChu ? `<div><strong>Ghi chú:</strong> ${escapeHtml(daKhoa.ghiChu)}</div>` : ''}
+        </div>
+        <div id="cdLockBookErr" style="color:#dc2626;font-size:13px;margin-top:8px;display:none;"></div>`
+      : `<div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="form-group">
+            <label class="form-label" for="cdLockBookYear">Năm khóa sổ</label>
+            <input id="cdLockBookYear" class="form-input" type="number" min="2000" max="2100" value="${nam}">
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;">
+            <input id="cdLockBookResetZero" type="checkbox" checked>
+            <span>Chuyển công nợ sang năm sau (<span id="cdLockNextYear">${nam + 1}</span>) bằng 0 đ</span>
+          </label>
+          <div class="form-group">
+            <label class="form-label" for="cdLockBookNote">Ghi chú khóa sổ</label>
+            <input id="cdLockBookNote" class="form-input" type="text" placeholder="Ví dụ: Đã đối soát chốt sổ cuối năm ${nam}">
+          </div>
+          <div id="cdLockBookErr" style="color:#dc2626;font-size:13px;display:none;"></div>
+        </div>`;
+
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="modal payment-upload-modal active" id="cdLockBookModal" onclick="if(event.target===this)this.remove()">
+        <div class="modal-content" role="dialog" aria-modal="true" style="max-width:520px;">
+          <div class="modal-header">
+            <h3><i class="fa-solid fa-lock"></i> Khóa sổ công nợ • ${escapeHtml(state.customerLabel || '')}</h3>
+            <button type="button" style="width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#f1f5f9;color:#475569;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" aria-label="Đóng" onclick="document.getElementById('cdLockBookModal')?.remove()"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="payment-upload-form">${bodyHtml}</div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('cdLockBookModal')?.remove()">Đóng</button>
+            ${daKhoa
+              ? '<button type="button" class="btn btn-danger" id="cdUnlockBookBtn"><i class="fa-solid fa-lock-open"></i> Mở khóa sổ</button>'
+              : '<button type="button" class="btn btn-primary" id="cdConfirmLockBookBtn"><i class="fa-solid fa-lock"></i> Xác nhận khóa sổ</button>'}
+          </div>
+        </div>
+      </div>`);
+
+    const modal = document.getElementById('cdLockBookModal');
+    const yearInput = modal.querySelector('#cdLockBookYear');
+    yearInput?.addEventListener('input', () => {
+      const nextEl = modal.querySelector('#cdLockNextYear');
+      if (nextEl) nextEl.textContent = String((Number(yearInput.value) || nam) + 1);
+    });
+
+    modal.querySelector('#cdConfirmLockBookBtn')?.addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      const errEl = modal.querySelector('#cdLockBookErr');
+      errEl.style.display = 'none';
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${baseUrl}/api/cong-no/khach-hang/khoa-so`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName: state.customerLabel,
+            year: Number(yearInput?.value) || nam,
+            chuyenNoNamSauBang0: Boolean(modal.querySelector('#cdLockBookResetZero')?.checked),
+            ghiChu: modal.querySelector('#cdLockBookNote')?.value?.trim() || ''
+          })
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) throw new Error(json.message || 'Không thể khóa sổ.');
+        modal.remove();
+        if (typeof window.showAppToast === 'function') window.showAppToast(`Đã khóa sổ năm ${Number(yearInput?.value) || nam} cho ${state.customerLabel}.`);
+        await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+        btn.disabled = false;
+      }
+    });
+
+    modal.querySelector('#cdUnlockBookBtn')?.addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      const errEl = modal.querySelector('#cdLockBookErr');
+      errEl.style.display = 'none';
+      btn.disabled = true;
+      try {
+        const params = new URLSearchParams({ customerName: state.customerLabel, year: String(daKhoa.nam) });
+        const res = await fetch(`${baseUrl}/api/cong-no/khach-hang/khoa-so?${params.toString()}`, { method: 'DELETE' });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) throw new Error(json.message || 'Không thể mở khóa sổ.');
+        modal.remove();
+        if (typeof window.showAppToast === 'function') window.showAppToast(`Đã mở khóa sổ năm ${daKhoa.nam} cho ${state.customerLabel}.`);
+        await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+        btn.disabled = false;
+      }
+    });
+  }
+
+  function moModalLichSuCongNo() {
+    document.getElementById('cdPaymentHistoryModal')?.remove();
+    const list = state.detailPaymentHistory || [];
+    const hienThiGiaTriLichSu = val => {
+      if (val === '' || val === null || val === undefined) return '—';
+      if (typeof val === 'number' && Number.isFinite(val)) return escapeHtml(val.toLocaleString('vi-VN'));
+      const str = String(val).trim();
+      if (/^-?\d+$/.test(str)) return escapeHtml(Number(str).toLocaleString('vi-VN'));
+      return escapeHtml(str);
+    };
+    const rows = list.length
+      ? list.map(payment => `<tr><td>${escapeHtml(payment.date ? new Date(payment.date).toLocaleString('vi-VN') : '—')}</td><td><strong>${escapeHtml(payment.orderCode || '—')}</strong></td><td>${escapeHtml(payment.field)}</td><td>${hienThiGiaTriLichSu(payment.from)}</td><td>${hienThiGiaTriLichSu(payment.to)}</td><td>${escapeHtml(payment.by || '—')}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="cd-empty">Không có lịch sử thay đổi thanh toán được lưu cho các đơn trong trang này.</td></tr>';
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="modal payment-upload-modal active" id="cdPaymentHistoryModal" onclick="if(event.target===this)this.remove()">
+        <div class="modal-content" role="dialog" aria-modal="true" style="max-width:860px;width:95vw;">
+          <div class="modal-header">
+            <h3><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử công nợ &amp; thanh toán • ${escapeHtml(state.customerLabel || '')}</h3>
+            <button type="button" style="width:34px;height:34px;border-radius:50%;border:1px solid #cbd5e1;background:#f1f5f9;color:#475569;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" aria-label="Đóng" onclick="document.getElementById('cdPaymentHistoryModal')?.remove()"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div style="max-height:65vh;overflow:auto;margin-top:8px;">
+            <table class="cd-table">
+              <thead><tr><th>Thời điểm</th><th>Mã đơn</th><th>Trường</th><th>Giá trị trước</th><th>Giá trị sau</th><th>Người cập nhật</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('cdPaymentHistoryModal')?.remove()">Đóng</button>
+          </div>
+        </div>
+      </div>`);
   }
 
   async function showOrder(orderId) {
@@ -820,9 +1122,9 @@
     }
     const baoLoi = dong.querySelector('.cd-save-feedback');
     const oNhap = [...dong.querySelectorAll('[data-order-field]')];
-    const thucThu = Number(oNhap[0]?.value);
-    const daThu = Number(oNhap[1]?.value);
-    if (!oNhap[0]?.value.trim() || !oNhap[1]?.value.trim() || !Number.isFinite(thucThu) || !Number.isFinite(daThu) || thucThu < 0 || daThu < 0) {
+    const thucThu = parseMoneyInput(oNhap[0]?.value);
+    const daThu = parseMoneyInput(oNhap[1]?.value);
+    if (!Number.isFinite(thucThu) || !Number.isFinite(daThu) || thucThu < 0 || daThu < 0) {
       baoLoi.textContent = 'Nhập số tiền hợp lệ.';
       return;
     }
@@ -837,7 +1139,7 @@
         body: JSON.stringify({
           'Thực Thu': thucThu,
           'KH Thanh Toán': daThu,
-          'Còn lại': Math.max(0, thucThu - daThu),
+          'Còn lại': thucThu - daThu,
           historyReason: 'Cập nhật thanh toán từ hồ sơ khách hàng'
         })
       });
@@ -885,6 +1187,8 @@
   function handleDrawerClick(event) {
     const batchUncButton = event.target.closest('[data-open-batch-unc]');
     const deductionButton = event.target.closest('[data-open-deduction]');
+    const lockBookButton = event.target.closest('[data-open-lock-book]');
+    const historyButton = event.target.closest('[data-open-payment-history]');
     const exportButton = event.target.closest('[data-export-customer]');
     const detailActualButton = event.target.closest('[data-detail-actual], [data-detail-actual-trigger]');
     const saveButton = event.target.closest('[data-save-order]');
@@ -904,8 +1208,12 @@
           await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
         }
       });
+    } else if (lockBookButton) {
+      moModalKhoaSo();
+    } else if (historyButton) {
+      moModalLichSuCongNo();
     } else if (exportButton) {
-      xuatExcelThangKhachHang({ currentTarget: exportButton });
+      moModalTuyChinhXuatExcel();
     } else if (detailActualButton) {
       const row = detailActualButton.closest('tr[data-order-detail]');
       if (row) moThucThuTheoSanPham(row);

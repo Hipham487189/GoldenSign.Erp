@@ -7,6 +7,7 @@ const EmployeePayment = require('../models/EmployeePayment');
 const User = require('../models/User');
 const OrderHistory = require('../models/OrderHistory');
 const KhauTruCongNoKhach = require('../models/KhauTruCongNoKhach');
+const KhoaSoCongNoKhach = require('../models/KhoaSoCongNoKhach');
 const ExcelJS = require('exceljs');
 const { TRANG_THAI_KICH_HOAT, tinhTongChiTiet } = require('../services/chiTietDonHang');
 const { tongHopDongKichHoat } = require('../services/tongHopChiTietDonHang');
@@ -318,13 +319,39 @@ async function aggregateOrderSummary(match, range, employeeName = '', customerNa
   return {
     ...base,
     deduction,
-    remaining: Math.max(0, (base.debt || 0) - (base.paid || 0) - deduction)
+    remaining: (base.debt || 0) - (base.paid || 0) - deduction
   };
 }
 
 async function orderMonthlyData(match, year, employeeName = '', customerName = '') {
   const start = new Date(Date.UTC(year, 0, 1));
   const end = new Date(Date.UTC(year + 1, 0, 1));
+  const khoaSoQuery = { nam: { $lt: year }, chuyenNoNamSauBang0: true };
+  if (customerName) khoaSoQuery.tenKhachHang = customerName;
+  const khoaSoList = await KhoaSoCongNoKhach.find(khoaSoQuery)
+    .select('tenKhachHang nam')
+    .lean();
+
+  let openingResetByYear = null;
+  let openingStart = null;
+  const maxLockedByCustomer = new Map();
+  if (khoaSoList.length) {
+    if (customerName) {
+      const namKhoa = Math.max(...khoaSoList.map(k => k.nam));
+      openingResetByYear = namKhoa;
+      openingStart = new Date(Date.UTC(namKhoa + 1, 0, 1));
+    } else {
+      for (const k of khoaSoList) {
+        const prev = maxLockedByCustomer.get(k.tenKhachHang) || 0;
+        if (k.nam > prev) maxLockedByCustomer.set(k.tenKhachHang, k.nam);
+      }
+    }
+  }
+
+  const openingOrderRange = openingStart ? { $gte: openingStart, $lt: start } : { $lt: start };
+  const openingKtRange = openingStart ? { $gte: openingStart, $lt: start } : { $lt: start };
+  const skipOpeningForCustomer = Boolean(openingStart && openingStart >= start);
+
   const fields = orderMoneyFields();
   const [[result], [khauTruMonthly]] = await Promise.all([
     Order.aggregate([
@@ -341,15 +368,19 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
             { $match: { paymentPeriodAt: { $gte: start, $lt: end }, paidValue: { $gt: 0 } } },
             { $group: { _id: { $month: '$paymentPeriodAt' }, amount: { $sum: '$paidValue' } } }
           ],
-          openingDebt: [
-            { $match: { [ORDER_DATE]: { $lt: start } } },
-            { $group: { _id: null, amount: { $sum: '$dueValue' } } }
-          ],
-          openingPaid: [
-            ...cacBuocThanhToanKhach(),
-            { $match: { [ORDER_DATE]: { $lt: start }, paymentPeriodAt: { $lt: start }, paidValue: { $gt: 0 } } },
-            { $group: { _id: null, amount: { $sum: '$paidValue' } } }
-          ],
+          openingDebt: skipOpeningForCustomer
+            ? [{ $limit: 0 }]
+            : [
+                { $match: { [ORDER_DATE]: openingOrderRange } },
+                { $group: { _id: null, amount: { $sum: '$dueValue' } } }
+              ],
+          openingPaid: skipOpeningForCustomer
+            ? [{ $limit: 0 }]
+            : [
+                ...cacBuocThanhToanKhach(),
+                { $match: { [ORDER_DATE]: openingOrderRange, paymentPeriodAt: openingKtRange, paidValue: { $gt: 0 } } },
+                { $group: { _id: null, amount: { $sum: '$paidValue' } } }
+              ],
           missingPaymentDate: [
             { $match: {
               [ORDER_DATE]: { $gte: start, $lt: end },
@@ -375,10 +406,12 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
             { $match: { ngayPhatSinhDate: { $gte: start, $lt: end } } },
             { $group: { _id: { $month: '$ngayPhatSinhDate' }, amount: { $sum: '$soTien' } } }
           ],
-          opening: [
-            { $match: { ngayPhatSinhDate: { $lt: start } } },
-            { $group: { _id: null, amount: { $sum: '$soTien' } } }
-          ]
+          opening: skipOpeningForCustomer
+            ? [{ $limit: 0 }]
+            : [
+                { $match: { ngayPhatSinhDate: openingKtRange } },
+                { $group: { _id: null, amount: { $sum: '$soTien' } } }
+              ]
         }
       }
     ]).option({ maxTimeMS: 10000 })
@@ -391,7 +424,49 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
   const openingDebt = result?.openingDebt?.[0]?.amount || 0;
   const openingPaid = result?.openingPaid?.[0]?.amount || 0;
   const openingDeduction = khauTruMonthly?.opening?.[0]?.amount || 0;
-  const openingBalance = openingDebt - openingPaid - openingDeduction;
+  let openingBalance = skipOpeningForCustomer ? 0 : (openingDebt - openingPaid - openingDeduction);
+
+  if (!customerName && maxLockedByCustomer.size) {
+    const lockedNames = [...maxLockedByCustomer.keys()];
+    const lockedOrdersMatch = { ...match, [CUSTOMER_NAME]: { $in: lockedNames }, [ORDER_DATE]: { $lt: start } };
+    const [lockedOrderRows, lockedKtRows] = await Promise.all([
+      Order.aggregate([
+        { $match: lockedOrdersMatch },
+        { $addFields: fields },
+        {
+          $facet: {
+            debt: [
+              { $group: { _id: { c: `$${CUSTOMER_NAME}`, y: { $year: `$${ORDER_DATE}` } }, amount: { $sum: '$dueValue' } } }
+            ],
+            paid: [
+              ...cacBuocThanhToanKhach(),
+              { $match: { paymentPeriodAt: { $lt: start }, paidValue: { $gt: 0 } } },
+              { $group: { _id: { c: `$${CUSTOMER_NAME}`, y: { $year: '$paymentPeriodAt' } }, amount: { $sum: '$paidValue' } } }
+            ]
+          }
+        }
+      ]).option({ maxTimeMS: 20000 }),
+      KhauTruCongNoKhach.aggregate([
+        { $match: { ...khauTruFilter(employeeName, '', null), tenKhachHang: { $in: lockedNames }, ngayPhatSinhDate: { $lt: start } } },
+        { $group: { _id: { c: '$tenKhachHang', y: { $year: '$ngayPhatSinhDate' } }, amount: { $sum: '$soTien' } } }
+      ]).option({ maxTimeMS: 10000 })
+    ]);
+    let lockedPreBalance = 0;
+    for (const r of lockedOrderRows?.[0]?.debt || []) {
+      const namKhoa = maxLockedByCustomer.get(r._id?.c);
+      if (namKhoa && r._id?.y <= namKhoa) lockedPreBalance += (r.amount || 0);
+    }
+    for (const r of lockedOrderRows?.[0]?.paid || []) {
+      const namKhoa = maxLockedByCustomer.get(r._id?.c);
+      if (namKhoa && r._id?.y <= namKhoa) lockedPreBalance -= (r.amount || 0);
+    }
+    for (const r of lockedKtRows || []) {
+      const namKhoa = maxLockedByCustomer.get(r._id?.c);
+      if (namKhoa && r._id?.y <= namKhoa) lockedPreBalance -= (r.amount || 0);
+    }
+    openingBalance -= lockedPreBalance;
+  }
+
   let carry = openingBalance;
   const months = Array.from({ length: 12 }, (_, index) => {
     const month = index + 1;
@@ -405,6 +480,7 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
   });
   return {
     year,
+    openingResetByYear,
     months,
     totals: months.reduce((total, month) => ({
       incurred: total.incurred + month.incurred,
@@ -524,7 +600,7 @@ router.get('/khach-hang/summary', async (req, res) => {
           debt: { $sum: '$dueValue' },
           paid: { $sum: '$paidValue' },
         } },
-        { $addFields: { remaining: { $max: [0, { $subtract: ['$debt', '$paid'] }] } } },
+        { $addFields: { remaining: { $subtract: ['$debt', '$paid'] } } },
         { $sort: customerSort },
         { $facet: {
           items: [{ $skip: (page.page - 1) * page.limit }, { $limit: page.limit }, { $project: { _id: 0, name: '$_id', employee: 1, mst: 1, orderCount: 1, sales: 1, debt: 1, paid: 1, remaining: 1 } }],
@@ -547,7 +623,7 @@ router.get('/khach-hang/summary', async (req, res) => {
       return {
         ...item,
         deduction,
-        remaining: Math.max(0, (item.debt || 0) - (item.paid || 0) - deduction)
+        remaining: (item.debt || 0) - (item.paid || 0) - deduction
       };
     });
     res.json({ success: true, data: {
@@ -635,6 +711,40 @@ router.get('/khach-hang/monthly-payments', async (req, res) => {
   }
 });
 
+const EXCEL_COLUMNS_DEF = {
+  date: { header: 'Ngày đăng ký', width: 16 },
+  orderCode: { header: 'Mã đơn hàng', width: 20 },
+  customer: { header: 'Khách hàng', width: 26 },
+  company: { header: 'Tên công ty', width: 32 },
+  mst: { header: 'MST', width: 18 },
+  employee: { header: 'Nhân viên', width: 22 },
+  product: { header: 'Sản phẩm', width: 32 },
+  sales: { header: 'Doanh số', width: 18, isMoney: true },
+  due: { header: 'Thực Thu', width: 18, isMoney: true },
+  paid: { header: 'Đã thu', width: 18, isMoney: true },
+  remaining: { header: 'Còn nợ', width: 18, isMoney: true },
+  status: { header: 'Trạng thái', width: 20 }
+};
+
+const EXCEL_DEFAULT_COLUMNS = ['date', 'orderCode', 'customer', 'company', 'mst', 'employee', 'product', 'sales', 'due', 'paid', 'remaining'];
+
+function tinhTrangThaiDonExcel({ sales, due, paid, remaining }) {
+  if (due <= 0 && paid <= 0 && sales <= 0) return 'Không phát sinh';
+  if (due <= 0 && paid <= 0 && sales > 0) return 'Chưa nhập Thực Thu';
+  if (due <= 0 && paid > 0) return 'Thiếu Thực Thu';
+  if (due > 0 && remaining <= 0) return 'Đã thanh toán';
+  if (due > 0 && paid > 0 && remaining > 0) return 'Thanh toán 1 phần';
+  return 'Chưa thanh toán';
+}
+
+function khopBoLocThanhToanExcel(paymentFilter, { due, paid, remaining }) {
+  if (paymentFilter === 'remaining') return remaining > 0;
+  if (paymentFilter === 'unpaid') return due > 0 && paid <= 0;
+  if (paymentFilter === 'paid') return due > 0 && remaining <= 0;
+  if (paymentFilter === 'missing_due') return due <= 0;
+  return true;
+}
+
 router.get('/khach-hang/export', async (req, res) => {
   let boDemDon;
   try {
@@ -645,6 +755,16 @@ router.get('/khach-hang/export', async (req, res) => {
     const tuNgay = String(req.query.fromDate || '').trim();
     const denNgay = String(req.query.toDate || '').trim();
     const thangYeuCau = String(req.query.month || '').trim();
+    const paymentFilterRaw = String(req.query.paymentFilter || 'all').trim();
+    const paymentFilter = ['all', 'remaining', 'unpaid', 'paid', 'missing_due'].includes(paymentFilterRaw) ? paymentFilterRaw : 'all';
+    const includeDeductions = req.query.includeDeductions !== '0';
+    const includeSummary = req.query.includeSummary !== '0';
+    const requestedCols = String(req.query.columns || '')
+      .split(',')
+      .map(c => c.trim())
+      .filter(c => Object.prototype.hasOwnProperty.call(EXCEL_COLUMNS_DEF, c));
+    const selectedColumns = requestedCols.length ? [...new Set(requestedCols)] : EXCEL_DEFAULT_COLUMNS;
+
     let thangBaoCao = 0;
     let range;
     if (!tuNgay && !denNgay && thangYeuCau) {
@@ -666,16 +786,23 @@ router.get('/khach-hang/export', async (req, res) => {
       : (tuNgay || denNgay)
         ? `${dinhDangNgayBaoCao(tuNgay)} - ${dinhDangNgayBaoCao(denNgay)}`
         : `Năm ${namBaoCao}`;
-    const [tongKetDangKy, danhSachKhauTru] = await Promise.all([
-      aggregateOrderSummary(boLocDon, {}, employeeName, customerName),
-      KhauTruCongNoKhach.find(khauTruFilter(employeeName, customerName, range))
-        .select('ngayPhatSinh loai soTien ghiChu maPhieuGop')
-        .sort({ ngayPhatSinhDate: 1, _id: 1 })
-        .limit(500)
-        .lean()
-    ]);
-    tongKetDangKy.deduction = danhSachKhauTru.reduce((s, item) => s + (Number(item.soTien) || 0), 0);
-    tongKetDangKy.remaining = Math.max(0, (tongKetDangKy.debt || 0) - (tongKetDangKy.paid || 0) - tongKetDangKy.deduction);
+    const moTaBoLoc = {
+      all: 'Tất cả đơn hàng',
+      remaining: 'Chỉ các đơn còn nợ (> 0)',
+      unpaid: 'Chỉ các đơn chưa thanh toán hoàn toàn',
+      paid: 'Chỉ các đơn đã thanh toán',
+      missing_due: 'Chỉ các đơn chưa nhập / thiếu Thực Thu'
+    }[paymentFilter];
+
+    const danhSachKhauTru = includeDeductions
+      ? await KhauTruCongNoKhach.find(khauTruFilter(employeeName, customerName, range))
+          .select('ngayPhatSinh loai soTien ghiChu maPhieuGop')
+          .sort({ ngayPhatSinhDate: 1, _id: 1 })
+          .limit(500)
+          .lean()
+      : [];
+    const tongKhauTru = danhSachKhauTru.reduce((s, item) => s + (Number(item.soTien) || 0), 0);
+
     const truongXuat = {
       'Mã Đơn Hàng': 1, [ORDER_DATE]: 1, 'Ngày Đăng Ký': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, 'Tên Công Ty': 1,
       MST: 1, 'Nhân Viên Đăng Ký': 1, 'Gói ': 1, 'Loại Sản Phẩm': 1, 'Thành Tiền': 1, 'Thực Thu': 1, 'KH Thanh Toán': 1,
@@ -683,7 +810,6 @@ router.get('/khach-hang/export', async (req, res) => {
     };
     const sachExcel = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: res, useStyles: true, useSharedStrings: false });
     const bangPhatSinh = sachExcel.addWorksheet('Khoan phat sinh');
-    const bangKhachHang = sachExcel.addWorksheet('Khach dang ky');
     const dinhDangBang = (bang, tieuDe, doRong, cotTien = []) => {
       bang.columns = tieuDe.map((tieuDeCot, viTri) => ({ header: tieuDeCot, width: doRong[viTri] }));
       bang.views = [{ state: 'frozen', ySplit: 1 }];
@@ -691,32 +817,15 @@ router.get('/khach-hang/export', async (req, res) => {
       bang.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF147D70' } };
       cotTien.forEach(viTri => { bang.getColumn(viTri).numFmt = '#,##0 "đ"'; });
     };
-    dinhDangBang(bangPhatSinh,
-      ['Ngày đăng ký', 'Mã đơn hàng', 'Khách hàng', 'Tên công ty', 'MST', 'Nhân viên', 'Sản phẩm', 'Doanh số', 'Thực Thu', 'Đã thu', 'Còn nợ'],
-      [16, 20, 28, 32, 18, 22, 32, 18, 18, 18, 18], [8, 9, 10, 11]);
-    bangKhachHang.columns = [{ width: 36 }, { width: 28 }];
-    bangKhachHang.views = [{ state: 'frozen', ySplit: 4 }];
-    const dongTieuDe = bangKhachHang.addRow([`TỔNG KẾT KHÁCH HÀNG - ${moTaThoiGian}`]);
-    dongTieuDe.font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
-    dongTieuDe.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF147D70' } };
-    dongTieuDe.commit();
-    bangKhachHang.addRow(['Khách hàng', customerName]).commit();
-    bangKhachHang.addRow(['Thời gian', moTaThoiGian]).commit();
-    const dongTieuDeCot = bangKhachHang.addRow(['Chỉ tiêu', 'Giá trị']);
-    dongTieuDeCot.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    dongTieuDeCot.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF147D70' } };
-    dongTieuDeCot.commit();
-    [
-      ['Tổng số đăng ký', tongKetDangKy.orderCount, '#,##0'],
-      ['Tổng Doanh Số', tongKetDangKy.sales, '#,##0 "đ"'],
-      ['Tổng Thanh Toán', tongKetDangKy.paid, '#,##0 "đ"'],
-      ['Khấu trừ / Phí khác đã duyệt', tongKetDangKy.deduction || 0, '#,##0 "đ"'],
-      ['Còn phải thanh toán', tongKetDangKy.remaining, '#,##0 "đ"']
-    ].forEach(([chiTieu, giaTri, dinhDang]) => {
-      const dong = bangKhachHang.addRow([chiTieu, giaTri]);
-      dong.getCell(2).numFmt = dinhDang;
-      dong.commit();
-    });
+    const moneyColIndices = selectedColumns
+      .map((colKey, idx) => (EXCEL_COLUMNS_DEF[colKey].isMoney ? idx + 1 : 0))
+      .filter(Boolean);
+    dinhDangBang(
+      bangPhatSinh,
+      selectedColumns.map(colKey => EXCEL_COLUMNS_DEF[colKey].header),
+      selectedColumns.map(colKey => EXCEL_COLUMNS_DEF[colKey].width),
+      moneyColIndices
+    );
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     const tenTep = customerName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'KhachHang';
@@ -727,29 +836,42 @@ router.get('/khach-hang/export', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.flushHeaders();
 
+    let filteredCount = 0;
+    let filteredSales = 0;
+    let filteredDebt = 0;
+    let filteredPaid = 0;
+
     boDemDon = Order.find(boLocDon).select(truongXuat).sort({ [ORDER_DATE]: 1, _id: 1 }).lean().cursor();
     try {
       for await (const don of boDemDon) {
         if (res.destroyed) break;
         const { sales, due: thucThu, paid: daThu } = soLieuKhach(don);
-        const chung = [
-          don['Ngày Đăng Ký'] || don[ORDER_DATE] || '',
-          don['Mã Đơn Hàng'] || '',
-          don['Tên Khách Hàng'] || '',
-          don['Tên Công Ty '] || don['Tên Công Ty'] || '',
-          String(don.MST || ''),
-          don[EMPLOYEE_NAME] || '',
-          hoTroNhieuSanPham && Array.isArray(don.chiTietSanPham)
+        const remaining = thucThu - daThu;
+        if (!khopBoLocThanhToanExcel(paymentFilter, { due: thucThu, paid: daThu, remaining })) {
+          continue;
+        }
+        filteredCount += 1;
+        filteredSales += sales;
+        filteredDebt += thucThu;
+        filteredPaid += daThu;
+
+        const rowValuesByKey = {
+          date: don['Ngày Đăng Ký'] || don[ORDER_DATE] || '',
+          orderCode: don['Mã Đơn Hàng'] || '',
+          customer: don['Tên Khách Hàng'] || '',
+          company: don['Tên Công Ty '] || don['Tên Công Ty'] || '',
+          mst: String(don.MST || ''),
+          employee: don[EMPLOYEE_NAME] || '',
+          product: hoTroNhieuSanPham && Array.isArray(don.chiTietSanPham)
             ? don.chiTietSanPham.filter(dong => TRANG_THAI_KICH_HOAT.test(dong.trangThai)).map(dong => dong.tenSanPham).join(', ')
-            : don['Gói '] || don['Loại Sản Phẩm'] || ''
-        ];
-        bangPhatSinh.addRow([
-          ...chung,
+            : don['Gói '] || don['Loại Sản Phẩm'] || '',
           sales,
-          thucThu,
-          daThu,
-          Math.max(0, thucThu - daThu)
-        ]).commit();
+          due: thucThu,
+          paid: daThu,
+          remaining,
+          status: tinhTrangThaiDonExcel({ sales, due: thucThu, paid: daThu, remaining })
+        };
+        bangPhatSinh.addRow(selectedColumns.map(colKey => rowValuesByKey[colKey])).commit();
       }
     } finally {
       const conTroDon = boDemDon;
@@ -757,7 +879,38 @@ router.get('/khach-hang/export', async (req, res) => {
       await conTroDon.close();
     }
     if (!res.destroyed) {
-      if (danhSachKhauTru.length) {
+      bangPhatSinh.commit();
+      if (includeSummary) {
+        const bangKhachHang = sachExcel.addWorksheet('Khach dang ky');
+        bangKhachHang.columns = [{ width: 36 }, { width: 32 }];
+        bangKhachHang.views = [{ state: 'frozen', ySplit: 5 }];
+        const dongTieuDe = bangKhachHang.addRow([`TỔNG KẾT KHÁCH HÀNG - ${moTaThoiGian}`]);
+        dongTieuDe.font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
+        dongTieuDe.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF147D70' } };
+        dongTieuDe.commit();
+        bangKhachHang.addRow(['Khách hàng', customerName]).commit();
+        bangKhachHang.addRow(['Thời gian', moTaThoiGian]).commit();
+        bangKhachHang.addRow(['Điều kiện lọc', moTaBoLoc]).commit();
+        const dongTieuDeCot = bangKhachHang.addRow(['Chỉ tiêu', 'Giá trị']);
+        dongTieuDeCot.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        dongTieuDeCot.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF147D70' } };
+        dongTieuDeCot.commit();
+        const tongConLai = filteredDebt - filteredPaid - (includeDeductions ? tongKhauTru : 0);
+        [
+          ['Tổng số đơn (theo bộ lọc)', filteredCount, '#,##0'],
+          ['Tổng Doanh Số', filteredSales, '#,##0 "đ"'],
+          ['Tổng Thực Thu', filteredDebt, '#,##0 "đ"'],
+          ['Tổng Đã Thanh Toán', filteredPaid, '#,##0 "đ"'],
+          ...(includeDeductions ? [['Khấu trừ / Phí khác đã duyệt', tongKhauTru, '#,##0 "đ"']] : []),
+          ['Còn phải thanh toán', tongConLai, '#,##0 "đ"']
+        ].forEach(([chiTieu, giaTri, dinhDang]) => {
+          const dong = bangKhachHang.addRow([chiTieu, giaTri]);
+          dong.getCell(2).numFmt = dinhDang;
+          dong.commit();
+        });
+        bangKhachHang.commit();
+      }
+      if (includeDeductions && danhSachKhauTru.length) {
         const bangKhauTru = sachExcel.addWorksheet('Khau tru phi khac');
         dinhDangBang(bangKhauTru, ['Ngày phát sinh', 'Loại khấu trừ', 'Số tiền', 'Ghi chú', 'Mã UNC gộp'], [16, 26, 18, 36, 20], [3]);
         danhSachKhauTru.forEach(kt => {
@@ -765,8 +918,6 @@ router.get('/khach-hang/export', async (req, res) => {
         });
         bangKhauTru.commit();
       }
-      bangPhatSinh.commit();
-      bangKhachHang.commit();
       await sachExcel.commit();
     }
   } catch (error) {
@@ -794,7 +945,8 @@ router.get('/khach-hang/detail', async (req, res) => {
     const range = reportOrderRange(req.query);
     const { page, limit } = pageParams(req.query);
     const match = orderMatch(employeeName, customerName);
-    const [summary, total, orders, hoSoKhach, deductions] = await Promise.all([
+    const year = validYear(req.query.year);
+    const [summary, total, orders, hoSoKhach, deductions, danhSachKhoaSo] = await Promise.all([
       aggregateOrderSummary(match, range, employeeName, customerName),
       Order.countDocuments({ ...match, ...range }).maxTimeMS(15000),
       Order.find({ ...match, ...range }).select({
@@ -812,8 +964,10 @@ router.get('/khach-hang/detail', async (req, res) => {
         .select('loai soTien ngayPhatSinh kyApDung ghiChu maPhieuGop trangThai nguoiGui nguoiDuyet lyDoTuChoi createdAt')
         .sort({ ngayPhatSinhDate: -1, createdAt: -1 })
         .limit(50)
-        .lean()
+        .lean(),
+      KhoaSoCongNoKhach.find({ tenKhachHang: customerName }).sort({ nam: -1 }).lean()
     ]);
+    const khoaSo = danhSachKhoaSo.find(k => k.nam === year) || null;
     const orderIds = orders.map(order => order._id);
     const TRUONG_LICH_SU_DON_CU = ['Thực Thu', 'KH Thanh Toán', 'Ngày KH thanh toán'];
     const LA_TRUONG_THUC_THU_SAN_PHAM = /^chiTietSanPham\.([^.]+)\.phaiThuKhach$/;
@@ -874,7 +1028,7 @@ router.get('/khach-hang/detail', async (req, res) => {
         sales,
         customerPrice: due,
         paid,
-        remaining: Math.max(0, due - paid),
+        remaining: due - paid,
         status: order['TÌNH TRẠNG'] || '',
         company: order['Tên Công Ty '] || order['Tên Công Ty'] || '',
         mst: order.MST || '',
@@ -892,6 +1046,9 @@ router.get('/khach-hang/detail', async (req, res) => {
       summary,
       orders: result,
       deductions,
+      year,
+      khoaSo,
+      danhSachKhoaSo,
       page,
       limit,
       total,
@@ -899,6 +1056,54 @@ router.get('/khach-hang/detail', async (req, res) => {
     } });
   } catch (error) {
     sendRouteError(res, error, 'Không thể tải chi tiết công nợ khách hàng');
+  }
+});
+
+router.post('/khach-hang/khoa-so', async (req, res) => {
+  try {
+    if (!req.debtAccess?.isAdmin) {
+      throw requestError('Chỉ Admin mới có quyền khóa sổ công nợ khách hàng.', 403);
+    }
+    const customerName = await resolveCustomerName(req.body?.customerId || req.body?.customerName);
+    if (!customerName) throw requestError('Vui lòng chọn khách hàng.');
+    const year = validYear(req.body?.year);
+    const chuyenNoNamSauBang0 = req.body?.chuyenNoNamSauBang0 !== false;
+    const ghiChu = String(req.body?.ghiChu || '').trim().slice(0, 500);
+    const monthly = await orderMonthlyData(orderMatch('', customerName), year, '', customerName);
+    const soDuChotNam = Number(monthly?.totals?.remaining || 0);
+    const nguoiKhoa = String(req.auth?.username || 'Admin').trim();
+
+    const doc = await KhoaSoCongNoKhach.findOneAndUpdate(
+      { tenKhachHang: customerName, nam: year },
+      {
+        $set: {
+          chuyenNoNamSauBang0,
+          soDuChotNam,
+          ghiChu,
+          nguoiKhoa,
+          ngayKhoa: new Date()
+        }
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    ).lean();
+    res.json({ success: true, data: doc });
+  } catch (error) {
+    sendRouteError(res, error, 'Không thể khóa sổ công nợ khách hàng');
+  }
+});
+
+router.delete('/khach-hang/khoa-so', async (req, res) => {
+  try {
+    if (!req.debtAccess?.isAdmin) {
+      throw requestError('Chỉ Admin mới có quyền mở khóa sổ công nợ khách hàng.', 403);
+    }
+    const customerName = await resolveCustomerName(req.query?.customerId || req.query?.customerName || req.body?.customerId || req.body?.customerName);
+    if (!customerName) throw requestError('Vui lòng chọn khách hàng.');
+    const year = validYear(req.query?.year || req.body?.year);
+    await KhoaSoCongNoKhach.deleteOne({ tenKhachHang: customerName, nam: year });
+    res.json({ success: true });
+  } catch (error) {
+    sendRouteError(res, error, 'Không thể mở khóa sổ công nợ khách hàng');
   }
 });
 

@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { randomUUID } = require('node:crypto');
+const KhoaSoCongNoKhach = require('../models/KhoaSoCongNoKhach');
 const { TRANG_THAI_KICH_HOAT } = require('../services/chiTietDonHang');
 const { kiemTraTepUnc } = require('../services/quanLyPhieuUncNhieuSanPham');
 const { luuTepUnc, docTepUnc } = require('../services/tepUncMongo');
@@ -215,6 +216,11 @@ module.exports = function taoRouterUncGopKhach(h) {
       if (!Number.isSafeInteger(soTien) || soTien <= 0) throw loiNghiepVu('Số tiền khấu trừ phải là số nguyên dương.');
       const ngayPhatSinh = String(req.body?.ngayPhatSinh || '').trim();
       if (!kiemTraNgay(ngayPhatSinh)) throw loiNghiepVu('Ngày phát sinh không hợp lệ.');
+      const namPhatSinh = Number(ngayPhatSinh.slice(0, 4));
+      const daKhoaSo = await KhoaSoCongNoKhach.exists({ tenKhachHang, nam: namPhatSinh });
+      if (daKhoaSo) {
+        throw loiNghiepVu(`Công nợ năm ${namPhatSinh} của khách hàng "${tenKhachHang}" đã khóa sổ, không thể thêm khoản khấu trừ.`, 409);
+      }
       const kyApDung = String(req.body?.kyApDung || ngayPhatSinh.slice(0, 7)).trim();
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(kyApDung)) throw loiNghiepVu('Kỳ áp dụng không hợp lệ.');
       const ghiChu = String(req.body?.ghiChu || '').trim().slice(0, 500);

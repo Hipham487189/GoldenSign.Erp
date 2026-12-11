@@ -170,6 +170,7 @@ const API_RESOURCES = [
   ['/api/employee-payments', 'internalFinance'],
   ['/api/payments', 'internalFinance'],
   ['/api/orders/unc', 'orders'],
+  ['/api/unc-gop-khach', 'orders'],
   ['/api/loi-nhuan', 'loiNhuanCongTy'],
   ['/api/tokens', 'internalFinance'],
   ['/api/contracts/templates', 'orders'],

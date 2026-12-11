@@ -10,6 +10,14 @@
   const apiBase = () => `${window.API_BASE_URL || ''}/api/unc-gop-khach`;
   const isAdmin = () => Boolean(currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin);
   const money = n => `${Math.round(Number(n) || 0).toLocaleString('vi-VN')} đ`;
+  const formatMoneyInput = value => {
+    const raw = String(value ?? '').replace(/[^\d]/g, '');
+    return raw ? Number(raw).toLocaleString('vi-VN') : '';
+  };
+  const parseMoneyInput = value => {
+    const raw = String(value ?? '').replace(/[^\d]/g, '');
+    return raw ? Number(raw) : 0;
+  };
 
   const tabState = {
     items: [],
@@ -58,7 +66,65 @@
     return { ten: file.name, duLieu: dataUrl };
   }
 
+  function damBaoStyleModal() {
+    if (document.getElementById('ugkModalStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'ugkModalStyles';
+    style.textContent = `
+      .ugk-close-circle {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 1px solid #cbd5e1;
+        background: #f1f5f9;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        cursor: pointer;
+        transition: all .18s ease;
+        flex-shrink: 0;
+      }
+      .ugk-close-circle:hover {
+        background: #fee2e2;
+        border-color: #fca5a5;
+        color: #dc2626;
+        transform: scale(1.06);
+      }
+      .ugk-dropzone {
+        border: 1.5px dashed #94a3b8;
+        border-radius: 10px;
+        background: #f8fafc;
+        padding: 12px 14px;
+        text-align: center;
+        cursor: pointer;
+        transition: all .18s ease;
+      }
+      .ugk-dropzone:hover,
+      .ugk-dropzone.is-dragover {
+        border-color: #0f766e;
+        background: #f0fdfa;
+      }
+      .ugk-dropzone-preview {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-align: left;
+      }
+      .ugk-dropzone-preview img {
+        width: 52px;
+        height: 52px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid #cbd5e1;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   function xemTepModal(ten, duLieu) {
+    damBaoStyleModal();
     document.getElementById('ugkPreviewModal')?.remove();
     const isPdf = /^data:application\/pdf/i.test(String(duLieu || ''));
     const body = isPdf
@@ -69,7 +135,7 @@
         <div class="modal-content" style="max-width:820px;">
           <div class="modal-header">
             <h3><i class="fa-solid fa-file-invoice"></i> ${esc(ten || 'Chứng từ UNC')}</h3>
-            <button type="button" class="modal-close-btn" onclick="document.getElementById('ugkPreviewModal')?.remove()"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" class="ugk-close-circle" aria-label="Đóng" onclick="document.getElementById('ugkPreviewModal')?.remove()"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div style="padding:12px 0;">${body}</div>
           <div class="modal-footer">
@@ -116,6 +182,7 @@
 
   async function openBatchUncModal({ customerName, employeeName = '', onSuccess } = {}) {
     if (!customerName) return thongBao('Vui lòng chọn khách hàng trước.');
+    damBaoStyleModal();
     document.getElementById('ugkBatchModal')?.remove();
 
     const today = new Date().toISOString().slice(0, 10);
@@ -132,22 +199,30 @@
     };
 
     document.body.insertAdjacentHTML('beforeend', `
-      <div class="modal payment-upload-modal active" id="ugkBatchModal" onclick="if(event.target===this)this.remove()">
+      <div class="modal payment-upload-modal active" id="ugkBatchModal">
         <div class="modal-content" role="dialog" aria-modal="true" style="max-width:960px;width:96vw;">
           <div class="modal-header">
             <h3><i class="fa-solid fa-layer-group"></i> Up UNC gộp nhiều đơn • ${esc(customerName)}</h3>
-            <button type="button" class="modal-close-btn" id="ugkBatchCloseBtn"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" class="ugk-close-circle" id="ugkBatchCloseBtn" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div class="payment-upload-form" style="max-height:76vh;overflow-y:auto;padding-right:4px;">
-            <div class="payment-upload-row" style="grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="payment-upload-row" style="grid-template-columns:1.1fr 0.9fr;gap:12px;align-items:start;">
               <div class="form-group">
-                <label class="form-label" for="ugkFileInput">Tệp ảnh / PDF UNC (tối đa 3MB)</label>
-                <input id="ugkFileInput" class="form-input" type="file" accept="image/*,.pdf">
-                <small id="ugkAiStatus" style="display:block;margin-top:4px;color:#64748b;">Up ảnh/PDF UNC để AI tự đọc số tiền, ngày và mã giao dịch.</small>
+                <label class="form-label">Tệp ảnh / PDF UNC (tối đa 3MB)</label>
+                <div id="ugkDropzone" class="ugk-dropzone" tabindex="0">
+                  <div id="ugkDropPlaceholder">
+                    <i class="fa-solid fa-cloud-arrow-up" style="font-size:20px;color:#0f766e;"></i>
+                    <div style="font-size:13px;font-weight:600;margin-top:4px;color:#334155;">Kéo thả, dán ảnh (Ctrl+V) hoặc bấm để chọn tệp</div>
+                    <small style="color:#64748b;">PNG, JPG, PDF tối đa 3MB • AI tự đọc thông tin UNC</small>
+                  </div>
+                  <div id="ugkDropPreview" class="ugk-dropzone-preview" style="display:none;"></div>
+                  <input id="ugkFileInput" type="file" accept="image/*,.pdf" hidden>
+                </div>
+                <small id="ugkAiStatus" style="display:block;margin-top:4px;color:#64748b;"></small>
               </div>
               <div class="form-group">
                 <label class="form-label" for="ugkAmountInput">Tổng số tiền trên UNC (VNĐ) *</label>
-                <input id="ugkAmountInput" class="form-input" type="number" min="1" step="1" placeholder="Ví dụ: 10000000">
+                <input id="ugkAmountInput" class="form-input" type="text" inputmode="numeric" placeholder="Ví dụ: 10.000.000">
               </div>
             </div>
 
@@ -223,12 +298,22 @@
       </div>`);
 
     const modal = document.getElementById('ugkBatchModal');
-    const closeModal = () => modal?.remove();
+    let pasteHandler = null;
+    const closeModal = () => {
+      if (pasteHandler) {
+        document.removeEventListener('paste', pasteHandler);
+        pasteHandler = null;
+      }
+      modal?.remove();
+    };
+    modal.addEventListener('click', e => {
+      if (e.target === modal) closeModal();
+    });
     modal.querySelector('#ugkBatchCloseBtn').addEventListener('click', closeModal);
     modal.querySelector('#ugkCancelBtn').addEventListener('click', closeModal);
 
     function capNhatTongKet() {
-      const tongUnc = Math.max(0, Math.round(Number(modal.querySelector('#ugkAmountInput').value) || 0));
+      const tongUnc = parseMoneyInput(modal.querySelector('#ugkAmountInput').value);
       let tongPhanBo = 0;
       for (const ord of modalState.orders) {
         const sel = modalState.selected[ord.orderId];
@@ -267,7 +352,7 @@
                 ${ord.dongConNo.map(d => `
                   <div>${esc(d.tenSanPham || d.maDong)}</div>
                   <div style="color:#64748b;">Nợ: ${money(d.conNo)}</div>
-                  <div><input type="number" min="0" max="${d.conNo}" step="1" class="form-input ugk-sp-input" data-order-id="${esc(ord.orderId)}" data-ma-dong="${esc(d.maDong)}" value="${Number(sel.spMap?.[d.maDong]) || 0}" style="padding:4px 6px;font-size:12px;"></div>
+                  <div><input type="text" inputmode="numeric" class="form-input ugk-sp-input" data-order-id="${esc(ord.orderId)}" data-ma-dong="${esc(d.maDong)}" value="${formatMoneyInput(Number(sel.spMap?.[d.maDong]) || 0) || '0'}" style="padding:4px 6px;font-size:12px;text-align:right;"></div>
                 `).join('')}
               </div>
             </td></tr>`
@@ -281,7 +366,7 @@
             <td style="text-align:right;color:#dc2626;font-weight:600;">${money(ord.conNo)}</td>
             <td style="width:170px;">
               <div style="display:flex;gap:4px;align-items:center;">
-                <input type="number" min="0" max="${ord.conNo}" step="1" class="form-input ugk-order-amount" data-order-id="${esc(ord.orderId)}" value="${sel.checked ? (Number(sel.soTien) || 0) : ''}" placeholder="0" ${sel.checked ? '' : 'disabled'} style="padding:4px 8px;text-align:right;">
+                <input type="text" inputmode="numeric" class="form-input ugk-order-amount" data-order-id="${esc(ord.orderId)}" value="${sel.checked ? (formatMoneyInput(Number(sel.soTien) || 0) || '0') : ''}" placeholder="0" ${sel.checked ? '' : 'disabled'} style="padding:4px 8px;text-align:right;">
                 ${ord.laDonNhieuSanPham && sel.checked ? `<button type="button" class="btn btn-secondary ugk-expand-sp" data-order-id="${esc(ord.orderId)}" title="Chi tiết sản phẩm" style="padding:4px 7px;font-size:11px;"><i class="fa-solid fa-sliders"></i></button>` : ''}
               </div>
             </td>
@@ -298,7 +383,7 @@
           const ord = modalState.orders.find(o => o.orderId === orderId);
           if (!ord) return;
           if (chk.checked) {
-            const tongUnc = Math.max(0, Math.round(Number(modal.querySelector('#ugkAmountInput').value) || 0));
+            const tongUnc = parseMoneyInput(modal.querySelector('#ugkAmountInput').value);
             const daDung = Object.entries(modalState.selected)
               .filter(([k, v]) => k !== orderId && v.checked)
               .reduce((s, [, v]) => s + (Number(v.soTien) || 0), 0);
@@ -322,7 +407,8 @@
           const orderId = inp.dataset.orderId;
           const ord = modalState.orders.find(o => o.orderId === orderId);
           if (!ord) return;
-          const val = Math.max(0, Math.min(ord.conNo, Math.round(Number(inp.value) || 0)));
+          const val = Math.max(0, Math.min(ord.conNo, parseMoneyInput(inp.value)));
+          inp.value = val ? formatMoneyInput(val) : (inp.value.trim() ? '0' : '');
           const prev = modalState.selected[orderId] || { checked: true, expandSp: false, spMap: {} };
           prev.soTien = val;
           if (ord.laDonNhieuSanPham) prev.spMap = tuDongChiaSanPham(ord.dongConNo, val);
@@ -351,10 +437,11 @@
           const dong = ord.dongConNo.find(d => d.maDong === maDong);
           const maxDong = dong ? dong.conNo : ord.conNo;
           sel.spMap = sel.spMap || {};
-          sel.spMap[maDong] = Math.max(0, Math.min(maxDong, Math.round(Number(inp.value) || 0)));
+          sel.spMap[maDong] = Math.max(0, Math.min(maxDong, parseMoneyInput(inp.value)));
+          inp.value = sel.spMap[maDong] ? formatMoneyInput(sel.spMap[maDong]) : '0';
           sel.soTien = Object.values(sel.spMap).reduce((s, x) => s + (Number(x) || 0), 0);
           const parentInp = box.querySelector(`.ugk-order-amount[data-order-id="${CSS.escape(orderId)}"]`);
-          if (parentInp) parentInp.value = sel.soTien;
+          if (parentInp) parentInp.value = formatMoneyInput(sel.soTien) || '0';
           capNhatTongKet();
         });
       });
@@ -374,7 +461,7 @@
           <select class="form-select ugk-ded-loai" data-idx="${idx}">
             ${['Trả tiền hồ sơ', 'Trả phí khác', 'Chiết khấu / Hỗ trợ', 'Điều chỉnh công nợ'].map(op => `<option value="${op}" ${d.loai === op ? 'selected' : ''}>${op}</option>`).join('')}
           </select>
-          <input type="number" min="1" step="1" class="form-input ugk-ded-amount" data-idx="${idx}" value="${d.soTien || ''}" placeholder="Số tiền">
+          <input type="text" inputmode="numeric" class="form-input ugk-ded-amount" data-idx="${idx}" value="${d.soTien ? formatMoneyInput(d.soTien) : ''}" placeholder="Số tiền">
           <input type="text" class="form-input ugk-ded-note" data-idx="${idx}" value="${esc(d.ghiChu || '')}" placeholder="Ghi chú (VD: Trả phí hồ sơ T12)">
           <button type="button" class="btn btn-danger ugk-ded-del" data-idx="${idx}" style="padding:6px 8px;"><i class="fa-solid fa-trash"></i></button>
         </div>
@@ -383,7 +470,9 @@
         modalState.deductions[Number(el.dataset.idx)].loai = el.value;
       }));
       wrap.querySelectorAll('.ugk-ded-amount').forEach(el => el.addEventListener('input', () => {
-        modalState.deductions[Number(el.dataset.idx)].soTien = Math.max(0, Math.round(Number(el.value) || 0));
+        const val = parseMoneyInput(el.value);
+        el.value = val ? formatMoneyInput(val) : '';
+        modalState.deductions[Number(el.dataset.idx)].soTien = val;
         capNhatTongKet();
       }));
       wrap.querySelectorAll('.ugk-ded-note').forEach(el => el.addEventListener('input', () => {
@@ -396,7 +485,10 @@
       capNhatTongKet();
     }
 
-    modal.querySelector('#ugkAmountInput').addEventListener('input', capNhatTongKet);
+    modal.querySelector('#ugkAmountInput').addEventListener('input', e => {
+      e.target.value = formatMoneyInput(e.target.value);
+      capNhatTongKet();
+    });
     modal.querySelector('#ugkDateInput').addEventListener('change', e => {
       if (e.target.value) modal.querySelector('#ugkPeriodInput').value = e.target.value.slice(0, 7);
     });
@@ -409,7 +501,7 @@
       veBangDon();
     });
     modal.querySelector('#ugkAutoFifoBtn').addEventListener('click', () => {
-      const tongUnc = Math.max(0, Math.round(Number(modal.querySelector('#ugkAmountInput').value) || 0));
+      const tongUnc = parseMoneyInput(modal.querySelector('#ugkAmountInput').value);
       if (!tongUnc) return thongBao('Vui lòng nhập Tổng số tiền trên UNC trước khi tự phân bổ.');
       let conLai = tongUnc;
       modalState.selected = {};
@@ -429,14 +521,38 @@
       veBangDon();
     });
 
-    modal.querySelector('#ugkFileInput').addEventListener('change', async e => {
-      const file = e.target.files?.[0];
+    async function xuLyTepUnc(file) {
       if (!file) return;
       const aiStatus = modal.querySelector('#ugkAiStatus');
+      const placeholder = modal.querySelector('#ugkDropPlaceholder');
+      const preview = modal.querySelector('#ugkDropPreview');
       try {
         aiStatus.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang nén và đọc thông tin UNC bằng AI...';
         const tep = await chuanBiTepUpload(file);
         modalState.tep = tep;
+        const isPdf = /^data:application\/pdf/i.test(tep.duLieu);
+        placeholder.style.display = 'none';
+        preview.style.display = 'flex';
+        preview.innerHTML = `
+          ${isPdf
+            ? '<div style="width:52px;height:52px;border-radius:6px;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:22px;"><i class="fa-solid fa-file-pdf"></i></div>'
+            : `<img src="${esc(tep.duLieu)}" alt="${esc(tep.ten)}">`}
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(tep.ten)}</div>
+            <small style="color:#0f766e;">Bấm vào khung để đổi tệp khác</small>
+          </div>
+          <button type="button" class="btn btn-secondary" id="ugkClearFileBtn" style="padding:4px 8px;font-size:12px;">Bỏ tệp</button>
+        `;
+        preview.querySelector('#ugkClearFileBtn')?.addEventListener('click', ev => {
+          ev.stopPropagation();
+          modalState.tep = null;
+          modal.querySelector('#ugkFileInput').value = '';
+          preview.style.display = 'none';
+          preview.innerHTML = '';
+          placeholder.style.display = '';
+          aiStatus.textContent = '';
+        });
+
         const res = await fetch(`${window.API_URL || `${window.API_BASE_URL || ''}/api/orders`}/unc/doc-ai`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -445,7 +561,7 @@
         const json = await res.json().catch(() => ({}));
         if (res.ok && json.success && json.data) {
           const d = json.data;
-          if (Number(d.soTien) > 0) modal.querySelector('#ugkAmountInput').value = String(Math.round(Number(d.soTien)));
+          if (Number(d.soTien) > 0) modal.querySelector('#ugkAmountInput').value = formatMoneyInput(Math.round(Number(d.soTien)));
           if (d.ngayThanhToan) {
             modal.querySelector('#ugkDateInput').value = d.ngayThanhToan;
             modal.querySelector('#ugkPeriodInput').value = String(d.ngayThanhToan).slice(0, 7);
@@ -461,7 +577,35 @@
       } catch (err) {
         aiStatus.innerHTML = `<span style="color:#dc2626;">Lỗi đọc tệp: ${esc(err.message)}</span>`;
       }
+    }
+
+    const dropzone = modal.querySelector('#ugkDropzone');
+    const fileInput = modal.querySelector('#ugkFileInput');
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('is-dragover'); });
+    dropzone.addEventListener('dragleave', e => { e.preventDefault(); dropzone.classList.remove('is-dragover'); });
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropzone.classList.remove('is-dragover');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) xuLyTepUnc(file);
     });
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files?.[0];
+      if (file) xuLyTepUnc(file);
+    });
+    pasteHandler = e => {
+      if (!document.body.contains(modal)) return;
+      const items = Array.from(e.clipboardData?.items || []);
+      const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+      if (!imgItem) return;
+      const file = imgItem.getAsFile();
+      if (file) {
+        e.preventDefault();
+        xuLyTepUnc(file);
+      }
+    };
+    document.addEventListener('paste', pasteHandler);
 
     modal.querySelector('#ugkSubmitBtn').addEventListener('click', async () => {
       if (modalState.submitting) return;
@@ -469,7 +613,7 @@
       errEl.style.display = 'none';
       const showErr = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
 
-      const tongSoTien = Math.round(Number(modal.querySelector('#ugkAmountInput').value) || 0);
+      const tongSoTien = parseMoneyInput(modal.querySelector('#ugkAmountInput').value);
       const ngayThanhToan = modal.querySelector('#ugkDateInput').value;
       const kyThanhToan = modal.querySelector('#ugkPeriodInput').value;
       const tenNganHang = modal.querySelector('#ugkBankInput').value.trim();
@@ -570,6 +714,7 @@
 
   function openDeductionModal({ customerName, employeeName = '', onSuccess } = {}) {
     if (!customerName) return thongBao('Vui lòng chọn khách hàng trước.');
+    damBaoStyleModal();
     document.getElementById('ugkDedModal')?.remove();
     const today = new Date().toISOString().slice(0, 10);
     const currentPeriod = today.slice(0, 7);
@@ -581,7 +726,7 @@
         <div class="modal-content" role="dialog" aria-modal="true" style="max-width:560px;">
           <div class="modal-header">
             <h3><i class="fa-solid fa-tags"></i> Thêm khấu trừ / Phí khác • ${esc(customerName)}</h3>
-            <button type="button" class="modal-close-btn" id="ugkDedCloseBtn"><i class="fa-solid fa-xmark"></i></button>
+            <button type="button" class="ugk-close-circle" id="ugkDedCloseBtn" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div class="payment-upload-form">
             <div class="form-group">
@@ -596,7 +741,7 @@
             <div class="payment-upload-row" style="grid-template-columns:1fr 1fr;gap:10px;">
               <div class="form-group">
                 <label class="form-label" for="ugkDedAmount">Số tiền (VNĐ) *</label>
-                <input id="ugkDedAmount" class="form-input" type="number" min="1" step="1" placeholder="Ví dụ: 500000">
+                <input id="ugkDedAmount" class="form-input" type="text" inputmode="numeric" placeholder="Ví dụ: 500.000">
               </div>
               <div class="form-group">
                 <label class="form-label" for="ugkDedDate">Ngày phát sinh *</label>
@@ -630,6 +775,9 @@
     const closeModal = () => modal?.remove();
     modal.querySelector('#ugkDedCloseBtn').addEventListener('click', closeModal);
     modal.querySelector('#ugkDedCancelBtn').addEventListener('click', closeModal);
+    modal.querySelector('#ugkDedAmount').addEventListener('input', e => {
+      e.target.value = formatMoneyInput(e.target.value);
+    });
     modal.querySelector('#ugkDedDate').addEventListener('change', e => {
       if (e.target.value) modal.querySelector('#ugkDedPeriod').value = e.target.value.slice(0, 7);
     });
@@ -641,7 +789,7 @@
       if (submitting) return;
       const errEl = modal.querySelector('#ugkDedError');
       errEl.style.display = 'none';
-      const soTien = Math.round(Number(modal.querySelector('#ugkDedAmount').value) || 0);
+      const soTien = parseMoneyInput(modal.querySelector('#ugkDedAmount').value);
       const ngayPhatSinh = modal.querySelector('#ugkDedDate').value;
       const kyApDung = modal.querySelector('#ugkDedPeriod').value;
       const loai = modal.querySelector('#ugkDedType').value;
