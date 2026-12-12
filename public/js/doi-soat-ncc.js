@@ -92,7 +92,7 @@
     const link = document.createElement('link');
     link.id = 'doiSoatNccStyles';
     link.rel = 'stylesheet';
-    link.href = 'public/css/doi-soat-ncc.css?v=2';
+    link.href = 'public/css/doi-soat-ncc.css?v=11';
     document.head.appendChild(link);
   }
 
@@ -666,6 +666,130 @@
     });
   }
 
+  function openSyncCostModal(dong) {
+    const meta = state.session.meta || {};
+    const ht = dong?.duLieuHeThong;
+    const ncc = dong?.duLieuNcc;
+    if (!ht?.orderId || !ncc) {
+      toast('Dòng này chưa đủ thông tin đơn hàng DATAGS hoặc file NCC.', 'Không thể cập nhật');
+      return;
+    }
+    const cot = meta.cotTienHeThong || 'supplierCost';
+    const tenCotChinh = cot === 'chiPhiCongTy' ? 'Thực Đóng Công Ty' : 'THỰC CÔNG NỢ CTY';
+    const tenCotPhu = cot === 'chiPhiCongTy' ? 'THỰC CÔNG NỢ CTY' : 'Thực Đóng Công Ty';
+    const tokenHold = Math.round(Number(ht.tokenHold || 0));
+    const giaCuTruong = Math.round(Number(cot === 'chiPhiCongTy' ? ht.chiPhiCongTy : ht.supplierCost) || 0);
+    const giaMoiNcc = Math.round(Number(ncc.soTien || 0));
+    if (giaMoiNcc < 0) {
+      toast('Dòng NCC có số tiền âm, không thể cập nhật trực tiếp vào giá vốn đơn hàng.', 'Không hợp lệ');
+      return;
+    }
+    const giaMoiTruong = cot === 'totalAmount' ? Math.round(giaMoiNcc + tokenHold) : giaMoiNcc;
+    const chenhTruong = giaMoiTruong - giaCuTruong;
+    const chenhText = chenhTruong > 0 ? `+${money(chenhTruong)}` : money(chenhTruong);
+    const lyDoMacDinh = `Cập nhật ${tenCotChinh} theo đối soát NCC ${meta.ncc || ''} (${meta.maPhien || ''}): ${money(giaCuTruong)} -> ${money(giaMoiTruong)}`;
+
+    const tokenNoteHtml = cot === 'totalAmount' && tokenHold > 0
+      ? `<div class="dsn-subtext">= Tiền NCC (${money(giaMoiNcc)}) + Tạm giữ token (${money(tokenHold)})</div>`
+      : '';
+    const zeroWarnHtml = giaMoiTruong === 0
+      ? `<div class="dsn-confirm-explain is-warn">
+          <strong><i class="fa-solid fa-triangle-exclamation"></i> Lưu ý khi cập nhật về 0 đ:</strong>
+          Chỉ nên dùng nếu đây đúng là gói miễn phí / NCC không tính phí. Kiểm tra kỹ tránh nhầm dòng cấn trừ hoặc thiếu số liệu.
+        </div>`
+      : '';
+
+    openModal({
+      title: 'Xác nhận cập nhật giá vốn trên DATAGS theo NCC',
+      bodyHtml: `<div class="dsn-subtext">
+          Đơn hàng: <strong>${esc(ht.maDonHang || '--')}</strong> · MST: <strong>${esc(ht.mstChuan || ht.mst || '--')}</strong><br>
+          Công ty: <strong>${esc(ht.tenCongTy || ncc.tenCongTy || '--')}</strong> · Gói: <strong>${esc(ht.goiSanPham || ncc.goiSanPham || '--')}</strong>
+        </div>
+
+        <div class="dsn-confirm-compare">
+          <div class="dsn-confirm-col">
+            <span class="dsn-kpi-label">Giá hiện tại trên DATAGS</span>
+            <span class="dsn-subtext">Cột <strong>${esc(tenCotChinh)}</strong></span>
+            <strong style="font-size:1.05rem;">${money(giaCuTruong)}</strong>
+          </div>
+          <div class="dsn-confirm-arrow">
+            <i class="fa-solid fa-arrow-right-long" style="font-size:1rem;color:var(--dsn-primary);"></i>
+            <span class="${chenhTruong >= 0 ? 'dsn-diff-pos' : 'dsn-diff-neg'}">${chenhText}</span>
+          </div>
+          <div class="dsn-confirm-col is-new">
+            <span class="dsn-kpi-label">Giá mới theo NCC</span>
+            <span class="dsn-subtext">Cột <strong>${esc(tenCotChinh)}</strong></span>
+            <strong style="font-size:1.05rem;color:#059669;">${money(giaMoiTruong)}</strong>
+            ${tokenNoteHtml}
+          </div>
+        </div>
+
+        <div class="dsn-confirm-explain">
+          <strong><i class="fa-solid fa-circle-info"></i> Giải thích phạm vi tác động:</strong>
+          <ul>
+            <li><strong>Sẽ cập nhật:</strong> Ghi đè trường <strong>${esc(tenCotChinh)}</strong> trực tiếp trên đơn hàng <strong>${esc(ht.maDonHang || '')}</strong> (nếu là đơn nhiều sản phẩm sẽ cập nhật đúng dòng sản phẩm con theo mã dòng và cộng lại tổng đơn cha); dòng đối soát tự chuyển sang tab <strong>1. Khớp đúng</strong> (trạng thái <strong>Chấp nhận theo NCC</strong>), cập nhật <strong>Chốt duyệt TT</strong> thành <strong>${money(giaMoiNcc)}</strong> và lưu đầy đủ lịch sử <strong>OrderAudit</strong>.</li>
+            <li><strong>Không bị ảnh hưởng:</strong> Tiền khách hàng (Thành Tiền, Thực Thu, KH Thanh Toán, Còn lại), ngày đăng ký, trạng thái đơn, phiếu UNC giữ nguyên. Khi tải lại hoặc sửa thông tin khác trên đơn hàng sẽ <strong>không bị nhảy lại giá cũ</strong> (trừ khi cố tình đổi sang gói dịch vụ khác).</li>
+          </ul>
+        </div>
+        ${zeroWarnHtml}
+
+        <label class="dsn-subtext" style="display:flex;align-items:flex-start;gap:0.5rem;margin-bottom:0.65rem;cursor:pointer;">
+          <input type="checkbox" data-dsn-sync-both style="margin-top:0.2rem;">
+          <span>Đồng thời cập nhật cả cột <strong>${esc(tenCotPhu)}</strong> bằng <strong>${money(giaMoiTruong)}</strong> (để đồng bộ luôn Công nợ NCC &amp; Chi phí Công ty / Lợi nhuận).</span>
+        </label>
+
+        <div class="dsn-field">
+          <label>Lý do / Giải thích cập nhật (lưu vào Lịch Sử Đơn Hàng) *</label>
+          <input type="text" class="form-input" data-dsn-sync-reason value="${esc(lyDoMacDinh)}" maxlength="500" placeholder="Nhập lý do cập nhật ít nhất 5 ký tự...">
+        </div>
+
+        <label class="dsn-confirm-check-box">
+          <input type="checkbox" data-dsn-sync-confirm>
+          <span>Tôi đã kiểm tra kỹ chênh lệch và xác nhận ghi đè giá vốn mới lên đơn hàng ${esc(ht.maDonHang || '')} trên DATAGS.</span>
+        </label>`,
+      footHtml: `<button type="button" class="btn btn-secondary" data-dsn-close>Hủy</button>
+        <button type="button" class="btn btn-primary" data-dsn-confirm-sync disabled><i class="fa-solid fa-pen-to-square"></i> Xác nhận cập nhật lên DATAGS</button>`,
+      onMount: modal => {
+        const reasonInput = modal.querySelector('[data-dsn-sync-reason]');
+        const confirmBox = modal.querySelector('[data-dsn-sync-confirm]');
+        const bothBox = modal.querySelector('[data-dsn-sync-both]');
+        const submitBtn = modal.querySelector('[data-dsn-confirm-sync]');
+
+        const syncBtnState = () => {
+          const validReason = reasonInput.value.trim().length >= 5;
+          submitBtn.disabled = !(confirmBox.checked && validReason);
+        };
+        reasonInput.addEventListener('input', syncBtnState);
+        confirmBox.addEventListener('change', syncBtnState);
+        syncBtnState();
+
+        submitBtn.addEventListener('click', async () => {
+          const lyDo = reasonInput.value.trim();
+          if (!confirmBox.checked || lyDo.length < 5) return;
+          submitBtn.disabled = true;
+          try {
+            const data = await request(`/phien/${encodeURIComponent(state.session.id)}/dong/${encodeURIComponent(dong.idDong)}/cap-nhat-gia-von`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                xacNhan: true,
+                dongBoHaiCot: Boolean(bothBox?.checked),
+                lyDo
+              })
+            });
+            closeModal();
+            state.session.selectedIds.delete(dong.idDong);
+            await loadSessionPage();
+            toast(`Đã cập nhật giá vốn đơn ${data.maDonHang || ht.maDonHang || ''} trên DATAGS và chuyển sang Khớp đúng.`);
+          } catch (error) {
+            submitBtn.disabled = false;
+            toast(error.message, 'Không thể cập nhật giá vốn');
+          }
+        });
+      }
+    });
+  }
+
   function openPaymentProposalModal() {
     const meta = state.session.meta;
     if (!meta) return;
@@ -777,15 +901,36 @@
     });
   }
 
+  function tinhTomTatPhanMuc() {
+    if (!state.file.danhSachPhanMuc.length) return '';
+    const tongMuc = state.file.danhSachPhanMuc.length;
+    const daChon = state.file.danhSachPhanMuc.filter(m => state.file.phanMucChon.has(m.ten));
+    const tongDong = daChon.reduce((s, m) => s + Number(m.soDong || 0), 0);
+    return `Đang chọn ${daChon.length}/${tongMuc} phân mục · ${tongDong} dòng đơn hàng`;
+  }
+
   function renderTopbar() {
+    const buoc = state.mode === 'session' ? 3 : (state.file.base64Data ? 2 : 1);
+    const stepClass = n => (state.mode === 'history' ? '' : (n < buoc ? 'is-done' : n === buoc ? 'is-active' : ''));
+    const stepperHtml = state.mode === 'history' ? '' : `<div class="dsn-stepper" aria-label="Tiến trình đối soát">
+      <span class="dsn-step-item ${stepClass(1)}"><span class="dsn-step-num">${buoc > 1 ? '✓' : '1'}</span>Nguồn &amp; File</span>
+      <span class="dsn-step-sep">›</span>
+      <span class="dsn-step-item ${stepClass(2)}"><span class="dsn-step-num">${buoc > 2 ? '✓' : '2'}</span>Ghép cặp cột</span>
+      <span class="dsn-step-sep">›</span>
+      <span class="dsn-step-item ${stepClass(3)}"><span class="dsn-step-num">3</span>Kết quả 4 tab</span>
+    </div>`;
+
     return `<div class="dsn-topbar">
       <div class="dsn-topbar-left">
-        <button type="button" class="btn btn-secondary" data-dsn-action="back"><i class="fa-solid fa-arrow-left"></i> Quay lại</button>
-        <h2 class="dsn-topbar-title"><i class="fa-solid fa-scale-balanced"></i> Đối Soát Nhà Cung Cấp (Chỉ Admin)</h2>
+        <button type="button" class="btn btn-secondary dsn-btn-xs" data-dsn-action="back"><i class="fa-solid fa-arrow-left"></i> Quay lại</button>
+        <span class="dsn-readonly-pill" title="Nạp file và so sánh 4 tab hoàn toàn chỉ đọc, không làm thay đổi GSDATA nếu Admin chưa xác nhận">
+          <i class="fa-solid fa-shield-halved"></i> Chỉ đọc · Admin
+        </span>
+        ${stepperHtml}
       </div>
-      <div class="dsn-topbar-actions">
-        <button type="button" class="btn ${state.mode === 'new' ? 'btn-primary' : 'btn-secondary'}" data-dsn-action="mode-new"><i class="fa-solid fa-file-arrow-up"></i> Tạo phiên đối soát mới</button>
-        <button type="button" class="btn ${state.mode === 'history' ? 'btn-primary' : 'btn-secondary'}" data-dsn-action="mode-history"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử đối soát</button>
+      <div class="dsn-segmented" role="tablist" aria-label="Chế độ đối soát">
+        <button type="button" class="dsn-seg-btn ${state.mode === 'new' ? 'is-active' : ''}" data-dsn-action="mode-new"><i class="fa-solid fa-file-arrow-up"></i> Tạo đối soát mới</button>
+        <button type="button" class="dsn-seg-btn ${state.mode === 'history' ? 'is-active' : ''}" data-dsn-action="mode-history"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử phiên</button>
       </div>
     </div>`;
   }
@@ -817,11 +962,80 @@
       <button type="button" class="btn btn-danger dsn-btn-xs" data-dsn-remove-alias="${idx}"><i class="fa-solid fa-trash"></i></button>
     </div>`).join('');
 
-    return `<div class="dsn-banner-readonly">
-        <span><i class="fa-solid fa-shield-halved"></i> <strong>Nguyên tắc chỉ đọc:</strong> Nạp file NCC và chạy đối soát hoàn toàn <strong>không thay đổi</strong> bất kỳ đơn hàng hay công nợ nào trên GSDATA.</span>
-      </div>
-      <div class="dsn-card">
-        <div class="dsn-card-title"><span>1. Chọn Nhà Cung Cấp, Kỳ Đối Soát &amp; Tải File (.xlsx / .csv)</span></div>
+    const fileExt = state.file.name ? String(state.file.name).split('.').pop().toUpperCase() : '';
+    const tongHopLe = state.file.danhSachPhanMuc.reduce((s, m) => s + Number(m.soDong || 0), 0);
+
+    const renderPairRow = pair => {
+      const selectedCol = state.template.anhXaCot[pair.field] || '';
+      const sampleText = layGiaTriMauCot(selectedCol);
+      const rowCls = pair.isMoney ? 'is-money' : pair.required ? 'is-required' : '';
+      const dotCls = selectedCol ? 'is-ok' : (pair.required ? 'is-miss' : '');
+      return `<div class="dsn-pair-row ${rowCls}">
+        <div class="dsn-pair-col">
+          <div class="dsn-pair-label-row">
+            <span class="dsn-pair-label-wrap">
+              <span class="dsn-field-icon"><i class="fa-solid ${pair.icon}"></i></span>
+              <span class="dsn-pair-label">${esc(pair.label)}</span>
+              <span class="dsn-dot ${dotCls}" data-dsn-dot="${pair.field}" title="${selectedCol ? 'Đã ánh xạ cột' : 'Chưa chọn cột'}"></span>
+            </span>
+            <span class="dsn-sample-chip" data-dsn-sample="${pair.field}" title="${esc(sampleText)}">${sampleText ? esc(sampleText) : 'Chưa có mẫu'}</span>
+          </div>
+          <select class="form-select" data-dsn-map="${pair.field}">${colOptions(selectedCol)}</select>
+        </div>
+        <div class="dsn-pair-arrow">
+          <span class="dsn-pair-arrow-circle">↔</span>
+          <span class="dsn-role-pill ${pair.roleCls || ''}">${esc(pair.role)}</span>
+        </div>
+        <div class="dsn-pair-col">
+          ${pair.gsCustom || `<div class="dsn-gs-target"><strong>${esc(pair.gsTitle)}</strong><span>${esc(pair.gsDesc)}</span></div>`}
+        </div>
+      </div>`;
+    };
+
+    const requiredPairs = [
+      {
+        field: 'mst', label: 'Mã số thuế (MST) *', icon: 'fa-fingerprint', required: true, role: 'Khóa khớp', roleCls: 'is-key',
+        gsTitle: 'MST', gsDesc: 'Chuẩn hóa số, giữ nhánh (-008), tự bù số 0 đầu'
+      },
+      {
+        field: 'goiSanPham', label: 'Gói sản phẩm *', icon: 'fa-box-open', required: true, role: 'Khóa khớp', roleCls: 'is-key',
+        gsTitle: 'Gói  (chiTietSanPham.tenSanPham) + Hình Thức', gsDesc: 'Khớp trực tiếp, quy đổi hoặc ngữ nghĩa (nhóm + năm + loại)'
+      },
+      {
+        field: 'soTien', label: 'Số tiền NCC đối chiếu *', icon: 'fa-coins', required: true, isMoney: true, role: 'So tiền', roleCls: 'is-money',
+        gsCustom: `<select class="form-select" data-dsn="cotTienHeThong">
+          <option value="supplierCost" ${state.template.cotTienHeThong === 'supplierCost' ? 'selected' : ''}>A. THỰC CÔNG NỢ CTY (gốc chưa trừ tạm giữ)</option>
+          <option value="totalAmount" ${state.template.cotTienHeThong === 'totalAmount' ? 'selected' : ''}>B. Sau trừ tạm giữ token (ONE-CA / I-CA-GS)</option>
+          <option value="chiPhiCongTy" ${state.template.cotTienHeThong === 'chiPhiCongTy' ? 'selected' : ''}>C. Thực Đóng Công Ty</option>
+        </select>`
+      }
+    ];
+
+    const optionalPairs = [
+      {
+        field: 'tenCongTy', label: 'Tên công ty / Khách hàng', icon: 'fa-building', role: 'Tham chiếu',
+        gsTitle: 'Tên Công Ty  / Tên Khách Hàng', gsDesc: 'Hiển thị song song để kiểm tra nhanh'
+      },
+      {
+        field: 'ngay', label: 'Ngày phát sinh', icon: 'fa-calendar-day', role: 'Tham chiếu',
+        gsTitle: 'Ngày Đăng Ký', gsDesc: 'Ưu tiên ghép đơn gần ngày nhất khi trùng MST + Gói'
+      },
+      {
+        field: 'hinhThuc', label: 'Hình thức', icon: 'fa-tags', role: 'Bổ trợ',
+        gsTitle: 'Hình Thức', gsDesc: 'Phân biệt Đăng ký mới / Gia hạn / Cấp lại'
+      },
+      {
+        field: 'serialCts', label: 'Serial CTS', icon: 'fa-barcode', role: 'Phân biệt',
+        gsTitle: 'Serial CTS (phân biệt đơn trùng)', gsDesc: 'Phân biệt khi 1 MST có nhiều đơn cùng gói trong ngày'
+      },
+      {
+        field: 'ghiChu', label: 'Ghi chú / Lưu ý', icon: 'fa-note-sticky', role: 'Ghi chú',
+        gsTitle: 'Ghi Chú', gsDesc: 'Nhận biết dòng hủy, cấn trừ âm hoặc lưu ý từ NCC'
+      }
+    ];
+
+    return `<div class="dsn-card">
+        <div class="dsn-card-title"><span><span class="dsn-step-badge">1</span>Chọn NCC, Kỳ Đối Soát &amp; Tải File (.xlsx / .csv)</span></div>
         <div class="dsn-grid">
           <div class="dsn-field">
             <label>Nhà cung cấp *</label>
@@ -851,18 +1065,25 @@
         </div>
         <div class="dsn-dropzone" data-dsn="dropzone">
           <input type="file" accept=".xlsx,.csv" data-dsn="fileInput" hidden>
-          <i class="fa-solid fa-cloud-arrow-up" style="font-size:1.5rem;color:var(--primary,#38bdf8);margin-bottom:0.4rem;"></i>
-          <div>${state.file.name ? `<strong>${esc(state.file.name)}</strong> (bấm hoặc kéo thả để đổi file)` : 'Kéo thả file đối soát NCC vào đây hoặc <strong>bấm để chọn file</strong> (.xlsx, .csv — tối đa 15MB)'}</div>
+          <div class="dsn-dropzone-info">
+            <span class="dsn-dropzone-icon"><i class="fa-solid fa-cloud-arrow-up"></i></span>
+            <div class="dsn-dropzone-meta">
+              ${state.file.name
+                ? `<span class="dsn-file-ext">${esc(fileExt)}</span><strong>${esc(state.file.name)}</strong>${tongHopLe ? `<span class="dsn-file-pill">${tongHopLe} dòng hợp lệ</span>` : ''}${state.periodMode === 'range' && state.tuNgay && state.denNgay ? `<span class="dsn-file-pill">${esc(state.tuNgay)} → ${esc(state.denNgay)}</span>` : ''}`
+                : '<span style="font-size:0.83rem;">Kéo thả file đối soát NCC (.xlsx, .csv — tối đa 15MB) vào đây</span>'}
+            </div>
+          </div>
+          <span class="btn btn-secondary dsn-btn-xs">${state.file.name ? 'Đổi file' : 'Chọn file'}</span>
         </div>
         <div class="dsn-status-msg" data-dsn="uploadStatus"></div>
       </div>
 
       <div class="dsn-card">
         <div class="dsn-card-title">
-          <span>2. Cấu Hình Mẫu Cột &amp; Cột Tiền Đối Chiếu (${esc(state.selectedNcc || 'Chưa chọn NCC')})</span>
+          <span><span class="dsn-step-badge">2</span>Cấu Hình Cặp Cột &amp; Tiền Đối Chiếu (${esc(state.selectedNcc || 'Chưa chọn NCC')})</span>
           <button type="button" class="btn btn-secondary dsn-btn-xs" data-dsn-action="save-template"><i class="fa-solid fa-floppy-disk"></i> Lưu mẫu NCC</button>
         </div>
-        <div class="dsn-grid">
+        <div class="dsn-grid-3">
           <div class="dsn-field">
             <label>Sheet dữ liệu</label>
             <select class="form-select" data-dsn="tenSheet" ${state.file.danhSachSheet.length ? '' : 'disabled'}>${sheetOptions || '<option value="">-- Chưa tải file --</option>'}</select>
@@ -883,87 +1104,53 @@
             <div class="dsn-pair-head-center">So sánh</div>
             <div><i class="fa-solid fa-database"></i> Cột tương ứng trên GSDATA</div>
           </div>
-          ${[
-            {
-              field: 'mst', label: 'Mã số thuế (MST) *', required: true, role: 'Khóa khớp', roleCls: 'is-key',
-              gsTitle: 'MST', gsDesc: 'Chuẩn hóa số, giữ nhánh (-008), tự bù số 0 đầu'
-            },
-            {
-              field: 'goiSanPham', label: 'Gói sản phẩm *', required: true, role: 'Khóa khớp', roleCls: 'is-key',
-              gsTitle: 'Gói  (chiTietSanPham.tenSanPham) + Hình Thức', gsDesc: 'Khớp trực tiếp, theo quy đổi hoặc ngữ nghĩa (nhóm + năm + loại)'
-            },
-            {
-              field: 'soTien', label: 'Số tiền NCC đối chiếu *', required: true, isMoney: true, role: 'So tiền', roleCls: 'is-money',
-              gsCustom: `<select class="form-select" data-dsn="cotTienHeThong">
-                <option value="supplierCost" ${state.template.cotTienHeThong === 'supplierCost' ? 'selected' : ''}>A. THỰC CÔNG NỢ CTY (gốc chưa trừ tạm giữ)</option>
-                <option value="totalAmount" ${state.template.cotTienHeThong === 'totalAmount' ? 'selected' : ''}>B. Sau trừ tạm giữ token (ONE-CA / I-CA-GS)</option>
-                <option value="chiPhiCongTy" ${state.template.cotTienHeThong === 'chiPhiCongTy' ? 'selected' : ''}>C. Thực Đóng Công Ty</option>
-              </select>
-              <div class="dsn-sample-val">Chọn cột tiền GSDATA đem ra đối chiếu với cột tiền File NCC</div>`
-            },
-            {
-              field: 'tenCongTy', label: 'Tên công ty / Khách hàng', role: 'Tham chiếu',
-              gsTitle: 'Tên Công Ty  / Tên Khách Hàng', gsDesc: 'Hiển thị song song để Admin kiểm tra nhanh bằng mắt'
-            },
-            {
-              field: 'ngay', label: 'Ngày phát sinh', role: 'Tham chiếu',
-              gsTitle: 'Ngày Đăng Ký', gsDesc: 'Ưu tiên ghép đơn gần ngày nhất khi trùng MST + Gói'
-            },
-            {
-              field: 'hinhThuc', label: 'Hình thức', role: 'Bổ trợ',
-              gsTitle: 'Hình Thức', gsDesc: 'Hỗ trợ phân biệt Đăng ký mới / Gia hạn / Cấp lại'
-            },
-            {
-              field: 'serialCts', label: 'Serial CTS', role: 'Phân biệt',
-              gsTitle: 'Serial CTS (hiển thị phân biệt đơn trùng)', gsDesc: 'Phân biệt khi 1 MST có nhiều đơn cùng gói trong cùng ngày'
-            },
-            {
-              field: 'ghiChu', label: 'Ghi chú / Lưu ý', role: 'Ghi chú',
-              gsTitle: 'Ghi Chú', gsDesc: 'Nhận biết nhanh dòng hủy, cấn trừ âm hoặc lưu ý từ NCC'
-            }
-          ].map(pair => {
-            const selectedCol = state.template.anhXaCot[pair.field] || '';
-            const sampleText = layGiaTriMauCot(selectedCol);
-            const rowCls = pair.isMoney ? 'is-money' : pair.required ? 'is-required' : '';
-            return `<div class="dsn-pair-row ${rowCls}">
-              <div class="dsn-pair-col">
-                <div class="dsn-pair-label">${esc(pair.label)}</div>
-                <select class="form-select" data-dsn-map="${pair.field}">${colOptions(selectedCol)}</select>
-                <div class="dsn-sample-val" data-dsn-sample="${pair.field}">${sampleText ? `<code>${esc(sampleText)}</code>` : 'Chưa có dữ liệu mẫu'}</div>
-              </div>
-              <div class="dsn-pair-arrow">
-                <span class="dsn-pair-arrow-icon">↔</span>
-                <span class="dsn-role-pill ${pair.roleCls || ''}">${esc(pair.role)}</span>
-              </div>
-              <div class="dsn-pair-col">
-                ${pair.gsCustom || `<div class="dsn-gs-target"><strong>${esc(pair.gsTitle)}</strong><span>${esc(pair.gsDesc)}</span></div>`}
-              </div>
-            </div>`;
-          }).join('')}
+          <div class="dsn-pair-group-title"><span>Trường cốt lõi (Bắt buộc)</span><span>3 cặp</span></div>
+          ${requiredPairs.map(renderPairRow).join('')}
+          <details class="dsn-pair-details">
+            <summary class="dsn-pair-details-summary">
+              <span class="dsn-pair-details-title"><i class="fa-solid fa-sliders"></i> Trường tham chiếu &amp; phân biệt đơn trùng (5 cặp tùy chọn) <span class="dsn-badge" data-dsn="optMappedCount">Đã chọn ${optionalPairs.filter(p => Boolean(state.template.anhXaCot[p.field])).length}/5</span></span>
+              <span class="dsn-pair-toggle-hint"><span class="dsn-lbl-closed">Mở rộng</span><span class="dsn-lbl-open">Thu gọn</span> <i class="fa-solid fa-chevron-down dsn-pair-chevron"></i></span>
+            </summary>
+            ${optionalPairs.map(renderPairRow).join('')}
+          </details>
         </div>
 
         ${state.file.danhSachPhanMuc.length ? `<div>
-          <strong style="font-size:0.84rem;display:block;margin-bottom:0.45rem;">Phân mục phát hiện trong file (bỏ tick mục không đưa vào đối soát đơn hàng)</strong>
-          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
-            ${state.file.danhSachPhanMuc.map((m, idx) => `<label style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.4rem 0.65rem;border:1px solid var(--border-color, rgba(148,163,184,0.28));border-radius:8px;font-size:0.8rem;cursor:pointer;">
-              <input type="checkbox" data-dsn-section="${idx}" ${state.file.phanMucChon.has(m.ten) ? 'checked' : ''}>
-              <span><strong>${esc(m.ten)}</strong> (${m.soDong} dòng · ${money(m.tongTien)})</span>
-            </label>`).join('')}
+          <strong style="font-size:0.8rem;display:block;margin-bottom:0.4rem;">Phân mục trong file (bỏ tick mục không đối chiếu đơn hàng)</strong>
+          <div class="dsn-section-chips">
+            ${state.file.danhSachPhanMuc.map((m, idx) => {
+              const checked = state.file.phanMucChon.has(m.ten);
+              return `<label class="dsn-section-chip ${checked ? 'is-selected' : ''}">
+                <input type="checkbox" data-dsn-section="${idx}" ${checked ? 'checked' : ''}>
+                <span><strong>${esc(m.ten)}</strong> (${m.soDong} · ${money(m.tongTien)})</span>
+              </label>`;
+            }).join('')}
           </div>
         </div>` : ''}
 
-        <div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.45rem;">
-            <strong style="font-size:0.84rem;">Bảng quy đổi tên gói NCC ↔ GSDATA (${state.template.quyDoiGoi.length})</strong>
-            <button type="button" class="btn btn-secondary dsn-btn-xs" data-dsn-action="add-alias"><i class="fa-solid fa-plus"></i> Thêm quy đổi gói</button>
+        <details class="dsn-collapsible" ${state.template.quyDoiGoi.length ? 'open' : ''}>
+          <summary>
+            <span><i class="fa-solid fa-arrows-left-right"></i> Bảng quy đổi tên gói NCC ↔ GSDATA (${state.template.quyDoiGoi.length})</span>
+            <button type="button" class="btn btn-secondary dsn-btn-xs" data-dsn-action="add-alias"><i class="fa-solid fa-plus"></i> Thêm quy đổi</button>
+          </summary>
+          <div class="dsn-collapsible-body">
+            <div class="dsn-mapping-list">${aliasRowsHtml || '<span class="dsn-subtext">Chưa có quy đổi tên gói. Hệ thống đã tự khớp theo nhóm/năm/loại; có thể thêm tay tại đây hoặc khi Ghép tay.</span>'}</div>
           </div>
-          <div class="dsn-mapping-list">${aliasRowsHtml || '<span class="dsn-subtext">Chưa có quy đổi tên gói. Bạn có thể thêm tại đây hoặc tự động lưu khi Ghép tay.</span>'}</div>
-        </div>
+        </details>
 
-        ${previewTableHtml}
+        ${previewTableHtml ? `<details class="dsn-collapsible">
+          <summary><span><i class="fa-solid fa-table"></i> Xem trước 6 dòng đầu từ file (${esc(state.file.tenSheet)})</span><span class="dsn-subtext">Bấm để mở rộng</span></summary>
+          <div class="dsn-collapsible-body">${previewTableHtml}</div>
+        </details>` : ''}
 
-        <div style="display:flex;justify-content:flex-end;gap:0.6rem;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" data-dsn-action="run-reconcile"><i class="fa-solid fa-magnifying-glass-chart"></i> Chạy Đối Soát (Chỉ Đọc)</button>
+        <div class="dsn-action-bar">
+          <span class="dsn-action-summary" data-dsn="actionSummary">
+            <i class="fa-solid fa-circle-info"></i> ${esc(tinhTomTatPhanMuc() || 'Sẵn sàng đối chiếu chỉ đọc với GSDATA')}
+          </span>
+          <div class="dsn-toolbar-group">
+            <button type="button" class="btn btn-secondary" data-dsn-action="save-template"><i class="fa-solid fa-floppy-disk"></i> Lưu mẫu NCC</button>
+            <button type="button" class="btn dsn-btn-cta" data-dsn-action="run-reconcile"><i class="fa-solid fa-magnifying-glass-chart"></i> Chạy Đối Soát (Chỉ Đọc) →</button>
+          </div>
         </div>
       </div>`;
   }
@@ -1040,19 +1227,23 @@
       ).join('');
 
       const nccInfoHtml = ncc ? `<strong>${esc(ncc.mstChuan || ncc.mst)}</strong>${ncc.phanMuc ? ` <span class="dsn-badge">${esc(ncc.phanMuc)}</span>` : ''}
-        <div>${esc(ncc.tenCongTy || '--')}</div>
-        <div class="dsn-subtext">Gói: <strong>${esc(ncc.goiSanPham || '--')}</strong>${ncc.ngay ? ` · ${esc(ncc.ngay)}` : ''}</div>
-        ${ncc.serialCts ? `<div class="dsn-subtext">Serial: <code>${esc(ncc.serialCts)}</code></div>` : ''}
-        ${ncc.ghiChu ? `<div class="dsn-subtext" style="color:#fbbf24;">Lưu ý: ${esc(ncc.ghiChu)}</div>` : ''}` : '<span class="dsn-subtext">Không có trên file NCC</span>';
+        <div class="dsn-company-name">${esc(ncc.tenCongTy || '--')}</div>
+        <div class="dsn-pkg-pill is-ncc"><i class="fa-solid fa-box"></i><span>${esc(ncc.goiSanPham || '--')}</span></div>
+        ${ncc.ngay ? `<div class="dsn-meta-line"><span><i class="fa-regular fa-calendar"></i> ${esc(ncc.ngay)}</span></div>` : ''}
+        ${ncc.serialCts ? `<div class="dsn-subtext" style="margin-top:0.2rem;">Serial: <code>${esc(ncc.serialCts)}</code></div>` : ''}
+        ${ncc.ghiChu ? `<div class="dsn-subtext" style="color:#d97706;margin-top:0.18rem;">Lưu ý: ${esc(ncc.ghiChu)}</div>` : ''}` : '<span class="dsn-subtext">Không có trên file NCC</span>';
 
+      const htMetaParts = [ht?.ngayDangKy, ht?.tinhTrang].filter(Boolean).map(v => esc(v));
       const htInfoHtml = ht ? `<strong>${esc(ht.maDonHang || '--')}</strong> ${dong.tuKyTruoc ? '<span class="dsn-badge dsn-badge-info">Từ kỳ trước</span>' : ''} ${dong.laGhepTay ? '<span class="dsn-badge dsn-badge-warn">Ghép tay</span>' : ''}
-        <div>${esc(ht.tenCongTy || '--')} <span class="dsn-subtext">(${esc(ht.mstChuan || ht.mst)})</span></div>
-        <div class="dsn-subtext">Gói: <strong>${esc(ht.goiSanPham || '--')}</strong> · ${esc(ht.ngayDangKy || '')} · ${esc(ht.tinhTrang || '')}</div>` : '<span class="dsn-subtext">Chưa có trên GSDATA kỳ này</span>';
+        <div class="dsn-company-name">${esc(ht.tenCongTy || '--')} <span class="dsn-subtext">(${esc(ht.mstChuan || ht.mst)})</span></div>
+        <div class="dsn-pkg-pill is-gs"><i class="fa-solid fa-cube"></i><span>${esc(ht.goiSanPham || '--')}</span></div>
+        ${htMetaParts.length ? `<div class="dsn-meta-line">${htMetaParts.join(' · ')}</div>` : ''}` : '<span class="dsn-subtext">Chưa có trên GSDATA kỳ này</span>';
 
       const goiYHtml = tab === 'thieu_gsdata' && Array.isArray(dong.goiYHeThong) && dong.goiYHeThong.length
         ? `<div class="dsn-suggest-box">${dong.goiYHeThong.map(g => `<div class="dsn-suggest-item">
             <div><strong>${esc(g.maDonHang)}</strong> · ${esc(g.lyDo)}</div>
-            <div class="dsn-subtext">${esc(g.goiSanPham)} · ${esc(g.ngayDangKy)} · ${money(g.soTien)}</div>
+            <div class="dsn-pkg-pill is-gs" style="margin-top:0.2rem;"><i class="fa-solid fa-cube"></i><span>${esc(g.goiSanPham)}</span></div>
+            <div class="dsn-meta-line">${esc(g.ngayDangKy)} · ${money(g.soTien)}</div>
             <button type="button" class="btn btn-secondary dsn-btn-xs" style="margin-top:0.25rem;" data-dsn-open-order="${esc(g.orderId)}">Mở đơn gợi ý</button>
           </div>`).join('')}</div>`
         : '';
@@ -1063,34 +1254,37 @@
 
       const actions = [];
       if (ht?.orderId) {
-        actions.push(`<button type="button" class="btn btn-secondary dsn-btn-xs" data-dsn-open-order="${esc(ht.orderId)}"><i class="fa-solid fa-up-right-from-square"></i> Mở đơn GSDATA</button>`);
+        actions.push(`<button type="button" class="btn btn-secondary dsn-icon-btn" title="Mở chi tiết đơn GSDATA" aria-label="Mở chi tiết đơn GSDATA" data-dsn-open-order="${esc(ht.orderId)}"><i class="fa-solid fa-up-right-from-square"></i></button>`);
+      }
+      if (tab === 'lech_tien' && !locked && ht?.orderId && ncc && Number(ncc.soTien) >= 0) {
+        actions.push(`<button type="button" class="btn btn-primary dsn-icon-btn" title="Cập nhật giá vốn DATAGS theo NCC" aria-label="Cập nhật giá vốn DATAGS theo NCC" data-dsn-sync-cost="${idx}"><i class="fa-solid fa-pen-to-square"></i></button>`);
       }
       if (tab === 'thieu_gsdata') {
-        actions.push(`<button type="button" class="btn btn-primary dsn-btn-xs" data-dsn-quick-add="${idx}"><i class="fa-solid fa-plus"></i> Thêm đơn nhanh</button>`);
-        if (!locked) actions.push(`<button type="button" class="btn btn-secondary dsn-btn-xs" data-dsn-manual-match="${idx}"><i class="fa-solid fa-link"></i> Ghép tay</button>`);
+        actions.push(`<button type="button" class="btn btn-primary dsn-icon-btn" title="Thêm đơn hàng nhanh" aria-label="Thêm đơn hàng nhanh" data-dsn-quick-add="${idx}"><i class="fa-solid fa-plus"></i></button>`);
+        if (!locked) actions.push(`<button type="button" class="btn btn-secondary dsn-icon-btn" title="Ghép tay với đơn GSDATA" aria-label="Ghép tay với đơn GSDATA" data-dsn-manual-match="${idx}"><i class="fa-solid fa-link"></i></button>`);
       }
       if (tab === 'du_gsdata') {
         if (!locked) {
-          actions.push(`<button type="button" class="btn btn-primary dsn-btn-xs" data-dsn-carry-one="${esc(dong.idDong)}"><i class="fa-solid fa-forward"></i> Chuyển tháng sau</button>`);
-          actions.push(`<button type="button" class="btn btn-secondary dsn-btn-xs" data-dsn-manual-match="${idx}"><i class="fa-solid fa-link"></i> Ghép tay</button>`);
+          actions.push(`<button type="button" class="btn btn-primary dsn-icon-btn" title="Chuyển tháng sau" aria-label="Chuyển tháng sau" data-dsn-carry-one="${esc(dong.idDong)}"><i class="fa-solid fa-forward"></i></button>`);
+          actions.push(`<button type="button" class="btn btn-secondary dsn-icon-btn" title="Ghép tay với đơn GSDATA" aria-label="Ghép tay với đơn GSDATA" data-dsn-manual-match="${idx}"><i class="fa-solid fa-link"></i></button>`);
         }
       }
 
       return `<tr>
         <td style="text-align:center;"><input type="checkbox" data-dsn-select-row="${esc(dong.idDong)}" ${checked}></td>
-        <td>${nccInfoHtml}</td>
-        <td>${htInfoHtml}${goiYHtml}</td>
+        <td class="dsn-col-info">${nccInfoHtml}</td>
+        <td class="dsn-col-info">${htInfoHtml}${goiYHtml}</td>
         <td class="dsn-money">${ncc ? money(ncc.soTien) : '--'}</td>
         <td class="dsn-money">${ht ? money(ht.soTienSoSanh) : '--'}</td>
         <td class="dsn-money ${diffCls}">${money(dong.chenhLech)}</td>
         <td style="text-align:center;">${checkBadge}</td>
         <td>
-          <select class="form-select" data-dsn-row-status="${esc(dong.idDong)}" ${locked ? 'disabled' : ''} style="min-width:145px;font-size:0.78rem;padding:0.3rem;">${statusOptions}</select>
+          <select class="form-select dsn-status-select" data-dsn-row-status="${esc(dong.idDong)}" data-status="${esc(dong.trangThaiXuLy || 'chua_xu_ly')}" title="${esc(NHAN_TRANG_THAI[dong.trangThaiXuLy] || '')}" ${locked ? 'disabled' : ''}>${statusOptions}</select>
           ${dong.chuyenSangKy ? `<div class="dsn-subtext">→ Kỳ ${esc(dong.chuyenSangKy)}</div>` : ''}
         </td>
         <td>
-          <input type="number" class="form-input" data-dsn-row-pay="${esc(dong.idDong)}" step="1" value="${Number(dong.soTienDuyetThanhToan || 0)}" ${locked ? 'disabled' : ''} style="width:120px;text-align:right;font-size:0.78rem;padding:0.3rem;">
-          <input type="text" class="form-input" data-dsn-row-note="${esc(dong.idDong)}" value="${esc(dong.ghiChuXuLy || '')}" placeholder="Ghi chú xử lý..." ${locked ? 'disabled' : ''} style="width:155px;margin-top:0.25rem;font-size:0.76rem;padding:0.28rem;">
+          <input type="number" class="form-input" data-dsn-row-pay="${esc(dong.idDong)}" step="1" value="${Number(dong.soTienDuyetThanhToan || 0)}" ${locked ? 'disabled' : ''} style="width:112px;text-align:right;font-size:0.78rem;padding:0.28rem;">
+          <input type="text" class="form-input" data-dsn-row-note="${esc(dong.idDong)}" value="${esc(dong.ghiChuXuLy || '')}" placeholder="Ghi chú xử lý..." ${locked ? 'disabled' : ''} style="width:132px;margin-top:0.22rem;font-size:0.76rem;padding:0.26rem;">
         </td>
         <td><div class="dsn-row-actions">${actions.join('')}</div></td>
       </tr>`;
@@ -1128,37 +1322,49 @@
     const allOnPageSelected = state.session.items.length > 0 && state.session.items.every(d => state.session.selectedIds.has(d.idDong));
 
     const boQuaHtml = Array.isArray(meta.thongKePhanMucBoQua) && meta.thongKePhanMucBoQua.length
-      ? `<div class="dsn-subtext" style="padding:0.45rem 0.75rem;border:1px solid var(--border-color,rgba(148,163,184,0.2));border-radius:8px;">
-          <strong>Phân mục tách riêng (không đối chiếu đơn hàng):</strong> ${meta.thongKePhanMucBoQua.map(m => `${esc(m.ten)} (${m.soDong} dòng · ${money(m.tongTien)})`).join(' | ')}
+      ? `<div class="dsn-subtext" style="padding:0.4rem 0.75rem;border:1px solid var(--border-color,rgba(148,163,184,0.22));border-radius:8px;">
+          <strong>Phân mục tách riêng:</strong> ${meta.thongKePhanMucBoQua.map(m => `${esc(m.ten)} (${m.soDong} dòng · ${money(m.tongTien)})`).join(' · ')}
         </div>`
       : '';
 
-    return `<div class="dsn-banner-readonly">
-        <span><i class="fa-solid fa-shield-halved"></i> <strong>Phiên ${esc(meta.maPhien)} · ${esc(meta.ncc)} (${esc(kyHienThi)})</strong> — 4 tab dưới đây chỉ hiển thị dữ liệu so sánh, chưa làm thay đổi GSDATA. Thao tác sửa GSDATA chỉ chạy khi Admin chủ động xác nhận.</span>
-        <span>So sánh cột: <strong>${esc(NHAN_COT_TIEN[meta.cotTienHeThong] || meta.cotTienHeThong)}</strong> (sai số ±${money(meta.saiSoChoPhep)})</span>
+    return `<div class="dsn-summary-bar">
+        <span><strong>${esc(meta.maPhien)}</strong> · ${esc(meta.ncc)} · Kỳ ${esc(kyHienThi)}</span>
+        <span>So sánh: <strong>${esc(NHAN_COT_TIEN[meta.cotTienHeThong] || meta.cotTienHeThong)}</strong> (sai số ±${money(meta.saiSoChoPhep)})</span>
       </div>
       ${boQuaHtml}
 
       <div class="dsn-kpi-grid">
         <div class="dsn-kpi">
-          <span class="dsn-kpi-label">Số dòng đối chiếu</span>
-          <span class="dsn-kpi-val">NCC: ${th.tongDongNcc || 0} / GS: ${th.tongDongHeThong || 0}</span>
-          <span class="dsn-kpi-sub">File: ${esc(meta.tenFileNcc || '--')}</span>
+          <span class="dsn-kpi-icon"><i class="fa-solid fa-layer-group"></i></span>
+          <div class="dsn-kpi-body">
+            <span class="dsn-kpi-label">Số dòng đối chiếu</span>
+            <span class="dsn-kpi-val">NCC: ${th.tongDongNcc || 0} / GS: ${th.tongDongHeThong || 0}</span>
+            <span class="dsn-kpi-sub">File: ${esc(meta.tenFileNcc || '--')}</span>
+          </div>
         </div>
         <div class="dsn-kpi">
-          <span class="dsn-kpi-label">Tổng tiền File NCC</span>
-          <span class="dsn-kpi-val" style="color:#38bdf8;">${money(th.tongTienNcc)}</span>
-          <span class="dsn-kpi-sub">Tổng tiền GSDATA: ${money(th.tongTienHeThong)}</span>
+          <span class="dsn-kpi-icon is-blue"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+          <div class="dsn-kpi-body">
+            <span class="dsn-kpi-label">Tổng tiền File NCC</span>
+            <span class="dsn-kpi-val" style="color:#0284c7;">${money(th.tongTienNcc)}</span>
+            <span class="dsn-kpi-sub">Tổng tiền GSDATA: ${money(th.tongTienHeThong)}</span>
+          </div>
         </div>
         <div class="dsn-kpi">
-          <span class="dsn-kpi-label">Chênh lệch (NCC − GSDATA)</span>
-          <span class="dsn-kpi-val ${th.tongChenhLech === 0 ? 'dsn-diff-zero' : 'dsn-diff-pos'}">${money(th.tongChenhLech)}</span>
-          <span class="dsn-kpi-sub">Khớp ${th.soKhopDung || 0} · Lệch ${th.soLechTien || 0} · Thiếu ${th.soThieuGsdata || 0} · Dư ${th.soDuGsdata || 0}</span>
+          <span class="dsn-kpi-icon is-amber"><i class="fa-solid fa-scale-unbalanced"></i></span>
+          <div class="dsn-kpi-body">
+            <span class="dsn-kpi-label">Chênh lệch (NCC − GSDATA)</span>
+            <span class="dsn-kpi-val ${th.tongChenhLech === 0 ? 'dsn-diff-zero' : 'dsn-diff-pos'}">${money(th.tongChenhLech)}</span>
+            <span class="dsn-kpi-sub">Khớp ${th.soKhopDung || 0} · Lệch ${th.soLechTien || 0} · Thiếu ${th.soThieuGsdata || 0} · Dư ${th.soDuGsdata || 0}</span>
+          </div>
         </div>
         <div class="dsn-kpi">
-          <span class="dsn-kpi-label">Tổng tiền chốt duyệt TT</span>
-          <span class="dsn-kpi-val" style="color:#34d399;">${money(th.tongTienDuyetThanhToan)}</span>
-          <span class="dsn-kpi-sub">${esc(NHAN_TT_THANH_TOAN[dn.trangThai] || 'Chưa tạo')}${dn.lyDoTuChoi ? ` (${esc(dn.lyDoTuChoi)})` : ''}</span>
+          <span class="dsn-kpi-icon is-green"><i class="fa-solid fa-circle-check"></i></span>
+          <div class="dsn-kpi-body">
+            <span class="dsn-kpi-label">Tổng tiền chốt duyệt TT</span>
+            <span class="dsn-kpi-val" style="color:#059669;">${money(th.tongTienDuyetThanhToan)}</span>
+            <span class="dsn-kpi-sub">${esc(NHAN_TT_THANH_TOAN[dn.trangThai] || 'Chưa tạo')}${dn.lyDoTuChoi ? ` (${esc(dn.lyDoTuChoi)})` : ''}</span>
+          </div>
         </div>
       </div>
 
@@ -1194,19 +1400,19 @@
         </div>
 
         <div class="dsn-table-wrap">
-          <table class="dsn-table">
+          <table class="dsn-table dsn-session-table">
             <thead>
               <tr>
-                <th style="width:36px;text-align:center;"><input type="checkbox" data-dsn="selectAllPage" ${allOnPageSelected ? 'checked' : ''}></th>
-                <th>Thông tin File NCC</th>
-                <th>Đơn hàng GSDATA / Gợi ý</th>
-                <th class="dsn-money">Tiền NCC</th>
-                <th class="dsn-money">Tiền GSDATA</th>
-                <th class="dsn-money">Chênh lệch</th>
-                <th style="text-align:center;">Quốc An Check</th>
-                <th>Trạng thái xử lý</th>
-                <th>Chốt duyệt TT &amp; Ghi chú</th>
-                <th>Thao tác Admin</th>
+                <th class="dsn-col-fit" style="width:34px;text-align:center;"><input type="checkbox" data-dsn="selectAllPage" ${allOnPageSelected ? 'checked' : ''}></th>
+                <th class="dsn-col-info">Thông tin File NCC</th>
+                <th class="dsn-col-info">Đơn hàng GSDATA / Gợi ý</th>
+                <th class="dsn-money dsn-col-fit">Tiền NCC</th>
+                <th class="dsn-money dsn-col-fit">Tiền GSDATA</th>
+                <th class="dsn-money dsn-col-fit">Chênh lệch</th>
+                <th class="dsn-col-fit" style="text-align:center;">Quốc An Check</th>
+                <th class="dsn-col-fit">Trạng thái</th>
+                <th class="dsn-col-fit">Chốt duyệt TT &amp; Ghi chú</th>
+                <th class="dsn-col-fit" style="text-align:center;">Thao tác</th>
               </tr>
             </thead>
             <tbody>${renderSessionRows(state.session.items, tab, locked)}</tbody>
@@ -1295,6 +1501,11 @@
           if (!item) return;
           if (e.target.checked) state.file.phanMucChon.add(item.ten);
           else state.file.phanMucChon.delete(item.ten);
+          e.target.closest('.dsn-section-chip')?.classList.toggle('is-selected', e.target.checked);
+          const summaryEl = root.querySelector('[data-dsn="actionSummary"]');
+          if (summaryEl) {
+            summaryEl.innerHTML = `<i class="fa-solid fa-circle-info"></i> ${esc(tinhTomTatPhanMuc() || 'Sẵn sàng đối chiếu chỉ đọc với GSDATA')}`;
+          }
         });
       });
       root.querySelector('[data-dsn="cotTienHeThong"]')?.addEventListener('change', e => {
@@ -1311,12 +1522,27 @@
           const sampleEl = root.querySelector(`[data-dsn-sample="${field}"]`);
           if (sampleEl) {
             const sampleText = layGiaTriMauCot(colKey);
-            sampleEl.innerHTML = sampleText ? `<code>${esc(sampleText)}</code>` : 'Chưa có dữ liệu mẫu';
+            sampleEl.textContent = sampleText || 'Chưa có mẫu';
+            sampleEl.title = sampleText || '';
+          }
+          const dotEl = root.querySelector(`[data-dsn-dot="${field}"]`);
+          if (dotEl) {
+            const batBuoc = ['mst', 'goiSanPham', 'soTien'].includes(field);
+            dotEl.className = `dsn-dot ${colKey ? 'is-ok' : (batBuoc ? 'is-miss' : '')}`;
+            dotEl.title = colKey ? 'Đã ánh xạ cột' : 'Chưa chọn cột';
+          }
+          const optCountEl = root.querySelector('[data-dsn="optMappedCount"]');
+          if (optCountEl) {
+            const optFields = ['tenCongTy', 'ngay', 'hinhThuc', 'serialCts', 'ghiChu'];
+            const dem = optFields.filter(f => Boolean(state.template.anhXaCot[f])).length;
+            optCountEl.textContent = `Đã chọn ${dem}/5`;
           }
         });
       });
 
-      root.querySelector('[data-dsn-action="add-alias"]')?.addEventListener('click', () => {
+      root.querySelector('[data-dsn-action="add-alias"]')?.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
         state.template.quyDoiGoi.push({ tenGoiNcc: '', tenGoiHeThong: '' });
         renderScreen();
       });
@@ -1340,7 +1566,7 @@
         });
       });
 
-      root.querySelector('[data-dsn-action="save-template"]')?.addEventListener('click', saveTemplate);
+      root.querySelectorAll('[data-dsn-action="save-template"]').forEach(btn => btn.addEventListener('click', saveTemplate));
       root.querySelector('[data-dsn-action="run-reconcile"]')?.addEventListener('click', runReconciliation);
     }
 
@@ -1432,6 +1658,12 @@
 
       root.querySelectorAll('[data-dsn-open-order]').forEach(btn => {
         btn.addEventListener('click', () => openOrderDetail(btn.dataset.dsnOpenOrder));
+      });
+      root.querySelectorAll('[data-dsn-sync-cost]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const row = state.session.items[Number(btn.dataset.dsnSyncCost)];
+          if (row) openSyncCostModal(row);
+        });
       });
       root.querySelectorAll('[data-dsn-quick-add]').forEach(btn => {
         btn.addEventListener('click', () => {

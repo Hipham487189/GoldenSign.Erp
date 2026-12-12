@@ -4,6 +4,7 @@ const MauDoiSoatNcc = require('../models/MauDoiSoatNcc');
 const PhienDoiSoatNcc = require('../models/PhienDoiSoatNcc');
 const DonChuyenKyNcc = require('../models/DonChuyenKyNcc');
 const { dieuKienDonCoSanPhamKichHoat, taoCacBuocDongNcc } = require('../services/tongHopNccNhieuSanPham');
+const { tinhTongChiTiet } = require('../services/chiTietDonHang');
 const { ghiSauCapNhat } = require('../services/nhatKyCongCu');
 const {
   PHAN_MUC_BO_QUA_MAC_DINH,
@@ -827,6 +828,180 @@ module.exports = function taoRouterDoiSoatNcc(deps) {
       await phien.save();
 
       res.json({ success: true, data: { dong, tongHop: phien.tongHop } });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  router.post('/phien/:id/dong/:idDong/cap-nhat-gia-von', async (req, res) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Mã phiên đối soát không hợp lệ.' });
+      }
+      if (req.body?.xacNhan !== true) {
+        return res.status(400).json({ success: false, message: 'Vui lòng tích xác nhận trước khi cập nhật giá vốn lên DATAGS.' });
+      }
+      const lyDo = String(req.body?.lyDo || '').trim().slice(0, 500);
+      if (lyDo.length < 5) {
+        return res.status(400).json({ success: false, message: 'Vui lòng nhập lý do / giải thích cập nhật (ít nhất 5 ký tự).' });
+      }
+      const dongBoHaiCot = Boolean(req.body?.dongBoHaiCot);
+
+      const phien = await PhienDoiSoatNcc.findById(req.params.id);
+      if (!phien) return res.status(404).json({ success: false, message: 'Không tìm thấy phiên đối soát.' });
+      if (phien.deNghiThanhToan?.trangThai === 'da_duyet') {
+        return res.status(400).json({ success: false, message: 'Phiên đã duyệt thanh toán NCC, không thể cập nhật giá vốn.' });
+      }
+
+      const dong = phien.cacDong.find(d => d.idDong === req.params.idDong);
+      if (!dong) return res.status(404).json({ success: false, message: 'Không tìm thấy dòng đối soát.' });
+      if (dong.nhom !== 'lech_tien' || !dong.duLieuNcc || !dong.duLieuHeThong?.orderId || !mongoose.isValidObjectId(dong.duLieuHeThong.orderId)) {
+        return res.status(400).json({ success: false, message: 'Chỉ hỗ trợ cập nhật giá vốn cho dòng đang nằm ở nhóm Lệch tiền và đã gắn đơn hàng DATAGS hợp lệ.' });
+      }
+
+      const giaMoiNcc = Math.round(Number(dong.duLieuNcc.soTien));
+      if (!Number.isSafeInteger(giaMoiNcc) || giaMoiNcc < 0 || giaMoiNcc > 1e12) {
+        return res.status(400).json({ success: false, message: 'Số tiền NCC âm hoặc không hợp lệ, không thể cập nhật trực tiếp làm giá vốn đơn hàng.' });
+      }
+
+      const cot = phien.cotTienHeThong || 'supplierCost';
+      const tokenHold = Math.round(Number(dong.duLieuHeThong.tokenHold || 0));
+      const giaDich = cot === 'totalAmount' ? Math.round(giaMoiNcc + tokenHold) : giaMoiNcc;
+      if (!Number.isSafeInteger(giaDich) || giaDich < 0 || giaDich > 1e12) {
+        return res.status(400).json({ success: false, message: 'Số tiền giá vốn mục tiêu không hợp lệ.' });
+      }
+
+      const don = await DonHang.findOne({ _id: dong.duLieuHeThong.orderId, archivedAt: null }).lean();
+      if (!don) {
+        return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng gốc trên DATAGS (hoặc đơn đã lưu trữ).' });
+      }
+
+      const parseTienCu = val => {
+        if (typeof val === 'number' && Number.isFinite(val)) return Math.round(val);
+        const num = Number(String(val ?? 0).replace(/[^0-9.-]/g, ''));
+        return Number.isFinite(num) ? Math.round(num) : 0;
+      };
+
+      const auditChanges = [];
+      if (Array.isArray(don.chiTietSanPham) && don.chiTietSanPham.length > 0) {
+        const maDong = String(dong.duLieuHeThong.maDong || '');
+        const matchingCount = don.chiTietSanPham.filter(s => String(s?.maDong || '') === maDong).length;
+        const viTri = don.chiTietSanPham.findIndex(s => String(s?.maDong || '') === maDong);
+        if (!maDong || viTri < 0 || matchingCount !== 1) {
+          return res.status(409).json({ success: false, message: 'Không xác định được dòng sản phẩm tương ứng trên đơn hàng. Vui lòng bấm Đối soát lại.' });
+        }
+
+        const subCu = don.chiTietSanPham[viTri];
+        const soLuong = Number(subCu.soLuong ?? 1);
+        if (!Number.isSafeInteger(soLuong) || soLuong < 1) {
+          return res.status(409).json({ success: false, message: 'Số lượng sản phẩm trên dòng không hợp lệ.' });
+        }
+        if (giaDich % soLuong !== 0) {
+          return res.status(400).json({
+            success: false,
+            message: `Số tiền mục tiêu (${giaDich.toLocaleString('vi-VN')} đ) không chia hết cho số lượng (${soLuong}) trên dòng sản phẩm; vui lòng mở chi tiết đơn để điều chỉnh.`
+          });
+        }
+
+        const donGiaMoi = giaDich / soLuong;
+        const subMoi = { ...subCu };
+        if (cot === 'chiPhiCongTy') {
+          subMoi.giaDongCongTy = donGiaMoi;
+          if (dongBoHaiCot) subMoi.giaNoNcc = donGiaMoi;
+        } else {
+          subMoi.giaNoNcc = donGiaMoi;
+          if (dongBoHaiCot) subMoi.giaDongCongTy = donGiaMoi;
+        }
+
+        const chiTietMoi = don.chiTietSanPham.map((s, i) => (i === viTri ? subMoi : s));
+        const tong = tinhTongChiTiet(chiTietMoi).tatCa;
+        const capNhatDon = {
+          chiTietSanPham: chiTietMoi,
+          'THỰC CÔNG NỢ CTY': tong.congNoNcc,
+          'Thực Đóng Công Ty': tong.thucDongCongTy,
+          'Thực Đóng NCC': tong.thucDongCongTy
+        };
+
+        const updated = await DonHang.findOneAndUpdate(
+          { _id: don._id, archivedAt: null, chiTietSanPham: don.chiTietSanPham },
+          { $set: capNhatDon },
+          { new: true }
+        ).lean();
+        if (!updated) {
+          return res.status(409).json({ success: false, message: 'Đơn hàng vừa bị thay đổi bởi thao tác khác. Vui lòng tải lại.' });
+        }
+
+        if (Number(subCu.giaNoNcc) !== Number(subMoi.giaNoNcc)) {
+          auditChanges.push({ field: `chiTietSanPham.${maDong}.giaNoNcc`, from: Number(subCu.giaNoNcc), to: Number(subMoi.giaNoNcc) });
+        }
+        if (Number(subCu.giaDongCongTy) !== Number(subMoi.giaDongCongTy)) {
+          auditChanges.push({ field: `chiTietSanPham.${maDong}.giaDongCongTy`, from: Number(subCu.giaDongCongTy), to: Number(subMoi.giaDongCongTy) });
+        }
+        ['THỰC CÔNG NỢ CTY', 'Thực Đóng Công Ty', 'Thực Đóng NCC'].forEach(field => {
+          const fromVal = parseTienCu(don[field]);
+          const toVal = Math.round(Number(capNhatDon[field]));
+          if (fromVal !== toVal) auditChanges.push({ field, from: fromVal, to: toVal });
+        });
+      } else {
+        const capNhatDon = {};
+        if (cot === 'chiPhiCongTy') {
+          capNhatDon['Thực Đóng Công Ty'] = giaDich;
+          capNhatDon['Thực Đóng NCC'] = giaDich;
+          if (dongBoHaiCot) capNhatDon['THỰC CÔNG NỢ CTY'] = giaDich;
+        } else {
+          capNhatDon['THỰC CÔNG NỢ CTY'] = giaDich;
+          if (dongBoHaiCot) {
+            capNhatDon['Thực Đóng Công Ty'] = giaDich;
+            capNhatDon['Thực Đóng NCC'] = giaDich;
+          }
+        }
+
+        const updated = await DonHang.findOneAndUpdate(
+          { _id: don._id, archivedAt: null },
+          { $set: capNhatDon },
+          { new: true }
+        ).lean();
+        if (!updated) {
+          return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng gốc trên DATAGS (hoặc đơn đã lưu trữ).' });
+        }
+
+        Object.entries(capNhatDon).forEach(([field, toVal]) => {
+          const fromVal = parseTienCu(don[field]);
+          if (fromVal !== toVal) auditChanges.push({ field, from: fromVal, to: toVal });
+        });
+      }
+
+      if (auditChanges.length && typeof writeOrderAudit === 'function') {
+        await writeOrderAudit(don._id, req, 'UPDATE', auditChanges, lyDo);
+      }
+      await ghiSauCapNhat(req, res, MA_CONG_CU, 'cap-nhat', `Cập nhật giá vốn ${don['Mã Đơn Hàng'] || don._id} (${phien.maPhien})`, 1);
+
+      if (cot === 'chiPhiCongTy') {
+        dong.duLieuHeThong.chiPhiCongTy = giaDich;
+        if (dongBoHaiCot) {
+          dong.duLieuHeThong.supplierCost = giaDich;
+          dong.duLieuHeThong.totalAmount = giaDich - tokenHold;
+        }
+      } else {
+        dong.duLieuHeThong.supplierCost = giaDich;
+        dong.duLieuHeThong.totalAmount = giaDich - tokenHold;
+        if (dongBoHaiCot) dong.duLieuHeThong.chiPhiCongTy = giaDich;
+      }
+      dong.duLieuHeThong.soTienSoSanh = giaMoiNcc;
+      dong.chenhLech = 0;
+      dong.nhom = 'khop_dung';
+      dong.trangThaiXuLy = 'chap_nhan_ncc';
+      dong.soTienDuyetThanhToan = giaMoiNcc;
+      dong.ghiChuXuLy = lyDo;
+      phien.markModified('cacDong');
+      phien.tongHop = tinhTongHopPhien(phien.cacDong);
+      phien.capNhatBoi = req.auth?.username || 'Hệ thống';
+      await phien.save();
+
+      res.json({
+        success: true,
+        data: { dong, tongHop: phien.tongHop, maDonHang: don['Mã Đơn Hàng'] || '' }
+      });
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });
     }

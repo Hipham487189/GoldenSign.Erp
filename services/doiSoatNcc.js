@@ -667,12 +667,24 @@ function chuanHoaTenGoi(tenGoi, quyDoiMap = null) {
   return chuan;
 }
 
+const CAC_LOAI_DICH_VU_RIENG = new Set([
+  'thay_doi_thong_tin',
+  'cap_bu',
+  'kich_do',
+  'cap_lai',
+  'thu_hoi',
+  'chuyen_doi',
+  'phi_mau_hoa_don',
+  'phi_duy_tri',
+  'thiet_bi_token'
+]);
+
 function trichXuatDacTrungGoi(tenGoi, hinhThuc = '') {
   const gop = chuanHoaChuoi(`${tenGoi || ''} ${hinhThuc || ''}`);
   if (!gop) return { nhomSp: '', thoiHan: '', loai: '', laCaNhan: false, laDoanhNghiep: false };
 
   let nhomSp = 'cks';
-  if (/\bhddt\b|hoa don/.test(gop)) nhomSp = 'hddt';
+  if (/\bhddt\b|hoa don|einvoice|invoice|invoce|\btvan\b|\bmtt\b/.test(gop)) nhomSp = 'hddt';
   else if (/\bbhxh\b|bao hiem/.test(gop)) nhomSp = 'bhxh';
 
   let thoiHan = '';
@@ -690,10 +702,18 @@ function trichXuatDacTrungGoi(tenGoi, hinhThuc = '') {
   }
 
   let loai = '';
-  if (/cap lai|doi token|mat token|token loi/.test(gop)) loai = 'cap_lai';
+  if (/thay doi thong tin|cap nhat thong tin|doi thong tin|\btdtt\b/.test(gop)) loai = 'thay_doi_thong_tin';
+  else if (/cap bu|bu thoi han|bu thang/.test(gop)) loai = 'cap_bu';
+  else if (/kich do/.test(gop)) loai = 'kich_do';
+  else if (/cap lai|doi token|mat token|token loi|mo khoa|reset pin/.test(gop)) loai = 'cap_lai';
+  else if (/thu hoi|huy chung thu|huy cts/.test(gop)) loai = 'thu_hoi';
+  else if (/chuyen doi/.test(gop)) loai = 'chuyen_doi';
+  else if (/thiet ke|khoi tao hoa don mau|doi mau|mau hoa don/.test(gop)) loai = 'phi_mau_hoa_don';
+  else if (/phi duy tri|duy tri tvan|\btvan\b/.test(gop)) loai = 'phi_duy_tri';
   else if (/khoi nghiep/.test(gop)) loai = 'khoi_nghiep';
   else if (/gia han/.test(gop)) loai = 'gia_han';
-  else if (/dang ky moi|cap moi|tao moi/.test(gop)) loai = 'dang_ky_moi';
+  else if (/dang ky moi|dang ki moi|cap moi|tao moi|\bdkm\b/.test(gop)) loai = 'dang_ky_moi';
+  else if (!thoiHan && /thiet bi trang|usb token|\btoken\b/.test(gop)) loai = 'thiet_bi_token';
 
   return {
     nhomSp,
@@ -707,10 +727,19 @@ function trichXuatDacTrungGoi(tenGoi, hinhThuc = '') {
 function laGoiNguNghiaKhop(dacTrungNcc, dacTrungHt) {
   if (!dacTrungNcc?.nhomSp || !dacTrungHt?.nhomSp) return false;
   if (dacTrungNcc.nhomSp !== dacTrungHt.nhomSp) return false;
-  if (dacTrungNcc.thoiHan && dacTrungHt.thoiHan && dacTrungNcc.thoiHan !== dacTrungHt.thoiHan) {
+  if ((dacTrungNcc.laCaNhan && dacTrungHt.laDoanhNghiep) || (dacTrungHt.laCaNhan && dacTrungNcc.laDoanhNghiep)) {
     return false;
   }
-  if ((dacTrungNcc.laCaNhan && dacTrungHt.laDoanhNghiep) || (dacTrungHt.laCaNhan && dacTrungNcc.laDoanhNghiep)) {
+
+  if (CAC_LOAI_DICH_VU_RIENG.has(dacTrungNcc.loai) || CAC_LOAI_DICH_VU_RIENG.has(dacTrungHt.loai)) {
+    if (dacTrungNcc.loai !== dacTrungHt.loai) return false;
+    if (dacTrungNcc.thoiHan && dacTrungHt.thoiHan && dacTrungNcc.thoiHan !== dacTrungHt.thoiHan) {
+      return false;
+    }
+    return true;
+  }
+
+  if (dacTrungNcc.thoiHan && dacTrungHt.thoiHan && dacTrungNcc.thoiHan !== dacTrungHt.thoiHan) {
     return false;
   }
   if (dacTrungNcc.loai && dacTrungHt.loai && dacTrungNcc.loai !== dacTrungHt.loai) {
@@ -719,7 +748,10 @@ function laGoiNguNghiaKhop(dacTrungNcc, dacTrungHt) {
       return false;
     }
   }
-  return Boolean(dacTrungNcc.thoiHan || dacTrungNcc.loai);
+  return Boolean(
+    (dacTrungNcc.thoiHan && dacTrungNcc.thoiHan === dacTrungHt.thoiHan)
+    || (dacTrungNcc.loai && dacTrungHt.loai)
+  );
 }
 
 function layCacSoTrongChuoi(chuoi) {
@@ -922,7 +954,22 @@ function chayDoiSoat({
   dongNccList.forEach((dongNcc, nccIdx) => {
     if (nccDaKhop.has(nccIdx)) return;
     const mstChuan = dongNcc.mstChuan || chuanHoaMst(dongNcc.mst);
-    const goiY = (goiYTheoMst.get(mstChuan) || []).slice(0, 3);
+    const donDuCungMst = (chiMucTheoMst.get(mstChuan) || [])
+      .filter(entry => !heThongDaDung.has(entry.idx))
+      .slice(0, 2)
+      .map(entry => ({
+        orderId: entry.item.orderId,
+        maDonHang: entry.item.maDonHang,
+        ncc: '',
+        goiSanPham: entry.item.goiSanPham,
+        ngayDangKy: entry.item.ngayDangKy,
+        tinhTrang: entry.item.tinhTrang,
+        soTien: Number(entry.item.soTienSoSanh || 0),
+        lyDo: 'Cùng MST đang ở tab Dư (khác tên gói — bấm Ghép tay)'
+      }));
+    const daCoGoiYIds = new Set(donDuCungMst.map(g => g.orderId));
+    const goiYTuDb = (goiYTheoMst.get(mstChuan) || []).filter(g => !daCoGoiYIds.has(g.orderId));
+    const goiY = [...donDuCungMst, ...goiYTuDb].slice(0, 3);
     ketQua.push({
       idDong: randomUUID(),
       nhom: 'thieu_gsdata',
