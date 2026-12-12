@@ -8,6 +8,7 @@ const CONG_CU = {
   'cap-nhat-khach-hang': { ten: 'Cập Nhật TT Khách hàng', quyen: ['view_orders', 'view_customers', 'manage_customers'] },
   'ghi-nhan-cap-nhat': { ten: 'Ghi Nhận Cập Nhật', admin: true },
   'theo-doi-cong-no-kl-cu': { ten: 'Theo Dõi Công Nợ KL Cũ', quyen: ['view_internal_finance'] },
+  'doi-soat-ncc': { ten: 'Đối Soát NCC', admin: true },
   'huan-luyen-goku': { ten: 'Huấn Luyện Goku', admin: true }
 };
 
@@ -182,6 +183,7 @@ const API_RESOURCES = [
   ['/api/sanpham', 'products'],
   ['/api/customers', 'customers'],
   ['/api/cong-no-kl-cu', 'internalFinance'],
+  ['/api/doi-soat-ncc', 'internalFinance'],
   ['/api/cong-no', 'debts'],
   ['/api/nhap-so-lieu', 'configuration'],
   ['/api/nhat-ky-cong-cu', 'audit'],
@@ -225,6 +227,9 @@ const MODEL_RESOURCES = {
   AuditLog: 'audit',
   CongNoKlCuCauHinh: 'internalFinance',
   CongNoKlCuGiaoDich: 'internalFinance',
+  MauDoiSoatNcc: 'internalFinance',
+  PhienDoiSoatNcc: 'internalFinance',
+  DonChuyenKyNcc: 'internalFinance',
   User: 'permissions',
   Role: 'permissions',
   EmployeePayment: 'internalFinance',

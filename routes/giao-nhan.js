@@ -423,6 +423,9 @@ router.post('/', requirePermission('manage_orders'), async (req, res) => {
     };
     const dinhKemRaw = typeof req.body?.['ĐÍNH KÈM'] === 'string' ? req.body['ĐÍNH KÈM'].trim() : '';
     const laDataUrlDinhKem = dinhKemRaw.startsWith('data:');
+    if (dinhKemRaw && dinhKemRaw !== '__HAS_ATTACHMENT__' && !laDataUrlDinhKem && !/^https?:\/\//i.test(dinhKemRaw)) {
+      return res.status(400).json({ success: false, message: 'Định dạng tệp hoặc liên kết đính kèm không hợp lệ.' });
+    }
     if (laDataUrlDinhKem && Buffer.byteLength(dinhKemRaw, 'utf8') > MAX_ATTACHMENT_BYTES) {
       return res.status(400).json({ success: false, message: 'Tệp đính kèm không được vượt quá 8MB.' });
     }
@@ -532,8 +535,10 @@ router.put('/:id', requirePermission('manage_orders'), async (req, res) => {
           const maPhieu = String(phieu.get('ID') || phieu._id);
           const ref = await luuTepNang({ dataUrl: dk, fileName: `${maPhieu}-dinh-kem`, prefix: 'giao-nhan' });
           phieu.set('ĐÍNH KÈM', ref);
-        } else {
+        } else if (/^https?:\/\//i.test(dk)) {
           phieu.set('ĐÍNH KÈM', dk.slice(0, 2000));
+        } else {
+          return res.status(400).json({ success: false, message: 'Định dạng tệp hoặc liên kết đính kèm không hợp lệ.' });
         }
       }
     }

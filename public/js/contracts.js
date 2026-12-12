@@ -521,19 +521,19 @@
               ${cfg.isCustoms ? `
               <div class="contract-step"><span>03</span><div><b>Thông tin Hải Quan & CKS</b><small>Mã doanh nghiệp tự động lấy theo Mã số thuế (MST)</small></div></div>
               <div class="contract-field-row">
-                <label class="contract-field">Tên đăng nhập (User ID)<input value="${esc(state.fields.tenDangNhapHaiQuan)}" oninput="capNhatTaiLieu('tenDangNhapHaiQuan',this.value)" placeholder="U3602001"></label>
+                <label class="contract-field">Tên đăng nhập (User ID)<input value="${esc(state.fields.tenDangNhapHaiQuan)}" oninput="capNhatTaiLieu('tenDangNhapHaiQuan',this.value)" placeholder="U0000001"></label>
                 <label class="contract-field">Mật khẩu (Password)<input value="${esc(state.fields.matKhauHaiQuan)}" oninput="capNhatTaiLieu('matKhauHaiQuan',this.value)" placeholder="Mật khẩu VNACCS"></label>
               </div>
               <div class="contract-field-row">
-                <label class="contract-field">Định danh máy trạm (Terminal ID)<input value="${esc(state.fields.dinhDanhMayTram)}" oninput="capNhatTaiLieu('dinhDanhMayTram',this.value)" placeholder="X8587C"></label>
-                <label class="contract-field">Khóa truy cập máy trạm (Access Key)<input value="${esc(state.fields.khoaTruyCapMayTram)}" oninput="capNhatTaiLieu('khoaTruyCapMayTram',this.value)" placeholder="Q4410UTYXG2ELC8Q"></label>
+                <label class="contract-field">Định danh máy trạm (Terminal ID)<input value="${esc(state.fields.dinhDanhMayTram)}" oninput="capNhatTaiLieu('dinhDanhMayTram',this.value)" placeholder="X0000A"></label>
+                <label class="contract-field">Khóa truy cập máy trạm (Access Key)<input value="${esc(state.fields.khoaTruyCapMayTram)}" oninput="capNhatTaiLieu('khoaTruyCapMayTram',this.value)" placeholder="MA_KHOA_MAU_16KT"></label>
               </div>
               <div class="contract-field-row">
-                <label class="contract-field">Tài khoản quản trị<input value="${esc(state.fields.taiKhoanQuanTri)}" oninput="capNhatTaiLieu('taiKhoanQuanTri',this.value)" placeholder="0314839413"></label>
-                <label class="contract-field">Mật khẩu quản trị<input value="${esc(state.fields.matKhauQuanTri)}" oninput="capNhatTaiLieu('matKhauQuanTri',this.value)" placeholder="0314839413"></label>
+                <label class="contract-field">Tài khoản quản trị<input value="${esc(state.fields.taiKhoanQuanTri)}" oninput="capNhatTaiLieu('taiKhoanQuanTri',this.value)" placeholder="0100000000"></label>
+                <label class="contract-field">Mật khẩu quản trị<input value="${esc(state.fields.matKhauQuanTri)}" oninput="capNhatTaiLieu('matKhauQuanTri',this.value)" placeholder="Mật khẩu quản trị"></label>
               </div>
               <div class="contract-field-row">
-                <label class="contract-field">Số serial CKS<input value="${esc(state.fields.soSerialCks)}" oninput="capNhatTaiLieu('soSerialCks',this.value)" placeholder="5401010706..."></label>
+                <label class="contract-field">Số serial CKS<input value="${esc(state.fields.soSerialCks)}" oninput="capNhatTaiLieu('soSerialCks',this.value)" placeholder="0000000000..."></label>
                 <label class="contract-field">Ngày hết hiệu lực CKS<input type="date" value="${esc(state.fields.ngayHetHieuLucCks)}" onchange="capNhatTaiLieu('ngayHetHieuLucCks',this.value)"></label>
               </div>` : ''}
 
@@ -1949,14 +1949,14 @@
       nganHang: state.fields.nganHang || 'Vietcombank',
       noiDung: state.fields.noiDung || 'Nội dung điều khoản mẫu.',
       nguoiLap: state.fields.nguoiLap || 'Nhân viên GoldenSign',
-      maDoanhNghiep: state.fields.maDoanhNghiep || '0314839413',
-      tenDangNhapHaiQuan: state.fields.tenDangNhapHaiQuan || 'U3602001',
+      maDoanhNghiep: state.fields.maDoanhNghiep || '0100000000',
+      tenDangNhapHaiQuan: state.fields.tenDangNhapHaiQuan || 'U0000001',
       matKhauHaiQuan: state.fields.matKhauHaiQuan || '',
-      dinhDanhMayTram: state.fields.dinhDanhMayTram || 'X8587C',
-      khoaTruyCapMayTram: state.fields.khoaTruyCapMayTram || 'Q4410UTYXG2ELC8Q',
-      taiKhoanQuanTri: state.fields.taiKhoanQuanTri || '0314839413',
-      matKhauQuanTri: state.fields.matKhauQuanTri || '0314839413',
-      soSerialCks: state.fields.soSerialCks || '5401010706d18225797be94650206574',
+      dinhDanhMayTram: state.fields.dinhDanhMayTram || 'X0000A',
+      khoaTruyCapMayTram: state.fields.khoaTruyCapMayTram || 'MA_KHOA_MAU_16KT',
+      taiKhoanQuanTri: state.fields.taiKhoanQuanTri || '0100000000',
+      matKhauQuanTri: state.fields.matKhauQuanTri || 'MAT_KHAU_MAU',
+      soSerialCks: state.fields.soSerialCks || '00000000000000000000000000000000',
       ngayHetHieuLucCks: ngaySo(state.fields.ngayHetHieuLucCks, true) || '24/02/2028',
       bangSanPham: bangSanPhamHtml(),
       tongTien: tien(tong),

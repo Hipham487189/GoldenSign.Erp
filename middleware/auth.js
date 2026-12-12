@@ -13,7 +13,7 @@ async function requireAuth(req, res, next) {
 		let user = cached && cached.expires > Date.now() ? cached.user : null;
 		if (!user) {
 			user = await User.findById(req.auth.userId)
-				.select('username isActive roleId employeeId doiMatKhauLuc quyenLoiNhuan')
+				.select('username isActive roleId employeeId doiMatKhauLuc quyenLoiNhuan hiddenColumns')
 				.populate('roleId')
 				.populate('employeeId', 'name department isActive')
 				.lean();

@@ -20,6 +20,56 @@
     const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
     return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
   };
+  const ngayHomNayIso = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  };
+  const dongChiTietDaThu = dong => (Array.isArray(dong?.thanhToanKhach)
+    ? dong.thanhToanKhach.reduce((tong, lan) => tong + moneyNumber(lan?.soTien), 0)
+    : 0);
+  const ngayThanhToanHienThi = order => {
+    const ngayDon = paymentDateIso(order?.['Ngày KH thanh toán']);
+    if (ngayDon) return ngayDon;
+    let max = '';
+    if (Array.isArray(order?.chiTietSanPham)) {
+      order.chiTietSanPham.forEach(dong => {
+        (dong?.thanhToanKhach || []).forEach(lan => {
+          const iso = paymentDateIso(lan?.ngay);
+          if (iso && iso > max) max = iso;
+        });
+      });
+    }
+    return max;
+  };
+  const laDon1DongChiTiet = order => Boolean(
+    order?.laDonNhieuSanPham === true
+    && Array.isArray(order.chiTietSanPham)
+    && order.chiTietSanPham.length === 1
+    && typeof order.chiTietSanPham[0]?.maDong === 'string'
+    && order.chiTietSanPham[0].maDong
+    && Number.isSafeInteger(order.chiTietSanPham[0].phaiThuKhach)
+    && Array.isArray(order.chiTietSanPham[0].thanhToanKhach)
+  );
+  const giaTriMacDinhDong = order => {
+    const motDongChiTiet = laDon1DongChiTiet(order);
+    return {
+      thucThu: motDongChiTiet ? order.chiTietSanPham[0].phaiThuKhach : moneyNumber(order?.['Thực Thu']),
+      daThu: motDongChiTiet ? dongChiTietDaThu(order.chiTietSanPham[0]) : moneyNumber(order?.['KH Thanh Toán']),
+      ngayIso: ngayThanhToanHienThi(order)
+    };
+  };
+  const xoaBoNhoTrangDonHang = (orderId, duLieuMoi = null) => {
+    const cached = (typeof allOrders !== 'undefined' && Array.isArray(allOrders))
+      ? allOrders.find(o => String(o._id) === String(orderId))
+      : null;
+    if (cached && duLieuMoi) Object.assign(cached, duLieuMoi);
+    if (typeof orderPageCache !== 'undefined' && typeof orderPageCache?.clear === 'function') {
+      orderPageCache.clear();
+    }
+  };
+  const lamMoiBangDonHang = () => {
+    try { if (typeof renderPagedTable === 'function') renderPagedTable(); } catch (e) { /* tab đơn hàng chưa mở */ }
+  };
   const copyText = async value => {
     if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
     const input = document.createElement('textarea');
@@ -230,6 +280,9 @@
       const options = typeof getProductStatusOptions === 'function' ? getProductStatusOptions(o['LOẠI SẢN PHẨM'] || '') : [current];
       if (!options.includes(current)) options.unshift(current);
       const nhieuSanPham = o.laDonNhieuSanPham === true;
+      const motDongChiTiet = laDon1DongChiTiet(o);
+      const choSuaTrucTiep = !nhieuSanPham || motDongChiTiet;
+      const macDinh = giaTriMacDinhDong(o);
       const ghiChu = String(o['Ghi Chú'] || '').trim();
       const tenGoi = nhieuSanPham
         ? (Array.isArray(o.chiTietSanPham) ? [...new Set(o.chiTietSanPham.map(dong => String(dong?.tenSanPham || '').trim()).filter(Boolean))].join(' • ') : '')
@@ -237,16 +290,47 @@
       const nccHienThi = nhieuSanPham
         ? [...new Set((o.chiTietSanPham || []).map(dong => String(dong?.ncc || '').trim()).filter(Boolean))].join(' • ') || o.NCC
         : o.NCC;
-      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong class="oc-mst">${esc(o.MST || '--')}</strong><br><small class="oc-company-name">${esc(o['Tên Công Ty '] || '')}</small><div class="oc-company-actions"><button type="button" class="oc-icon-button oc-copy-mst" title="Copy MST" aria-label="Copy MST"><i class="fa-solid fa-copy"></i></button><button type="button" class="oc-icon-button oc-copy-company" title="Copy tên công ty và MST" aria-label="Copy tên công ty và MST"><i class="fa-solid fa-copy"></i></button><span class="oc-note-wrap"><button type="button" class="oc-icon-button oc-note-button ${ghiChu ? 'has-note' : ''}" title="${ghiChu ? 'Xem hoặc chỉnh sửa ghi chú' : 'Thêm ghi chú'}" aria-label="Ghi chú đơn hàng"><i class="fa-solid fa-comment-dots"></i>${ghiChu ? '<span class="oc-note-dot"></span>' : ''}</button>${ghiChu ? `<span class="oc-note-tooltip">${esc(ghiChu)}</span>` : ''}</span></div></td><td><strong class="oc-customer-name">${esc(o['Tên Khách Hàng'] || '--')}</strong><br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(nccHienThi || '--')}</strong><br><small title="${esc(tenGoi)}" class="oc-package-list">${esc(tenGoi || 'Không có tên gói')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual" type="text" inputmode="numeric" value="${money(o['Thực Thu'])}" ${nhieuSanPham ? 'readonly' : ''}><div class="oc-amount-shortcuts"><button type="button" class="oc-full-inline">Full (${money(o['Thành Tiền'])})</button>${nhieuSanPham ? '<button type="button" class="oc-detail-actual" aria-expanded="false">Nhập Thực thu</button>' : ''}</div></td><td><div class="oc-payment-cell"><input class="form-input oc-paid oc-customer-paid" type="text" inputmode="numeric" value="${money(o['KH Thanh Toán'])}" ${nhieuSanPham ? 'readonly title="Thanh toán theo phiếu UNC"' : ''}></div></td><td><input class="form-input oc-payment-date" type="date" value="${paymentDateIso(o['Ngày KH thanh toán'])}">${o.ngayBaoThanhToan ? `<small class="oc-reported-at">Báo: ${esc(new Date(o.ngayBaoThanhToan).toLocaleString('vi-VN'))}</small>` : ''}</td><td class="num" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions">${state.type === 'reported' ? '<span class="oc-reported-badge"><i class="fa-solid fa-circle-check"></i> Đã báo</span>' : `<button type="button" class="btn oc-report-payment" title="Báo Thanh Toán" aria-label="Báo Thanh Toán"><i class="fa-solid fa-bell"></i></button>`}${nhieuSanPham ? '' : '<button type="button" class="btn btn-primary oc-save" title="Lưu thanh toán"><i class="fa-solid fa-floppy-disk"></i></button>'}</div></td></tr>`;
+      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong class="oc-mst">${esc(o.MST || '--')}</strong><br><small class="oc-company-name">${esc(o['Tên Công Ty '] || '')}</small><div class="oc-company-actions"><button type="button" class="oc-icon-button oc-copy-mst" title="Copy MST" aria-label="Copy MST"><i class="fa-solid fa-copy"></i></button><button type="button" class="oc-icon-button oc-copy-company" title="Copy tên công ty và MST" aria-label="Copy tên công ty và MST"><i class="fa-solid fa-copy"></i></button><span class="oc-note-wrap"><button type="button" class="oc-icon-button oc-note-button ${ghiChu ? 'has-note' : ''}" title="${ghiChu ? 'Xem hoặc chỉnh sửa ghi chú' : 'Thêm ghi chú'}" aria-label="Ghi chú đơn hàng"><i class="fa-solid fa-comment-dots"></i>${ghiChu ? '<span class="oc-note-dot"></span>' : ''}</button>${ghiChu ? `<span class="oc-note-tooltip">${esc(ghiChu)}</span>` : ''}</span></div></td><td><strong class="oc-customer-name">${esc(o['Tên Khách Hàng'] || '--')}</strong><br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(nccHienThi || '--')}</strong><br><small title="${esc(tenGoi)}" class="oc-package-list">${esc(tenGoi || 'Không có tên gói')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.thucThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}><div class="oc-amount-shortcuts"><button type="button" class="oc-full-inline">Full (${money(o['Thành Tiền'])})</button>${nhieuSanPham && !motDongChiTiet ? '<button type="button" class="oc-detail-actual" aria-expanded="false">Nhập TT / Đã thu</button>' : ''}</div></td><td><div class="oc-payment-cell"><input class="form-input oc-paid oc-customer-paid${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.daThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}></div></td><td><input class="form-input oc-payment-date" type="date" value="${esc(macDinh.ngayIso)}">${o.ngayBaoThanhToan ? `<small class="oc-reported-at">Báo: ${esc(new Date(o.ngayBaoThanhToan).toLocaleString('vi-VN'))}</small>` : ''}</td><td class="num oc-debt-cell" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions">${state.type === 'reported' ? '<span class="oc-reported-badge"><i class="fa-solid fa-circle-check"></i> Đã báo</span>' : `<button type="button" class="btn oc-report-payment" title="Báo Thanh Toán" aria-label="Báo Thanh Toán"><i class="fa-solid fa-bell"></i></button>`}<button type="button" class="btn btn-primary oc-save" title="Lưu thay đổi"><i class="fa-solid fa-floppy-disk"></i></button></div></td></tr>`;
     }).join('');
     el('ocBody').innerHTML = `<table><thead><tr><th><input type="checkbox" id="ocSelectAll" title="Chọn tất cả"></th><th>Mã đơn / Ngày ĐK</th><th>MST / Tên công ty</th><th>Khách hàng / Nhân viên</th><th>NCC / Gói cước</th><th style="text-align:right">Thành tiền</th><th style="text-align:right">Thực thu</th><th>Đã thanh toán</th><th>Ngày thanh toán</th><th style="text-align:right">Còn nợ</th><th>Trạng thái / Hình thức TT</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
     el('ocBody').querySelectorAll('.oc-full-inline').forEach(button => button.remove());
     el('ocBody').querySelectorAll('.oc-paid:not([readonly])').forEach(input => {
       input.addEventListener('focus', () => { input.value = String(moneyNumber(input.value)); input.select(); });
-      input.addEventListener('input', () => { input.value = input.value.replace(/[^\d]/g, ''); });
-      input.addEventListener('blur', () => { input.value = money(input.value); });
+      input.addEventListener('input', () => {
+        input.value = input.value.replace(/[^\d]/g, '');
+        capNhatTrangThaiDong(input.closest('tr'));
+      });
+      input.addEventListener('blur', () => {
+        input.value = money(input.value);
+        capNhatTrangThaiDong(input.closest('tr'));
+      });
+    });
+    el('ocBody').querySelectorAll('.oc-payment-date').forEach(input => {
+      input.addEventListener('change', () => capNhatTrangThaiDong(input.closest('tr')));
     });
     syncBulk(items);
+  }
+
+  function docGiaTriDong(row) {
+    const actual = Math.max(0, moneyInput(row?.querySelector('.oc-actual')));
+    const paid = Math.max(0, moneyInput(row?.querySelector('.oc-customer-paid')));
+    const ngayIso = String(row?.querySelector('.oc-payment-date')?.value || '').trim();
+    return { actual, paid, ngayIso };
+  }
+
+  function capNhatTrangThaiDong(row) {
+    if (!row) return;
+    const order = state.items.find(o => String(o._id) === row.dataset.id);
+    if (!order) return;
+    const { actual, paid, ngayIso } = docGiaTriDong(row);
+    const macDinh = giaTriMacDinhDong(order);
+    const choSuaTrucTiep = !order.laDonNhieuSanPham || laDon1DongChiTiet(order);
+    if (choSuaTrucTiep) {
+      const debtCell = row.querySelector('.oc-debt-cell');
+      if (debtCell) debtCell.textContent = money(Math.max(0, actual - paid));
+    }
+    const daSua = (choSuaTrucTiep && (actual !== macDinh.thucThu || paid !== macDinh.daThu)) || ngayIso !== macDinh.ngayIso;
+    row.querySelector('.oc-save')?.classList.toggle('is-dirty', daSua);
   }
 
   function syncBulk(items = visibleItems()) {
@@ -268,16 +352,75 @@
         const response = await fetch(`${API_URL}/update/${order._id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...patch, historyReason: 'Sửa hàng loạt từ nút Kiểm Tra' }) });
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message);
-        Object.assign(order, patch);
-        const cached = (typeof allOrders !== 'undefined' ? allOrders : []).find(o => String(o._id) === String(order._id));
-        if (cached) Object.assign(cached, patch);
+        const duLieuMoi = result.data || patch;
+        Object.assign(order, duLieuMoi);
+        xoaBoNhoTrangDonHang(order._id, duLieuMoi);
         selected.delete(String(order._id));
       } catch (error) { failed++; console.error('Chuyển hàng loạt lỗi:', error); }
     }
     selected.clear();
     await run();
+    lamMoiBangDonHang();
     if (failed) alert(`Có ${failed} đơn không lưu được.`);
     else if (typeof showAppToast === 'function') showAppToast('Đã cập nhật hàng loạt.');
+  }
+
+  async function bulkMarkPaid() {
+    const targets = state.items.filter(o => selected.has(String(o._id)));
+    if (!targets.length || !confirm(`Đánh dấu thanh toán đủ cho ${targets.length} đơn?`)) return;
+    let failed = 0;
+    const homNay = ngayHomNayIso();
+    for (const order of targets) {
+      try {
+        if (order.laDonNhieuSanPham) {
+          const detailRes = await fetch(`${API_URL}/detail/${encodeURIComponent(order._id)}`);
+          const detailJson = await detailRes.json();
+          if (!detailRes.ok || !detailJson.success) throw new Error(detailJson.message || 'Không thể tải chi tiết đơn.');
+          const ds = detailJson.data?.chiTietSanPham;
+          if (!Array.isArray(ds) || !ds.length) throw new Error('Không có chi tiết sản phẩm.');
+          const chiTiet = ds.map(dong => ({
+            maDong: dong.maDong,
+            phaiThuCu: dong.phaiThuKhach,
+            phaiThuKhach: dong.phaiThuKhach,
+            daThuCu: dongChiTietDaThu(dong),
+            daThuKhach: dong.phaiThuKhach
+          }));
+          const ngayChot = ngayThanhToanHienThi(detailJson.data) || homNay;
+          const patchRes = await fetch(`${API_URL}/${encodeURIComponent(order._id)}/cong-no-chi-tiet`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chiTiet, ngayThanhToan: ngayChot, capNhatNgayThanhToan: true })
+          });
+          const patchJson = await patchRes.json();
+          if (!patchRes.ok || !patchJson.success) throw new Error(patchJson.message || 'Không thể thanh toán đủ.');
+          Object.assign(order, patchJson.data || {});
+          xoaBoNhoTrangDonHang(order._id, patchJson.data);
+        } else {
+          const thucThu = moneyNumber(order['Thực Thu']);
+          const patch = {
+            'KH Thanh Toán': thucThu,
+            'Còn lại': 0,
+            ...(order['Ngày KH thanh toán'] ? {} : { 'Ngày KH thanh toán': paymentDateSave(homNay) })
+          };
+          const response = await fetch(`${API_URL}/update/${order._id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...patch, historyReason: 'Đánh dấu thanh toán đủ từ nút Kiểm Tra' })
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) throw new Error(result.message);
+          const duLieuMoi = result.data || patch;
+          Object.assign(order, duLieuMoi);
+          xoaBoNhoTrangDonHang(order._id, duLieuMoi);
+        }
+        selected.delete(String(order._id));
+      } catch (error) { failed++; console.error('Đánh dấu thanh toán đủ lỗi:', error); }
+    }
+    selected.clear();
+    await run();
+    lamMoiBangDonHang();
+    if (failed) alert(`Có ${failed} đơn không lưu được.`);
+    else if (typeof showAppToast === 'function') showAppToast('Đã cập nhật thanh toán đủ.');
   }
 
   document.addEventListener('change', event => {
@@ -298,25 +441,99 @@
     } else if (event.target.closest?.('#ocBulkMonth')) {
       bulkSave(o => ({ 'Ngày Đăng Ký': nextMonthFirst(o['Ngày Đăng Ký']) }), 'Chuyển ngày đăng ký sang ngày 01 tháng sau');
     } else if (event.target.closest?.('#ocBulkPaid')) {
-      bulkSave(o => ({ 'KH Thanh Toán': moneyNumber(o['Thực Thu']), 'Còn lại': 0 }), 'Đánh dấu thanh toán đủ');
+      bulkMarkPaid();
     }
   });
 
-  async function save(row, patch) {
+  async function save(row, patch, options = {}) {
     const order = state.items.find(o => String(o._id) === row.dataset.id);
-    if (!order) return;
+    if (!order) return false;
     try {
       const response = await fetch(`${API_URL}/update/${order._id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...patch, historyReason: 'Sửa nhanh từ nút Kiểm Tra' }) });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu.');
-      Object.assign(order, patch);
-      const cached = (typeof allOrders !== 'undefined' ? allOrders : []).find(o => String(o._id) === row.dataset.id);
-      if (cached) Object.assign(cached, patch);
+      const duLieuMoi = result.data || patch;
+      Object.assign(order, duLieuMoi);
+      xoaBoNhoTrangDonHang(order._id, duLieuMoi);
       selected.delete(String(order._id));
-      await run();
-      try { if (typeof renderPagedTable === 'function') renderPagedTable(); } catch (e) { /* tab đơn hàng chưa mở */ }
-      if (typeof showAppToast === 'function') showAppToast('Đã lưu thay đổi.');
-    } catch (error) { alert(`Không thể lưu: ${error.message}`); }
+      if (options.reload !== false) {
+        await run();
+        lamMoiBangDonHang();
+      }
+      if (options.toast !== false && typeof showAppToast === 'function') showAppToast(options.toastMessage || 'Đã lưu thay đổi.');
+      return true;
+    } catch (error) {
+      alert(`Không thể lưu: ${error.message}`);
+      return false;
+    }
+  }
+
+  async function luuCongNo1DongChiTiet(order, actual, paid, ngayIso) {
+    if (!Number.isSafeInteger(actual) || actual < 0 || !Number.isSafeInteger(paid) || paid < 0) {
+      throw new Error('Vui lòng nhập số nguyên không âm hợp lệ cho Thực thu và Đã thanh toán.');
+    }
+    if (ngayIso && !/^\d{4}-\d{2}-\d{2}$/.test(ngayIso)) {
+      throw new Error('Ngày thanh toán không hợp lệ.');
+    }
+    const dong = order.chiTietSanPham[0];
+    const response = await fetch(`${API_URL}/${encodeURIComponent(order._id)}/cong-no-chi-tiet`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chiTiet: [{
+          maDong: dong.maDong,
+          phaiThuCu: dong.phaiThuKhach,
+          phaiThuKhach: actual,
+          daThuCu: dongChiTietDaThu(dong),
+          daThuKhach: paid
+        }],
+        ngayThanhToan: ngayIso,
+        capNhatNgayThanhToan: true
+      })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu thanh toán.');
+    const duLieuMoi = result.data || {};
+    Object.assign(order, duLieuMoi);
+    xoaBoNhoTrangDonHang(order._id, duLieuMoi);
+    return duLieuMoi;
+  }
+
+  async function luuThanhToanDong(row) {
+    const order = state.items.find(o => String(o._id) === row?.dataset.id);
+    if (!order) return;
+    const { actual, paid, ngayIso } = docGiaTriDong(row);
+    const macDinh = giaTriMacDinhDong(order);
+    if (!order.laDonNhieuSanPham) {
+      await save(row, {
+        'Thực Thu': actual,
+        'KH Thanh Toán': paid,
+        'Ngày KH thanh toán': paymentDateSave(ngayIso),
+        'Còn lại': Math.max(0, actual - paid)
+      });
+      return;
+    }
+    if (laDon1DongChiTiet(order)) {
+      const nutLuu = row.querySelector('.oc-save');
+      if (nutLuu) nutLuu.disabled = true;
+      try {
+        await luuCongNo1DongChiTiet(order, actual, paid, ngayIso);
+        selected.delete(String(order._id));
+        await run();
+        lamMoiBangDonHang();
+        if (typeof showAppToast === 'function') showAppToast('Đã lưu Thực thu, Đã thanh toán và Ngày thanh toán.');
+      } catch (error) {
+        alert(`Không thể lưu: ${error.message}`);
+      } finally {
+        if (nutLuu?.isConnected) nutLuu.disabled = false;
+      }
+      return;
+    }
+    if (ngayIso !== macDinh.ngayIso) {
+      await save(row, { 'Ngày KH thanh toán': paymentDateSave(ngayIso) });
+      return;
+    }
+    moThucThuTheoSanPham(row, row.querySelector('.oc-detail-actual'));
   }
 
   function moSuaGhiChu(row, order) {
@@ -337,45 +554,82 @@
   }
 
   async function moThucThuTheoSanPham(row, nut) {
+    const nutMo = row.querySelector('.oc-detail-actual') || nut;
     const hangCu = row.nextElementSibling;
     if (hangCu?.classList.contains('oc-detail-row')) {
       hangCu.remove();
-      nut.setAttribute('aria-expanded', 'false');
+      nutMo?.setAttribute('aria-expanded', 'false');
       return;
     }
     row.insertAdjacentHTML('afterend', '<tr class="oc-detail-row"><td colspan="12"><div class="oc-detail-content">Đang tải chi tiết sản phẩm...</div></td></tr>');
     const hang = row.nextElementSibling;
     const noiDung = hang.querySelector('.oc-detail-content');
-    nut.setAttribute('aria-expanded', 'true');
+    nutMo?.setAttribute('aria-expanded', 'true');
     try {
       const response = await fetch(`${API_URL}/detail/${encodeURIComponent(row.dataset.id)}`);
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tải chi tiết.');
       if (!hang.isConnected) return;
-      const ds = result.data.chiTietSanPham;
-      if (!Array.isArray(ds) || !ds.length || ds.some(dong => !dong.maDong || !Number.isSafeInteger(dong.phaiThuKhach) || dong.phaiThuKhach < 0)) throw new Error('Không có quyền xem hoặc dữ liệu thực thu không hợp lệ.');
-      noiDung.innerHTML = `<strong>Thực thu theo sản phẩm</strong><p>Đã thanh toán được quản lý riêng theo từng khoản thanh toán / UNC.</p><table><thead><tr><th>Sản phẩm</th><th>Thực thu (VNĐ)</th></tr></thead><tbody>${ds.map(dong => `<tr><td>${esc(dong.tenSanPham || 'Sản phẩm')}</td><td><input class="form-input oc-detail-value" type="number" min="0" step="1" value="${dong.phaiThuKhach}"></td></tr>`).join('')}</tbody></table><button type="button" class="btn btn-primary oc-detail-save">Lưu thực thu</button><span class="oc-detail-error" role="alert"></span>`;
+      const ds = result.data?.chiTietSanPham;
+      if (!Array.isArray(ds) || !ds.length || ds.some(dong => !dong.maDong || !Number.isSafeInteger(dong.phaiThuKhach) || dong.phaiThuKhach < 0 || !Array.isArray(dong.thanhToanKhach))) {
+        throw new Error('Không có quyền xem hoặc dữ liệu thực thu / đã thu không hợp lệ.');
+      }
+      const daThuCuList = ds.map(dong => dongChiTietDaThu(dong));
+      const tongThucThu = ds.reduce((tong, dong) => tong + dong.phaiThuKhach, 0);
+      const tongDaThu = daThuCuList.reduce((tong, so) => tong + so, 0);
+      const ngayHienTai = String(row.querySelector('.oc-payment-date')?.value || '').trim() || ngayThanhToanHienThi(result.data) || ngayHomNayIso();
+      noiDung.innerHTML = `<div class="oc-detail-head"><div><strong>Thực thu &amp; Đã thanh toán theo sản phẩm</strong><p>Nhập Thực thu, Đã thanh toán theo từng sản phẩm và Ngày thanh toán để đồng bộ vào Chi tiết đơn hàng.</p></div><button type="button" class="btn btn-secondary oc-detail-close">Đóng</button></div><div class="oc-detail-table-wrap"><table><thead><tr><th>Sản phẩm</th><th>Trạng thái</th><th style="text-align:right">Doanh số</th><th>Thực thu (VNĐ)</th><th>Đã thanh toán (VNĐ)</th></tr></thead><tbody>${ds.map((dong, index) => {
+        const doanhSo = Number(dong.giaBan || 0) * Number(dong.soLuong || 1);
+        return `<tr><td>${esc(dong.tenSanPham || 'Sản phẩm')}</td><td>${esc(dong.trangThai || '--')}</td><td class="num">${money(doanhSo)}</td><td><input class="form-input oc-detail-value" type="number" min="0" step="1" value="${dong.phaiThuKhach}"></td><td><input class="form-input oc-detail-paid" type="number" min="0" step="1" value="${daThuCuList[index]}"></td></tr>`;
+      }).join('')}</tbody><tfoot><tr><th colspan="3">Tổng cộng</th><th class="oc-detail-total-actual">${money(tongThucThu)} đ</th><th class="oc-detail-total-paid">${money(tongDaThu)} đ</th></tr></tfoot></table></div><div class="oc-detail-actions"><label class="oc-detail-date-wrap">Ngày thanh toán <input type="date" class="form-input oc-detail-date" value="${esc(ngayHienTai)}"></label><button type="button" class="btn btn-primary oc-detail-save">Lưu thay đổi</button><span class="oc-detail-error" role="alert"></span></div>`;
+      const thucThuInputs = [...noiDung.querySelectorAll('.oc-detail-value')];
+      const daThuInputs = [...noiDung.querySelectorAll('.oc-detail-paid')];
+      const dateInput = noiDung.querySelector('.oc-detail-date');
+      const totalActualEl = noiDung.querySelector('.oc-detail-total-actual');
+      const totalPaidEl = noiDung.querySelector('.oc-detail-total-paid');
+      const tongInputs = list => list.reduce((tong, input) => tong + (Number.isFinite(Number(input.value)) && Number(input.value) >= 0 ? Math.trunc(Number(input.value)) : 0), 0);
+      noiDung.addEventListener('input', event => {
+        if (event.target.classList.contains('oc-detail-value') && totalActualEl) totalActualEl.textContent = `${money(tongInputs(thucThuInputs))} đ`;
+        else if (event.target.classList.contains('oc-detail-paid') && totalPaidEl) totalPaidEl.textContent = `${money(tongInputs(daThuInputs))} đ`;
+      });
+      noiDung.querySelector('.oc-detail-close')?.addEventListener('click', () => {
+        hang.remove();
+        nutMo?.setAttribute('aria-expanded', 'false');
+      });
       noiDung.querySelector('.oc-detail-save').addEventListener('click', async event => {
         const nutLuu = event.currentTarget;
         const thongBao = noiDung.querySelector('.oc-detail-error');
-        const giaTri = [...noiDung.querySelectorAll('.oc-detail-value')];
-        const chiTiet = ds.map((dong, i) => ({ maDong: dong.maDong, phaiThuCu: dong.phaiThuKhach, phaiThuKhach: Number(giaTri[i].value) }));
-        if (giaTri.some(input => !/^\d+$/.test(input.value)) || chiTiet.some(dong => !Number.isSafeInteger(dong.phaiThuKhach))) {
-          thongBao.textContent = 'Vui lòng nhập số nguyên không âm hợp lệ.';
+        const chiTiet = ds.map((dong, i) => ({
+          maDong: dong.maDong,
+          phaiThuCu: dong.phaiThuKhach,
+          phaiThuKhach: Number(thucThuInputs[i].value),
+          daThuCu: daThuCuList[i],
+          daThuKhach: Number(daThuInputs[i].value)
+        }));
+        const allInputs = [...thucThuInputs, ...daThuInputs];
+        if (allInputs.some(input => !/^\d+$/.test(input.value)) || chiTiet.some(dong => !Number.isSafeInteger(dong.phaiThuKhach) || dong.phaiThuKhach < 0 || !Number.isSafeInteger(dong.daThuKhach) || dong.daThuKhach < 0)) {
+          thongBao.textContent = 'Vui lòng nhập số nguyên không âm hợp lệ cho Thực thu và Đã thanh toán.';
+          return;
+        }
+        const ngayThanhToan = dateInput?.value ? String(dateInput.value).trim() : '';
+        if (ngayThanhToan && !/^\d{4}-\d{2}-\d{2}$/.test(ngayThanhToan)) {
+          thongBao.textContent = 'Ngày thanh toán không hợp lệ.';
           return;
         }
         nutLuu.disabled = true;
         thongBao.textContent = '';
         try {
-          const responseLuu = await fetch(`${API_URL}/${encodeURIComponent(row.dataset.id)}/thuc-thu-chi-tiet`, {
-            method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chiTiet })
+          const responseLuu = await fetch(`${API_URL}/${encodeURIComponent(row.dataset.id)}/cong-no-chi-tiet`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chiTiet, ngayThanhToan, capNhatNgayThanhToan: true })
           });
           const ketQua = await responseLuu.json();
-          if (!responseLuu.ok || !ketQua.success) throw new Error(ketQua.message || 'Không thể lưu thực thu.');
-          const cached = (typeof allOrders !== 'undefined' ? allOrders : []).find(o => String(o._id) === row.dataset.id);
-          if (cached) Object.assign(cached, ketQua.data);
+          if (!responseLuu.ok || !ketQua.success) throw new Error(ketQua.message || 'Không thể lưu thanh toán.');
+          xoaBoNhoTrangDonHang(row.dataset.id, ketQua.data);
           await run();
-          if (typeof showAppToast === 'function') showAppToast('Đã lưu thực thu theo sản phẩm.');
+          lamMoiBangDonHang();
+          if (typeof showAppToast === 'function') showAppToast('Đã lưu Thực thu, Đã thanh toán và Ngày thanh toán.');
         } catch (loi) {
           thongBao.textContent = `Không thể lưu: ${loi.message}`;
         } finally { nutLuu.disabled = false; }
@@ -385,21 +639,59 @@
     }
   }
 
-  document.addEventListener('change', event => {
+  document.addEventListener('change', async event => {
     const select = event.target.closest?.('#orderCheckModal .oc-status');
-    if (select) {
-      select.className = `form-select oc-status ${statusColorClass(select.value)}`;
-      return save(select.closest('tr'), { 'TÌNH TRẠNG': select.value });
-    }
     const pay = event.target.closest?.('#orderCheckModal .oc-pay');
-    if (pay) save(pay.closest('tr'), { 'Hình Thức Thanh Toán': pay.value });
+    if (!select && !pay) return;
+    const row = (select || pay).closest('tr');
+    const order = state.items.find(o => String(o._id) === row?.dataset.id);
+    if (!order) return;
+    if (select) select.className = `form-select oc-status ${statusColorClass(select.value)}`;
+    const patch = select ? { 'TÌNH TRẠNG': select.value } : { 'Hình Thức Thanh Toán': pay.value };
+    const { actual, paid, ngayIso } = docGiaTriDong(row);
+    const macDinh = giaTriMacDinhDong(order);
+    if (!order.laDonNhieuSanPham) {
+      if (actual !== macDinh.thucThu || paid !== macDinh.daThu || ngayIso !== macDinh.ngayIso) {
+        Object.assign(patch, {
+          'Thực Thu': actual,
+          'KH Thanh Toán': paid,
+          'Ngày KH thanh toán': paymentDateSave(ngayIso),
+          'Còn lại': Math.max(0, actual - paid)
+        });
+      }
+      await save(row, patch);
+      return;
+    }
+    if (laDon1DongChiTiet(order)) {
+      if (actual !== macDinh.thucThu || paid !== macDinh.daThu || ngayIso !== macDinh.ngayIso) {
+        try {
+          await luuCongNo1DongChiTiet(order, actual, paid, ngayIso);
+        } catch (loi) {
+          alert(`Không thể lưu thanh toán: ${loi.message}`);
+          return;
+        }
+      }
+      await save(row, patch);
+      return;
+    }
+    if (ngayIso !== macDinh.ngayIso) {
+      patch['Ngày KH thanh toán'] = paymentDateSave(ngayIso);
+    }
+    await save(row, patch);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    const input = event.target.closest?.('#orderCheckModal .oc-actual, #orderCheckModal .oc-customer-paid, #orderCheckModal .oc-payment-date');
+    if (!input || input.readOnly) return;
+    event.preventDefault();
+    luuThanhToanDong(input.closest('tr'));
   });
   document.addEventListener('click', event => {
     const row = event.target.closest?.('#orderCheckModal tr[data-id]');
     if (!row) return;
     const order = state.items.find(o => String(o._id) === row.dataset.id);
     if (!order) return;
-    const nutChiTiet = event.target.closest('.oc-detail-actual');
+    const nutChiTiet = event.target.closest('.oc-detail-actual, .oc-detail-trigger');
     if (nutChiTiet) { moThucThuTheoSanPham(row, nutChiTiet); return; }
     const nutCopyMst = event.target.closest('.oc-copy-mst');
     if (nutCopyMst) {
@@ -431,10 +723,7 @@
       return;
     }
     if (event.target.closest('.oc-save')) {
-      const paid = Math.max(0, moneyInput(row.querySelector('.oc-paid:not(.oc-actual)')));
-      const actual = Math.max(0, moneyInput(row.querySelector('.oc-actual')));
-      const paymentDate = paymentDateSave(row.querySelector('.oc-payment-date')?.value);
-      save(row, { 'Thực Thu': actual, 'KH Thanh Toán': paid, 'Ngày KH thanh toán': paymentDate, 'Còn lại': Math.max(0, actual - paid) });
+      luuThanhToanDong(row);
     }
   });
 

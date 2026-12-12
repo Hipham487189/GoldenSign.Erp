@@ -4045,7 +4045,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <link rel="stylesheet" href="public/css/theme-executive.css">
   <link rel="stylesheet" href="public/css/dashboard.css?v=dashboard-v2-1">
 <link rel="stylesheet" href="public/css/unc-upload.css?v=unc-dup-1">
-<link rel="stylesheet" href="public/css/order-check.css?v=order-check-align-amounts-1">
+<link rel="stylesheet" href="public/css/order-check.css?v=order-check-pay-sync-1">
 <link rel="stylesheet" href="public/css/support-documents.css?v=docs-text-box-1">
 <link rel="stylesheet" href="public/css/support-hub.css">
 <link rel="stylesheet" href="public/css/giao-nhan.css">
@@ -4246,7 +4246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.83</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.84</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4301,7 +4301,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.83</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.84</span></div>
     </div>
   </div>
 
@@ -5526,7 +5526,23 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     let chatLoading = false;
     let chatRefreshTimer = null;
     const nativeFetch = window.fetch.bind(window);
-    window.fetch = (input, init = {}) => { const headers = new Headers(init.headers || {}); if (authToken) headers.set('Authorization', `Bearer ${authToken}`); return nativeFetch(input, { ...init, headers }).then(phanHoi => { if (phanHoi.headers.get('X-Canh-Bao-Nhat-Ky') === '1') window.alert('Dữ liệu đã được cập nhật, nhưng không thể ghi nhật ký công cụ. Vui lòng báo quản trị viên.'); return phanHoi; }); };
+    window.fetch = (input, init = {}) => {
+      const headers = new Headers(init.headers || {});
+      const rawUrl = typeof input === 'string' ? input : (input && input.url) || '';
+      let isInternalApi = false;
+      try {
+        const targetOrigin = new URL(rawUrl, window.location.origin).origin;
+        const apiOrigin = new URL(typeof API_BASE_URL === 'string' && API_BASE_URL ? API_BASE_URL : window.location.origin, window.location.origin).origin;
+        isInternalApi = targetOrigin === window.location.origin || targetOrigin === apiOrigin;
+      } catch (_) {
+        isInternalApi = false;
+      }
+      if (authToken && isInternalApi) headers.set('Authorization', `Bearer ${authToken}`);
+      return nativeFetch(input, { ...init, headers }).then(phanHoi => {
+        if (phanHoi.headers.get('X-Canh-Bao-Nhat-Ky') === '1') window.alert('Dữ liệu đã được cập nhật, nhưng không thể ghi nhật ký công cụ. Vui lòng báo quản trị viên.');
+        return phanHoi;
+      });
+    };
 
     const SAVED_TAB_KEY = 'datags_current_tab';
     function getSavedTab() {
@@ -7369,9 +7385,29 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
               onBack: () => switchTab('tools'),
               canEdit
             });
-          }
+          },
+          canDoiSoatNcc: choPhepCongCu('doi-soat-ncc') && (currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin),
+          onDoiSoatNcc: () => moCongCuDoiSoatNcc({ returnTab: 'tools' })
         });
       }
+    }
+
+    function moCongCuDoiSoatNcc(tuyChon = {}) {
+      if (!(currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin)) {
+        return showAppToast('Chỉ Admin mới được sử dụng công cụ Đối Soát NCC.', 'Không có quyền');
+      }
+      const mainContainerBox = document.getElementById('mainContainerBox');
+      if (!mainContainerBox || !window.DoiSoatNcc) return;
+      const returnTab = tuyChon.returnTab || 'tools';
+      document.getElementById('pageTitle').innerText = 'Đối Soát Nhà Cung Cấp';
+      document.getElementById('monthLabel').innerText = 'Công Cụ Admin · Đối Soát NCC';
+      document.getElementById('overviewPeriodBar')?.style && (document.getElementById('overviewPeriodBar').style.display = 'none');
+      const nccDebtFilterSlot = document.getElementById('nccDebtFilterSlot');
+      if (nccDebtFilterSlot) nccDebtFilterSlot.style.display = 'none';
+      window.DoiSoatNcc.render(mainContainerBox, {
+        ...tuyChon,
+        onBack: () => switchTab(returnTab)
+      });
     }
 
     async function loadSupportFolders() {
@@ -11631,7 +11667,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const selectedYear = document.getElementById('nccDebtYear')?.value || String(now.getFullYear());
       const selectedMonth = document.getElementById('nccDebtMonth')?.value || String(new Date().getMonth() + 1);
       const searchValue = document.getElementById('nccDebtSearch')?.value || '';
-      slot.innerHTML = `<select id="nccDebtYear" class="form-select" onchange="loadNccDebtData()"><option value="ALL">Tất cả năm</option>${years.sort((a, b) => b - a).map(year => `<option value="${year}" ${String(year) === String(selectedYear) ? 'selected' : ''}>Năm ${year}</option>`).join('')}</select><select id="nccDebtMonth" class="form-select" onchange="loadNccDebtData()"><option value="ALL">Tất cả tháng</option>${Array.from({ length: 12 }, (_, index) => `<option value="${index + 1}" ${String(index + 1) === String(selectedMonth) ? 'selected' : ''}>Tháng ${String(index + 1).padStart(2, '0')}</option>`).join('')}</select><input id="nccDebtFromDate" class="form-input" type="date" onchange="loadNccDebtData()" aria-label="Từ ngày"><span>-</span><input id="nccDebtToDate" class="form-input" type="date" onchange="loadNccDebtData()" aria-label="Đến ngày"><input id="nccDebtSearch" class="form-input" value="${escapeHtml(searchValue)}" placeholder="Tìm nhà cung cấp..." onkeydown="if(event.key === 'Enter') loadNccDebtData()"><button class="btn btn-success" id="nccDebtExportBtn" onclick="exportNccDebtToExcel()"><i class="fa-solid fa-file-excel"></i> Xuất Excel</button><button type="button" class="btn btn-primary" onclick="saveNccDebtSnapshot()"><i class="fa-solid fa-floppy-disk"></i> Lưu</button><button type="button" class="btn btn-secondary" onclick="toggleNccDebtArchive()"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử</button>`;
+      slot.innerHTML = `<select id="nccDebtYear" class="form-select" onchange="loadNccDebtData()"><option value="ALL">Tất cả năm</option>${years.sort((a, b) => b - a).map(year => `<option value="${year}" ${String(year) === String(selectedYear) ? 'selected' : ''}>Năm ${year}</option>`).join('')}</select><select id="nccDebtMonth" class="form-select" onchange="loadNccDebtData()"><option value="ALL">Tất cả tháng</option>${Array.from({ length: 12 }, (_, index) => `<option value="${index + 1}" ${String(index + 1) === String(selectedMonth) ? 'selected' : ''}>Tháng ${String(index + 1).padStart(2, '0')}</option>`).join('')}</select><input id="nccDebtFromDate" class="form-input" type="date" onchange="loadNccDebtData()" aria-label="Từ ngày"><span>-</span><input id="nccDebtToDate" class="form-input" type="date" onchange="loadNccDebtData()" aria-label="Đến ngày"><input id="nccDebtSearch" class="form-input" value="${escapeHtml(searchValue)}" placeholder="Tìm nhà cung cấp..." onkeydown="if(event.key === 'Enter') loadNccDebtData()"><button class="btn btn-success" id="nccDebtExportBtn" onclick="exportNccDebtToExcel()"><i class="fa-solid fa-file-excel"></i> Xuất Excel</button><button type="button" class="btn btn-primary" onclick="saveNccDebtSnapshot()"><i class="fa-solid fa-floppy-disk"></i> Lưu</button><button type="button" class="btn btn-secondary" onclick="toggleNccDebtArchive()"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử</button>${(currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '<button type="button" class="btn btn-primary" onclick="moCongCuDoiSoatNcc({ returnTab: \'ncc-debts\', ...getNccDebtFilters() })"><i class="fa-solid fa-scale-balanced"></i> Đối Soát NCC</button>' : ''}`;
       slot.style.display = 'flex';
       fetch(`${API_URL}/filter-options`).then(response => response.json()).then(result => {
         if (!result.success) return;
@@ -16991,12 +17027,13 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/token-management.js?v=token-8"></script>
   <script src="public/js/contracts.js?v=contract-16"></script>
   <script src="public/js/unc-upload.js?v=unc-dup-1"></script>
-  <script src="public/js/order-check.js?v=order-check-ncc-3"></script>
-  <script src="public/js/payment-date.js"></script>
+  <script src="public/js/order-check.js?v=order-check-pay-sync-1"></script>
+  <script src="public/js/payment-date.js?v=payment-date-sync-1"></script>
   <script src="public/js/employee-debts.js?v=edb-sosanh-rong-2"></script>
   <script src="public/js/salary-setup.js"></script>
   <script src="public/js/expense-rates.js"></script>
   <script src="public/js/cong-no-kl-cu.js"></script>
+  <script src="public/js/doi-soat-ncc.js?v=2"></script>
   <script src="public/js/support-documents.js?v=docs-text-box-1"></script>
   <script src="public/js/support-hub.js"></script>
   <script src="public/js/employee-profile.js?v=profile-self-edit-2"></script>

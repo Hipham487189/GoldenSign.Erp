@@ -43,12 +43,16 @@ function nenBuffer(buffer, mimeType = '') {
 
 function giaiNenBuffer(buffer, encoding = 'raw') {
   if (!Buffer.isBuffer(buffer)) return Buffer.alloc(0);
-  if (encoding === 'gzip') return zlib.gunzipSync(buffer);
+  if (encoding === 'gzip') return zlib.gunzipSync(buffer, { maxOutputLength: MAX_READ_BYTES });
   return buffer;
 }
 
 function dinhDangThamChieu(prefix, id, mimeType, encoding, fileName) {
-  return `${prefix}${id}|${mimeType}|${encoding}|${lamSachTenTep(fileName)}`;
+  const safeMime = String(mimeType || 'application/octet-stream')
+    .split(';')[0]
+    .replace(/[|\r\n\s]+/g, '')
+    .toLowerCase() || 'application/octet-stream';
+  return `${prefix}${id}|${safeMime}|${encoding}|${lamSachTenTep(fileName)}`;
 }
 
 function phanTichThamChieu(ref) {
@@ -118,7 +122,7 @@ async function luuTepNang({ dataUrl = '', buffer = null, mimeType = '', fileName
   if (!Buffer.isBuffer(buffer) && typeof dataUrl === 'string') {
     const trimmed = dataUrl.trim();
     if (!trimmed) return '';
-    if (laThamChieuTep(trimmed)) return trimmed;
+    if (laThamChieuTep(trimmed)) throw new Error('Dữ liệu tệp đính kèm không hợp lệ.');
   }
 
   let rawBuffer = buffer;
