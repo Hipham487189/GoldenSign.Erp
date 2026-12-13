@@ -1196,6 +1196,7 @@
       window.UncGopKhach?.openBatchUncModal({
         customerName: batchUncButton.dataset.customerName || state.customerLabel,
         employeeName: batchUncButton.dataset.employeeName || '',
+        year: state.year || new Date().getFullYear(),
         onSuccess: async () => {
           await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
         }

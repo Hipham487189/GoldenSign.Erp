@@ -180,16 +180,24 @@
     return map;
   }
 
-  async function openBatchUncModal({ customerName, employeeName = '', onSuccess } = {}) {
+  async function openBatchUncModal({ customerName, employeeName = '', year, onSuccess } = {}) {
     if (!customerName) return thongBao('Vui lòng chọn khách hàng trước.');
     damBaoStyleModal();
     document.getElementById('ugkBatchModal')?.remove();
 
+    const namLoc = Number.parseInt(year, 10) || new Date().getFullYear();
+    const defaultFromDate = `${namLoc}-01-01`;
+    const formatNgayVn = iso => {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || '');
+    };
     const today = new Date().toISOString().slice(0, 10);
     const currentPeriod = today.slice(0, 7);
+    let orderLoadReqId = 0;
     const modalState = {
       customerName,
       employeeName,
+      fromDate: defaultFromDate,
       tep: null,
       orders: [],
       selected: {}, // orderId -> { checked, soTien, expandSp, spMap: { maDong: soTien } }
@@ -255,7 +263,11 @@
                 <strong style="font-size:14px;">Danh sách đơn còn nợ của khách</strong>
                 <span id="ugkOrderCountHint" style="margin-left:8px;font-size:12px;color:#64748b;">Đang tải...</span>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;margin:0;">
+                  <span>Từ ngày:</span>
+                  <input id="ugkFromDateInput" class="form-input" type="date" value="${defaultFromDate}" style="width:142px;padding:4px 8px;font-size:12px;">
+                </label>
                 <button type="button" class="btn btn-secondary" id="ugkAutoFifoBtn"><i class="fa-solid fa-wand-magic-sparkles"></i> Tự phân bổ (đơn cũ trước)</button>
                 <button type="button" class="btn btn-secondary" id="ugkClearAllocBtn">Bỏ chọn hết</button>
               </div>
@@ -337,9 +349,10 @@
     function veBangDon() {
       const box = modal.querySelector('#ugkOrdersBox');
       const hint = modal.querySelector('#ugkOrderCountHint');
-      hint.textContent = `${modalState.orders.length} đơn còn nợ`;
+      const phamViText = modalState.fromDate ? `từ ${formatNgayVn(modalState.fromDate)}` : `năm ${namLoc}`;
+      hint.textContent = `${modalState.orders.length} đơn còn nợ (${phamViText})`;
       if (!modalState.orders.length) {
-        box.innerHTML = '<div class="empty-state" style="padding:18px;">Khách hàng này hiện không còn đơn nào đang nợ.</div>';
+        box.innerHTML = `<div class="empty-state" style="padding:18px;">Khách hàng này hiện không còn đơn nào đang nợ (${phamViText}).</div>`;
         capNhatTongKet();
         return;
       }
@@ -700,16 +713,42 @@
       }
     });
 
-    try {
-      const res = await fetch(`${apiBase()}/unpaid-orders?customerName=${encodeURIComponent(customerName)}`);
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.message || 'Không thể tải danh sách đơn nợ.');
-      modalState.orders = json.data?.items || [];
-      veBangDon();
-      veDanhSachKhauTru();
-    } catch (err) {
-      modal.querySelector('#ugkOrdersBox').innerHTML = `<div class="cd-error" style="padding:14px;">${esc(err.message)}</div>`;
+    async function taiDanhSachDonNo() {
+      const reqId = ++orderLoadReqId;
+      modalState.fromDate = modal.querySelector('#ugkFromDateInput')?.value || '';
+      const hint = modal.querySelector('#ugkOrderCountHint');
+      const box = modal.querySelector('#ugkOrdersBox');
+      if (hint) hint.textContent = 'Đang tải...';
+      if (box) box.innerHTML = '<div class="empty-state" style="padding:18px;">Đang tải các đơn còn nợ...</div>';
+      const queryStr = modalState.fromDate
+        ? `customerName=${encodeURIComponent(customerName)}&fromDate=${encodeURIComponent(modalState.fromDate)}`
+        : `customerName=${encodeURIComponent(customerName)}&year=${namLoc}`;
+      try {
+        const res = await fetch(`${apiBase()}/unpaid-orders?${queryStr}`);
+        const json = await res.json().catch(() => ({}));
+        if (reqId !== orderLoadReqId) return;
+        if (!res.ok || !json.success) throw new Error(json.message || 'Không thể tải danh sách đơn nợ.');
+        modalState.orders = json.data?.items || [];
+        const validIds = new Set(modalState.orders.map(o => o.orderId));
+        const nextSelected = {};
+        for (const [id, sel] of Object.entries(modalState.selected)) {
+          if (validIds.has(id)) nextSelected[id] = sel;
+        }
+        modalState.selected = nextSelected;
+        veBangDon();
+      } catch (err) {
+        if (reqId !== orderLoadReqId) return;
+        if (hint) hint.textContent = 'Lỗi tải dữ liệu';
+        if (box) box.innerHTML = `<div class="cd-error" style="padding:14px;">${esc(err.message)}</div>`;
+      }
     }
+
+    modal.querySelector('#ugkFromDateInput')?.addEventListener('change', () => {
+      taiDanhSachDonNo();
+    });
+
+    veDanhSachKhauTru();
+    await taiDanhSachDonNo();
   }
 
   function openDeductionModal({ customerName, employeeName = '', onSuccess } = {}) {

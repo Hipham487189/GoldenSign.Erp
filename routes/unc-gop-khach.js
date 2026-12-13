@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const { randomUUID } = require('node:crypto');
 const KhoaSoCongNoKhach = require('../models/KhoaSoCongNoKhach');
 const { TRANG_THAI_KICH_HOAT } = require('../services/chiTietDonHang');
+const { tongHopDongKichHoat } = require('../services/tongHopChiTietDonHang');
 const { kiemTraTepUnc } = require('../services/quanLyPhieuUncNhieuSanPham');
 const { luuTepUnc, docTepUnc } = require('../services/tepUncMongo');
 const {
@@ -17,9 +18,66 @@ const {
 } = require('../services/xuLyUncGopKhach');
 
 const CAC_TRANG_THAI = new Set(['Chờ Duyệt', 'Đã Duyệt', 'Từ Chối']);
+const tongDong = tongHopDongKichHoat();
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function parseNamLoc(rawYear) {
+  if (rawYear === undefined || rawYear === null || String(rawYear).trim() === '') {
+    return new Date().getUTCFullYear();
+  }
+  const text = String(rawYear).trim();
+  const year = Number.parseInt(text, 10);
+  if (!Number.isInteger(year) || year < 2000 || year > 2100 || String(year) !== text) {
+    throw loiNghiepVu('Năm lọc không hợp lệ.');
+  }
+  return year;
+}
+
+function parseNgayLoc(rawDate) {
+  if (rawDate === undefined || rawDate === null || String(rawDate).trim() === '') {
+    return null;
+  }
+  const text = String(rawDate).trim();
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) throw loiNghiepVu('Ngày lọc không hợp lệ.');
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
+    throw loiNghiepVu('Ngày lọc không hợp lệ.');
+  }
+  return { text, date };
+}
+
+function bieuThucSoTien(field) {
+  return {
+    $convert: {
+      input: {
+        $trim: {
+          input: {
+            $replaceAll: {
+              input: {
+                $replaceAll: {
+                  input: { $convert: { input: `$${field}`, to: 'string', onError: '', onNull: '' } },
+                  find: ',',
+                  replacement: ''
+                }
+              },
+              find: '.',
+              replacement: ''
+            }
+          }
+        }
+      },
+      to: 'double',
+      onError: 0,
+      onNull: 0
+    }
+  };
 }
 
 module.exports = function taoRouterUncGopKhach(h) {
@@ -83,6 +141,18 @@ module.exports = function taoRouterUncGopKhach(h) {
       if (!quyen) return;
       const tenKhachHang = await resolveCustomerName(req.query.customerId || req.query.customerName);
       if (!tenKhachHang) throw loiNghiepVu('Vui lòng chọn khách hàng.');
+      const tuNgay = parseNgayLoc(req.query.fromDate);
+      let namLoc = null;
+      let dateFilter;
+      if (tuNgay) {
+        dateFilter = { $gte: tuNgay.date };
+      } else {
+        namLoc = parseNamLoc(req.query.year);
+        dateFilter = {
+          $gte: new Date(Date.UTC(namLoc, 0, 1)),
+          $lt: new Date(Date.UTC(namLoc + 1, 0, 1))
+        };
+      }
 
       const baseFilter = h.buildOrderFilter({}, { scopeUser: quyen.user });
       const activeCond = {
@@ -91,32 +161,64 @@ module.exports = function taoRouterUncGopKhach(h) {
           { chiTietSanPham: { $elemMatch: { trangThai: TRANG_THAI_KICH_HOAT } } }
         ]
       };
-      const orders = await h.Order.find({
-        ...baseFilter,
-        'Tên Khách Hàng': tenKhachHang,
-        ...activeCond
-      })
-        .select({
-          'Mã Đơn Hàng': 1,
-          registeredAtDate: 1,
-          'Ngày Đăng Ký': 1,
-          'Tên Khách Hàng': 1,
-          'Tên Công Ty ': 1,
-          'Tên Công Ty': 1,
-          MST: 1,
-          'Nhân Viên Đăng Ký': 1,
-          'Gói ': 1,
-          'Loại Sản Phẩm': 1,
-          'TÌNH TRẠNG': 1,
-          'Thành Tiền': 1,
-          'Thực Thu': 1,
-          'KH Thanh Toán': 1,
-          'Còn lại': 1,
-          chiTietSanPham: 1
-        })
-        .sort({ registeredAtDate: 1, _id: 1 })
-        .limit(200)
-        .lean();
+      const laDonNhieuSpExpr = {
+        $and: [
+          { $isArray: '$chiTietSanPham' },
+          { $gt: [{ $size: '$chiTietSanPham' }, 0] }
+        ]
+      };
+      const orders = await h.Order.aggregate([
+        {
+          $match: {
+            ...baseFilter,
+            'Tên Khách Hàng': tenKhachHang,
+            registeredAtDate: dateFilter,
+            ...activeCond
+          }
+        },
+        {
+          $addFields: {
+            laDonNhieuSpAgg: laDonNhieuSpExpr,
+            phaiThuAgg: {
+              $cond: [
+                laDonNhieuSpExpr,
+                { $ifNull: [tongDong.phaiThuKhach, 0] },
+                { $max: [0, bieuThucSoTien('Thực Thu')] }
+              ]
+            },
+            daThuAgg: {
+              $cond: [
+                laDonNhieuSpExpr,
+                { $ifNull: [tongDong.khachDaThanhToan, 0] },
+                { $max: [0, bieuThucSoTien('KH Thanh Toán')] }
+              ]
+            }
+          }
+        },
+        { $match: { $expr: { $gt: ['$phaiThuAgg', '$daThuAgg'] } } },
+        { $sort: { registeredAtDate: 1, _id: 1 } },
+        { $limit: 200 },
+        {
+          $project: {
+            'Mã Đơn Hàng': 1,
+            registeredAtDate: 1,
+            'Ngày Đăng Ký': 1,
+            'Tên Khách Hàng': 1,
+            'Tên Công Ty ': 1,
+            'Tên Công Ty': 1,
+            MST: 1,
+            'Nhân Viên Đăng Ký': 1,
+            'Gói ': 1,
+            'Loại Sản Phẩm': 1,
+            'TÌNH TRẠNG': 1,
+            'Thành Tiền': 1,
+            'Thực Thu': 1,
+            'KH Thanh Toán': 1,
+            'Còn lại': 1,
+            chiTietSanPham: 1
+          }
+        }
+      ]);
 
       const items = [];
       for (const don of orders) {
@@ -141,7 +243,15 @@ module.exports = function taoRouterUncGopKhach(h) {
         });
       }
 
-      return res.json({ success: true, data: { customerName: tenKhachHang, items } });
+      return res.json({
+        success: true,
+        data: {
+          customerName: tenKhachHang,
+          fromDate: tuNgay ? tuNgay.text : null,
+          year: namLoc,
+          items
+        }
+      });
     } catch (loi) {
       return baoLoi(res, loi);
     }
