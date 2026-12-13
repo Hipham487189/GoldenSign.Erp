@@ -4246,7 +4246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.89</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.90</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4301,7 +4301,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.89</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.90</span></div>
     </div>
   </div>
 
@@ -6813,6 +6813,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
 
     async function switchTab(tab, options = {}) {
+      document.body.classList.remove('dsn-compact-page');
+      document.body.classList.remove('sp-compact-page');
       if (tab === 'tools' && !duocXemMenuCongCu()) {
         showAppToast('Bạn không có quyền truy cập Công Cụ.', 'Không có quyền');
         return;
@@ -7142,6 +7144,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         if (navigationId !== tabNavigationId || currentTab !== tab) return;
         renderUncManagement();
       } else if (tab === 'supplier-payments') {
+        document.body.classList.add('sp-compact-page');
         document.getElementById('pageTitle').innerText = 'Quản Lý Thanh Toán NCC';
         document.getElementById('monthLabel').innerText = 'Thanh toán đã ghi nhận';
         document.getElementById('countLabel').innerText = 'Đơn còn phải trả NCC';
@@ -7162,14 +7165,6 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         renderSupplierPaymentManagement();
         refreshPaymentHistory(false);
         refreshPaymentCounts();
-        loadSupplierPaymentOrders().then(() => {
-          if (navigationId === tabNavigationId && currentTab === tab) renderSupplierPaymentStats();
-        }).catch(error => {
-          if (navigationId === tabNavigationId && currentTab === tab) {
-            renderSupplierPaymentStats('Không tải được');
-            showAppToast(error.message, 'Lỗi tải thanh toán NCC');
-          }
-        });
         mainContainerBox.querySelectorAll('.supplier-payment-toolbar').forEach(toolbar => toolbar.remove());
         const supplierPaymentHeaderAction = document.getElementById('supplierPaymentHeaderAction');
         if (supplierPaymentHeaderAction) supplierPaymentHeaderAction.innerHTML = '<i class="fa-solid fa-money-bill-transfer"></i> Thêm Thanh Toán';
@@ -7399,6 +7394,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const mainContainerBox = document.getElementById('mainContainerBox');
       if (!mainContainerBox || !window.DoiSoatNcc) return;
       const returnTab = tuyChon.returnTab || 'tools';
+      document.body.classList.add('dsn-compact-page');
       document.getElementById('pageTitle').innerText = 'Đối Soát Nhà Cung Cấp';
       document.getElementById('monthLabel').innerText = 'Công Cụ Admin · Đối Soát NCC';
       document.getElementById('overviewPeriodBar')?.style && (document.getElementById('overviewPeriodBar').style.display = 'none');
@@ -11293,18 +11289,28 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     function paymentFilterBarHtml(isEmployee) {
       const f = paymentFilters;
-      return `<div id="paymentFilterBar" class="payment-filter-panel">
-        <div class="payment-type-switch">
-          <button type="button" id="paymentTabSupplier" class="btn ${isEmployee ? 'btn-secondary' : 'btn-primary'}" onclick="setSupplierPaymentHistoryType('supplier')"><i class="fa-solid fa-building-circle-check"></i> Thanh Toán NCC (<span id="paymentCountSupplier">${paymentCounts.supplier}</span>)</button>
-          <button type="button" id="paymentTabEmployee" class="btn ${isEmployee ? 'btn-primary' : 'btn-secondary'}" onclick="setSupplierPaymentHistoryType('employee')"><i class="fa-solid fa-user-tie"></i> Thanh Toán Nhân Viên (<span id="paymentCountEmployee">${paymentCounts.employee}</span>)</button>
+      return `<div id="paymentFilterBar">
+        <div class="sp-header-bar">
+          <div class="sp-header-left">
+            <div class="sp-title"><span class="sp-title-icon"><i class="fa-solid fa-money-bill-transfer"></i></span><span>Quản Lý Thanh Toán</span></div>
+            <div class="sp-segmented" role="tablist" aria-label="Loại thanh toán">
+              <button type="button" id="paymentTabSupplier" class="sp-seg-btn ${isEmployee ? '' : 'is-active'}" onclick="setSupplierPaymentHistoryType('supplier')"><i class="fa-solid fa-building-circle-check"></i><span>Thanh Toán NCC</span><span class="sp-seg-count" id="paymentCountSupplier">${paymentCounts.supplier}</span></button>
+              <button type="button" id="paymentTabEmployee" class="sp-seg-btn ${isEmployee ? 'is-active' : ''}" onclick="setSupplierPaymentHistoryType('employee')"><i class="fa-solid fa-user-tie"></i><span>Thanh Toán NV</span><span class="sp-seg-count" id="paymentCountEmployee">${paymentCounts.employee}</span></button>
+            </div>
+          </div>
+          <div class="sp-header-right">
+            <button type="button" class="sp-add-btn" onclick="openSupplierPaymentForm()"><i class="fa-solid fa-plus"></i> Thêm Thanh Toán</button>
+          </div>
         </div>
-        <div class="payment-filter-grid">
-          <div class="form-group payment-filter-search"><label class="form-label">Tìm kiếm</label><input class="form-input" type="search" placeholder="NCC / nhân viên / ghi chú..." value="${escapeHtml(f.q)}" oninput="setPaymentFilter('q', this.value, 350)"></div>
-          <div class="form-group"><label class="form-label">Từ ngày</label><input class="form-input" type="date" value="${escapeHtml(f.fromDate)}" onchange="setPaymentFilter('fromDate', this.value)"></div>
-          <div class="form-group"><label class="form-label">Đến ngày</label><input class="form-input" type="date" value="${escapeHtml(f.toDate)}" onchange="setPaymentFilter('toDate', this.value)"></div>
-          <div class="form-group"><label class="form-label">Kỳ thanh toán</label><input class="form-input" type="month" value="${escapeHtml(f.period)}" onchange="setPaymentFilter('period', this.value)"></div>
-          <div class="form-group"><label class="form-label">Hình thức</label><input id="paymentFilterMethod" class="form-input" list="paymentSuggestions_method" value="${escapeHtml(f.method)}" onfocus="loadPaymentOptionSuggestions('method', this.value)" oninput="loadPaymentOptionSuggestions('method', this.value); setPaymentFilter('method', this.value, 350)"><datalist id="paymentSuggestions_method"></datalist></div>
-          <div class="payment-filter-reset"><button type="button" class="btn btn-secondary" onclick="resetPaymentFilters()"><i class="fa-solid fa-rotate-left"></i> Xóa bộ lọc</button></div>
+        <div class="sp-filter-strip">
+          <div class="sp-filter-grid">
+            <div class="form-group"><label class="form-label">Tìm kiếm</label><input class="form-input" type="search" placeholder="NCC / nhân viên / ghi chú..." value="${escapeHtml(f.q)}" oninput="setPaymentFilter('q', this.value, 350)"></div>
+            <div class="form-group"><label class="form-label">Từ ngày</label><input class="form-input" type="date" value="${escapeHtml(f.fromDate)}" onchange="setPaymentFilter('fromDate', this.value)"></div>
+            <div class="form-group"><label class="form-label">Đến ngày</label><input class="form-input" type="date" value="${escapeHtml(f.toDate)}" onchange="setPaymentFilter('toDate', this.value)"></div>
+            <div class="form-group"><label class="form-label">Kỳ thanh toán</label><input class="form-input" type="month" value="${escapeHtml(f.period)}" onchange="setPaymentFilter('period', this.value)"></div>
+            <div class="form-group"><label class="form-label">Hình thức</label><input id="paymentFilterMethod" class="form-input" list="paymentSuggestions_method" value="${escapeHtml(f.method)}" onfocus="loadPaymentOptionSuggestions('method', this.value)" oninput="loadPaymentOptionSuggestions('method', this.value); setPaymentFilter('method', this.value, 350)"><datalist id="paymentSuggestions_method"></datalist></div>
+            <button type="button" class="btn btn-secondary sp-reset-btn" onclick="resetPaymentFilters()"><i class="fa-solid fa-rotate-left"></i> Xóa lọc</button>
+          </div>
         </div>
       </div>`;
     }
@@ -11312,9 +11318,186 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     function renderSupplierPaymentHistory() {
       const host = document.getElementById('supplierPaymentHistory');
       if (!host) return;
+      if (!document.getElementById('spHeaderStyles')) {
+        const st = document.createElement('style');
+        st.id = 'spHeaderStyles';
+        st.textContent = `
+          body.sp-compact-page .page-heading-row {
+            display: none !important;
+          }
+          .sp-card {
+            border-radius: 14px;
+            background: var(--card-bg, #ffffff);
+            border: 1px solid var(--border-color, rgba(15, 23, 42, 0.09));
+            box-shadow: 0 2px 12px -6px rgba(15, 23, 42, 0.14);
+            overflow: hidden;
+            width: 100%;
+          }
+          .sp-header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+          }
+          .sp-header-left,
+          .sp-header-right {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+          }
+          .sp-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.02rem;
+            font-weight: 800;
+            color: var(--text-main, #0f172a);
+            letter-spacing: -0.01em;
+          }
+          .sp-title-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 118, 110, 0.12);
+            color: #0f766e;
+            font-size: 0.9rem;
+          }
+          .sp-segmented {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px;
+            border-radius: 10px;
+            background: var(--bg-soft, rgba(148, 163, 184, 0.12));
+            border: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+          }
+          .sp-seg-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted, #64748b);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .16s ease;
+            white-space: nowrap;
+          }
+          .sp-seg-btn:hover {
+            color: var(--text-main, #0f172a);
+          }
+          .sp-seg-btn.is-active {
+            background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(15, 118, 110, 0.26);
+          }
+          .sp-seg-count {
+            padding: 1px 7px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            background: rgba(148, 163, 184, 0.2);
+            color: inherit;
+          }
+          .sp-seg-btn.is-active .sp-seg-count {
+            background: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+          }
+          .sp-add-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 9px;
+            border: none;
+            background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(15, 118, 110, 0.26);
+            transition: all .16s ease;
+            white-space: nowrap;
+          }
+          .sp-add-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 118, 110, 0.34);
+          }
+          .sp-filter-strip {
+            padding: 10px 16px 12px;
+            border-bottom: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+          }
+          .sp-filter-grid {
+            display: grid;
+            grid-template-columns: minmax(210px, 1.8fr) repeat(4, minmax(130px, 1fr)) auto;
+            gap: 10px;
+            align-items: end;
+          }
+          .sp-filter-grid .form-group {
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+          }
+          .sp-filter-grid .form-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted, #64748b);
+            margin: 0;
+          }
+          .sp-filter-grid .form-input {
+            height: 36px;
+            min-height: 36px;
+            border-radius: 9px;
+            font-size: 13px;
+            padding: 0 10px;
+          }
+          .sp-reset-btn {
+            height: 36px;
+            padding: 0 12px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+          }
+          .sp-table-body {
+            padding: 8px 16px 10px;
+          }
+          #supplierPaymentHistory .notification-table-wrap {
+            max-height: calc(100vh - 245px);
+            min-height: 360px;
+            margin-top: 0;
+          }
+          @media (max-width: 1024px) {
+            .sp-filter-grid {
+              grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+          }
+          @media (max-width: 640px) {
+            .sp-filter-grid {
+              grid-template-columns: 1fr;
+            }
+          }
+        `;
+        document.head.appendChild(st);
+      }
       const isEmployee = supplierPaymentHistoryType === 'employee';
       if (!document.getElementById('paymentFilterBar')) {
-        host.innerHTML = `<div class="supplier-payment-history payment-history-card"><div class="payment-history-heading"><div class="overview-card-title"><i class="fa-solid fa-list"></i> Lịch Sử Thanh Toán</div></div>${paymentFilterBarHtml(isEmployee)}<div id="paymentHistoryTable"></div></div>`;
+        host.innerHTML = `<div class="sp-card">${paymentFilterBarHtml(isEmployee)}<div id="paymentHistoryTable" class="sp-table-body"></div></div>`;
       }
       const setText = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
       setText('paymentCountSupplier', paymentCounts.supplier);
@@ -11336,10 +11519,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const table = document.getElementById('paymentHistoryTable');
       table.style.opacity = '';
       table.innerHTML = `<div class="notification-table-wrap"><table><thead><tr><th>Loại Thanh Toán</th><th>Kỳ Thanh Toán (Năm-Tháng)</th><th>Ngày Thanh Toán</th><th>${isEmployee ? 'Nhân Viên' : 'Nhà Cung Cấp'}</th><th>Nhân Viên Phụ Trách</th><th style="text-align:right;">Số Tiền</th><th>Hình Thức</th><th>Người Nhập</th><th>Ghi Chú</th><th>Hình Ảnh</th><th>Thao Tác</th></tr></thead><tbody>${rows}</tbody></table></div>${pager}`;
-      document.getElementById('paymentTabSupplier')?.classList.toggle('btn-primary', !isEmployee);
-      document.getElementById('paymentTabSupplier')?.classList.toggle('btn-secondary', isEmployee);
-      document.getElementById('paymentTabEmployee')?.classList.toggle('btn-primary', isEmployee);
-      document.getElementById('paymentTabEmployee')?.classList.toggle('btn-secondary', !isEmployee);
+      document.getElementById('paymentTabSupplier')?.classList.toggle('is-active', !isEmployee);
+      document.getElementById('paymentTabEmployee')?.classList.toggle('is-active', isEmployee);
     }
     function closeSupplierPaymentForm() {
       const form = document.querySelector('body > .supplier-payment-form.modal');
@@ -11405,10 +11586,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     function renderSupplierPaymentManagement() {
       renderSupplierPaymentStats();
-      document.getElementById('mainContainerBox').innerHTML = `<div class="payment-import-toolbar"><button type="button" class="btn btn-secondary" onclick="document.getElementById('supplierPaymentExcelInput').click()"><i class="fa-solid fa-building-circle-check"></i> Import Excel NCC</button><button type="button" class="btn btn-secondary" onclick="document.getElementById('employeePaymentExcelInput').click()"><i class="fa-solid fa-user-tie"></i> Import Excel Nhân Viên</button><button type="button" class="btn btn-success" onclick="paymentImportTemplate().catch(error => showAppToast(error.message, 'Lỗi tải mẫu'))"><i class="fa-solid fa-download"></i> Tải File Mẫu</button><input id="supplierPaymentExcelInput" type="file" accept=".xlsx,.xls" hidden onchange="importPaymentsFromExcel(event, 'supplier')"><input id="employeePaymentExcelInput" type="file" accept=".xlsx,.xls" hidden onchange="importPaymentsFromExcel(event, 'employee')"></div><div class="supplier-payment-panel"><div class="supplier-payment-form"><div class="section-card-title"><i class="fa-solid fa-money-bill-transfer"></i> Ghi Nhận Thanh Toán</div><div id="supplierPaymentDirectForm"><div class="form-grid"><div class="form-group"><label class="form-label">Ngày Thanh Toán</label><input id="standalonePaymentDate" class="form-input" type="date" value="${new Date().toISOString().slice(0, 10)}"></div><div class="form-group"><label class="form-label">Nhân Viên</label><input id="supplierPaymentEmployee" class="form-input" placeholder="Nhập nhân viên phụ trách..."></div><div class="form-group"><label class="form-label">Người Nhập</label><input id="supplierPaymentEnteredBy" class="form-input" value="${escapeHtml(currentUser?.username || currentUser?.name || '')}" readonly></div><div class="form-group"><label class="form-label">Số Tiền Thanh Toán</label><input id="standalonePaymentAmount" class="form-input" type="number" min="1" step="1" placeholder="Nhập số tiền..."></div><div class="form-group"><label class="form-label">NCC Thanh Toán</label><input id="standalonePaymentSupplier" class="form-input" placeholder="Nhập tên NCC..."></div><div class="form-group"><label class="form-label">Hình Thức Thanh Toán</label><select id="supplierPaymentMethod" class="form-select"><option value="">-- Chọn hình thức --</option><option value="Chuyển khoản">Chuyển khoản</option><option value="Tiền mặt">Tiền mặt</option><option value="Ví điện tử">Ví điện tử</option><option value="Khác">Khác</option></select></div><div class="form-group" style="grid-column:1 / -1;"><label class="form-label">Hình Ảnh Thanh Toán</label><input id="supplierPaymentImage" class="form-input" type="file" accept="image/*"><span class="cell-sub">Tối đa 8MB</span></div><div class="form-group" style="grid-column:1 / -1;"><label class="form-label">Ghi Chú</label><textarea id="standalonePaymentNote" class="form-input" rows="3" placeholder="Nhập ghi chú thanh toán..."></textarea></div></div><div class="notification-form-actions"><button class="btn btn-primary" type="button" onclick="saveStandaloneSupplierPayment()"><i class="fa-solid fa-floppy-disk"></i> Lưu Thanh Toán</button></div></div><div id="supplierPaymentHistory"></div></div>`;
-      const importToolbar = document.querySelector('#mainContainerBox .payment-import-toolbar');
-      const actions = document.getElementById('supplierPaymentActions');
-      if (importToolbar && actions) actions.appendChild(importToolbar);
+      document.getElementById('mainContainerBox').innerHTML = `<div class="supplier-payment-panel"><div class="supplier-payment-form"><div class="section-card-title"><i class="fa-solid fa-money-bill-transfer"></i> Ghi Nhận Thanh Toán</div><div id="supplierPaymentDirectForm"><div class="form-grid"><div class="form-group"><label class="form-label">Ngày Thanh Toán</label><input id="standalonePaymentDate" class="form-input" type="date" value="${new Date().toISOString().slice(0, 10)}"></div><div class="form-group"><label class="form-label">Nhân Viên</label><input id="supplierPaymentEmployee" class="form-input" placeholder="Nhập nhân viên phụ trách..."></div><div class="form-group"><label class="form-label">Người Nhập</label><input id="supplierPaymentEnteredBy" class="form-input" value="${escapeHtml(currentUser?.username || currentUser?.name || '')}" readonly></div><div class="form-group"><label class="form-label">Số Tiền Thanh Toán</label><input id="standalonePaymentAmount" class="form-input" type="number" min="1" step="1" placeholder="Nhập số tiền..."></div><div class="form-group"><label class="form-label">NCC Thanh Toán</label><input id="standalonePaymentSupplier" class="form-input" placeholder="Nhập tên NCC..."></div><div class="form-group"><label class="form-label">Hình Thức Thanh Toán</label><select id="supplierPaymentMethod" class="form-select"><option value="">-- Chọn hình thức --</option><option value="Chuyển khoản">Chuyển khoản</option><option value="Tiền mặt">Tiền mặt</option><option value="Ví điện tử">Ví điện tử</option><option value="Khác">Khác</option></select></div><div class="form-group" style="grid-column:1 / -1;"><label class="form-label">Hình Ảnh Thanh Toán</label><input id="supplierPaymentImage" class="form-input" type="file" accept="image/*"><span class="cell-sub">Tối đa 8MB</span></div><div class="form-group" style="grid-column:1 / -1;"><label class="form-label">Ghi Chú</label><textarea id="standalonePaymentNote" class="form-input" rows="3" placeholder="Nhập ghi chú thanh toán..."></textarea></div></div><div class="notification-form-actions"><button class="btn btn-primary" type="button" onclick="saveStandaloneSupplierPayment()"><i class="fa-solid fa-floppy-disk"></i> Lưu Thanh Toán</button></div></div><div id="supplierPaymentHistory"></div></div>`;
       renderSupplierPaymentHistory();
     }
 
@@ -11691,7 +11869,148 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const selectedYear = document.getElementById('nccDebtYear')?.value || String(now.getFullYear());
       const selectedMonth = document.getElementById('nccDebtMonth')?.value || String(new Date().getMonth() + 1);
       const coQuyenGhiNhanTt = Boolean(currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin || (currentUser?.role?.permissions || []).includes('manage_internal_finance'));
-      slot.innerHTML = `<select id="nccDebtYear" class="form-select" onchange="loadNccDebtData()"><option value="ALL">Tất cả năm</option>${years.sort((a, b) => b - a).map(year => `<option value="${year}" ${String(year) === String(selectedYear) ? 'selected' : ''}>Năm ${year}</option>`).join('')}</select><select id="nccDebtMonth" class="form-select" onchange="loadNccDebtData()"><option value="ALL">Tất cả tháng</option>${Array.from({ length: 12 }, (_, index) => `<option value="${index + 1}" ${String(index + 1) === String(selectedMonth) ? 'selected' : ''}>Tháng ${String(index + 1).padStart(2, '0')}</option>`).join('')}</select>${coQuyenGhiNhanTt ? '<button type="button" class="btn btn-primary" onclick="moShortcutThanhToanNcc(\'supplier\')"><i class="fa-solid fa-building-circle-check"></i> Thanh Toán NCC</button><button type="button" class="btn btn-secondary" onclick="moShortcutThanhToanNcc(\'ncc-tra-phi\')"><i class="fa-solid fa-file-invoice-dollar"></i> NCC Trả Phí</button>' : ''}<button class="btn btn-success" id="nccDebtExportBtn" onclick="exportNccDebtToExcel()"><i class="fa-solid fa-file-excel"></i> Xuất Excel</button><button type="button" class="btn btn-primary" onclick="saveNccDebtSnapshot()"><i class="fa-solid fa-floppy-disk"></i> Lưu</button><button type="button" class="btn btn-secondary" onclick="toggleNccDebtArchive()"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử</button>${(currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '<button type="button" class="btn btn-primary" onclick="moCongCuDoiSoatNcc({ returnTab: \'ncc-debts\', ...getNccDebtFilters() })"><i class="fa-solid fa-scale-balanced"></i> Đối Soát NCC</button>' : ''}`;
+      const laAdmin = Boolean(currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin);
+      if (!document.getElementById('nccDebtToolbarStyles')) {
+        const st = document.createElement('style');
+        st.id = 'nccDebtToolbarStyles';
+        st.textContent = `
+          #nccDebtFilterSlot {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: transparent;
+            border: none;
+            padding: 0;
+            box-shadow: none;
+          }
+          .ncc-tb-left,
+          .ncc-tb-right {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+          }
+          .ncc-tb-sep {
+            width: 1px;
+            height: 22px;
+            background: #e2e8f0;
+            margin: 0 2px;
+          }
+          #nccDebtFilterSlot .form-select {
+            height: 36px;
+            border-radius: 9px;
+            border: 1px solid #cbd5e1;
+            background-color: #ffffff;
+            color: #0f172a;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 0 30px 0 12px;
+          }
+          #nccDebtFilterSlot .form-select:focus {
+            border-color: #0f766e;
+            box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+          }
+          .ncc-tb-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 13px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 600;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all .16s ease;
+            white-space: nowrap;
+            line-height: 1;
+          }
+          .ncc-tb-btn:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+            transform: none;
+          }
+          .ncc-tb-btn--primary {
+            background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(15, 118, 110, 0.24);
+          }
+          .ncc-tb-btn--primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(15, 118, 110, 0.3);
+          }
+          .ncc-tb-btn--teal-soft {
+            background: #f0fdfa;
+            color: #0f766e;
+            border-color: #99f6e4;
+          }
+          .ncc-tb-btn--teal-soft:hover {
+            background: #ccfbf1;
+            border-color: #5eead4;
+          }
+          .ncc-tb-btn--excel {
+            background: #ecfdf5;
+            color: #047857;
+            border-color: #a7f3d0;
+          }
+          .ncc-tb-btn--excel:hover {
+            background: #d1fae5;
+            border-color: #6ee7b7;
+          }
+          .ncc-tb-btn--blue-soft {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-color: #bfdbfe;
+          }
+          .ncc-tb-btn--blue-soft:hover {
+            background: #dbeafe;
+            border-color: #93c5fd;
+          }
+          .ncc-tb-btn--ghost {
+            background: #ffffff;
+            color: #334155;
+            border-color: #cbd5e1;
+          }
+          .ncc-tb-btn--ghost:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+            color: #0f172a;
+          }
+          .ncc-tb-btn--slate {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+          }
+          .ncc-tb-btn--slate:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.28);
+          }
+        `;
+        document.head.appendChild(st);
+      }
+      const leftHtml = `<div class="ncc-tb-left">
+        <select id="nccDebtYear" class="form-select" onchange="loadNccDebtData()"><option value="ALL">Tất cả năm</option>${years.sort((a, b) => b - a).map(year => `<option value="${year}" ${String(year) === String(selectedYear) ? 'selected' : ''}>Năm ${year}</option>`).join('')}</select>
+        <select id="nccDebtMonth" class="form-select" onchange="loadNccDebtData()"><option value="ALL">Tất cả tháng</option>${Array.from({ length: 12 }, (_, index) => `<option value="${index + 1}" ${String(index + 1) === String(selectedMonth) ? 'selected' : ''}>Tháng ${String(index + 1).padStart(2, '0')}</option>`).join('')}</select>
+      </div>`;
+      const payGroupHtml = coQuyenGhiNhanTt
+        ? `<button type="button" class="ncc-tb-btn ncc-tb-btn--primary" onclick="moShortcutThanhToanNcc('supplier')"><i class="fa-solid fa-building-circle-check"></i> Thanh Toán NCC</button>
+           <button type="button" class="ncc-tb-btn ncc-tb-btn--teal-soft" onclick="moShortcutThanhToanNcc('ncc-tra-phi')"><i class="fa-solid fa-file-invoice-dollar"></i> NCC Trả Phí</button>
+           <span class="ncc-tb-sep" aria-hidden="true"></span>`
+        : '';
+      const adminGroupHtml = laAdmin
+        ? `<span class="ncc-tb-sep" aria-hidden="true"></span>
+           <button type="button" class="ncc-tb-btn ncc-tb-btn--slate" onclick="moCongCuDoiSoatNcc({ returnTab: 'ncc-debts', ...getNccDebtFilters() })"><i class="fa-solid fa-scale-balanced"></i> Đối Soát NCC</button>`
+        : '';
+      slot.innerHTML = `${leftHtml}<div class="ncc-tb-right">
+        ${payGroupHtml}
+        <button type="button" class="ncc-tb-btn ncc-tb-btn--excel" id="nccDebtExportBtn" onclick="exportNccDebtToExcel()"><i class="fa-solid fa-file-excel"></i> Xuất Excel</button>
+        <button type="button" class="ncc-tb-btn ncc-tb-btn--blue-soft" onclick="saveNccDebtSnapshot()"><i class="fa-solid fa-floppy-disk"></i> Lưu</button>
+        <button type="button" class="ncc-tb-btn ncc-tb-btn--ghost" onclick="toggleNccDebtArchive()"><i class="fa-solid fa-clock-rotate-left"></i> Lịch sử</button>
+        ${adminGroupHtml}
+      </div>`;
       slot.style.display = 'flex';
       fetch(`${API_URL}/filter-options`).then(response => response.json()).then(result => {
         if (!result.success) return;

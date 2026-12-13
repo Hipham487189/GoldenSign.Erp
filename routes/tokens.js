@@ -5,8 +5,8 @@ const TokenGiaoDich = require('../models/TokenGiaoDich');
 const Employee = require('../models/Employee');
 const SanPham = require('../models/SanPham');
 const { taoBoLocSanPhamConApDung } = require('../services/sanPhamHetHan');
-const { requirePermission } = require('../middleware/auth');
-const { nhapToken, nhanTokenVaoKho, capPhatToken } = require('../services/tokenKho');
+const { requirePermission, requireAdmin } = require('../middleware/auth');
+const { nhapToken, nhanTokenVaoKho, capPhatToken, suaGiaoDichToken } = require('../services/tokenKho');
 const { luuTepNang, docTepNang } = require('../services/fileStorageService');
 
 const router = express.Router();
@@ -132,6 +132,15 @@ router.get('/ledger', requirePermission('view_internal_finance'), async (req, re
     res.json({ success: true, data: { items: items.map(item => ({ ...item, coTepUnc: Boolean(item.tepUnc), tepUnc: undefined })), page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Không thể tải sổ token.' });
+  }
+});
+
+router.put('/ledger/:id', requireAdmin, async (req, res) => {
+  try {
+    const giaoDich = await suaGiaoDichToken(req.params.id, req.body, req.auth.userRecord);
+    res.json({ success: true, data: giaoDich });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
   }
 });
 

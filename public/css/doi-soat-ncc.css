@@ -20,11 +20,13 @@
 
 .dsn-wrap {
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.85rem;
+  font-size: 14.5px;
+  line-height: 1.45;
 }
 
 [data-theme="dark"] .dsn-wrap,
@@ -1229,6 +1231,233 @@
 .dsn-session-table .dsn-company-name {
   margin-top: 0.1rem;
   line-height: 1.3;
+}
+
+/* =========================================================
+   COMPACT PAGE HEADER & VERTICAL SPACE OPTIMIZATION
+   ========================================================= */
+body.dsn-compact-page .page-heading-row {
+  display: none !important;
+}
+
+.dsn-topbar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--dsn-text);
+  letter-spacing: -0.01em;
+  padding: 0 0.25rem;
+}
+
+.dsn-topbar-title i {
+  color: var(--dsn-accent);
+}
+
+/* =========================================================
+   FULL-WIDTH RESPONSIVE & COMFORTABLE TYPOGRAPHY OVERRIDES
+   ========================================================= */
+.dsn-topbar {
+  gap: 0.75rem;
+}
+
+.dsn-readonly-pill,
+.dsn-step-item {
+  font-size: 0.85rem;
+  padding: 0.3rem 0.72rem;
+}
+
+.dsn-step-num {
+  width: 22px;
+  height: 22px;
+  font-size: 0.76rem;
+}
+
+.dsn-seg-btn {
+  font-size: 0.88rem;
+  padding: 0.42rem 0.95rem;
+}
+
+.dsn-topbar .btn {
+  font-size: 0.88rem;
+  padding: 0.42rem 0.9rem;
+}
+
+.dsn-card {
+  padding: 0.95rem 1.45rem;
+  gap: 0.8rem;
+}
+
+.dsn-card-title {
+  font-size: 1.04rem;
+}
+
+.dsn-step-badge {
+  width: 26px;
+  height: 26px;
+  font-size: 0.82rem;
+}
+
+.dsn-grid,
+.dsn-grid-3 {
+  gap: 0.75rem 1.15rem;
+}
+
+.dsn-field {
+  gap: 0.28rem;
+}
+
+.dsn-field label {
+  font-size: 0.85rem;
+  color: var(--dsn-text-soft);
+}
+
+.dsn-wrap .form-input,
+.dsn-wrap .form-select {
+  font-size: 0.92rem;
+  min-height: 38px;
+  padding: 0.42rem 0.8rem;
+}
+
+.dsn-dropzone {
+  padding: 0.62rem 1.1rem;
+  gap: 0.85rem;
+  font-size: 0.92rem;
+}
+
+.dsn-dropzone-icon {
+  width: 36px;
+  height: 36px;
+  font-size: 1rem;
+}
+
+.dsn-file-ext {
+  font-size: 0.75rem;
+}
+
+.dsn-file-pill {
+  font-size: 0.8rem;
+  padding: 0.16rem 0.56rem;
+}
+
+.dsn-pair-head,
+.dsn-pair-row {
+  grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr);
+  gap: 0.9rem;
+}
+
+.dsn-pair-head {
+  padding: 0.56rem 1.15rem;
+  font-size: 0.8rem;
+}
+
+.dsn-pair-group-title {
+  padding: 0.42rem 1.15rem;
+  font-size: 0.78rem;
+}
+
+.dsn-pair-row {
+  padding: 0.58rem 1.15rem;
+}
+
+.dsn-pair-col {
+  gap: 0.3rem;
+}
+
+.dsn-field-icon {
+  width: 24px;
+  height: 24px;
+  font-size: 0.8rem;
+}
+
+.dsn-pair-label {
+  font-size: 0.9rem;
+}
+
+.dsn-sample-chip {
+  font-size: 0.8rem;
+  padding: 0.14rem 0.56rem;
+  max-width: 340px;
+}
+
+.dsn-pair-arrow-circle {
+  width: 26px;
+  height: 26px;
+  font-size: 0.8rem;
+}
+
+.dsn-role-pill {
+  font-size: 0.76rem;
+  padding: 0.14rem 0.56rem;
+}
+
+.dsn-gs-target {
+  padding: 0.44rem 0.85rem;
+  min-height: 38px;
+  gap: 0.12rem;
+}
+
+.dsn-gs-target strong {
+  font-size: 0.9rem;
+}
+
+.dsn-gs-target span {
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.dsn-kpi-grid {
+  gap: 0.8rem;
+}
+
+.dsn-kpi {
+  padding: 0.75rem 1rem;
+}
+
+.dsn-kpi-label {
+  font-size: 0.82rem;
+}
+
+.dsn-kpi-sub {
+  font-size: 0.8rem;
+}
+
+.dsn-tab {
+  font-size: 0.88rem;
+  padding: 0.55rem 1rem;
+}
+
+.dsn-table {
+  font-size: 0.88rem;
+}
+
+.dsn-table th,
+.dsn-table td {
+  padding: 0.68rem 0.85rem;
+}
+
+.dsn-session-table th,
+.dsn-session-table td {
+  padding: 0.65rem 0.78rem;
+  font-size: 0.86rem;
+}
+
+.dsn-status-select {
+  height: 32px;
+  min-height: 32px;
+  font-size: 0.8rem !important;
+  width: 124px;
+  max-width: 124px;
+}
+
+@media (max-width: 1120px) {
+  .dsn-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dsn-card {
+    padding: 1.15rem 1.25rem;
+  }
 }
 
 @media (max-width: 780px) {

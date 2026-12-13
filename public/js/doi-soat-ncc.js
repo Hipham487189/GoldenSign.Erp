@@ -923,6 +923,7 @@
     return `<div class="dsn-topbar">
       <div class="dsn-topbar-left">
         <button type="button" class="btn btn-secondary dsn-btn-xs" data-dsn-action="back"><i class="fa-solid fa-arrow-left"></i> Quay lại</button>
+        <span class="dsn-topbar-title"><i class="fa-solid fa-scale-balanced"></i> Đối Soát NCC</span>
         <span class="dsn-readonly-pill" title="Nạp file và so sánh 4 tab hoàn toàn chỉ đọc, không làm thay đổi GSDATA nếu Admin chưa xác nhận">
           <i class="fa-solid fa-shield-halved"></i> Chỉ đọc · Admin
         </span>

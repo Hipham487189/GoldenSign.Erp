@@ -2,9 +2,15 @@
   const state = { dashboard: null, ledger: null, page: 1, limit: 20, loai: '', q: '' };
   const nhanLoai = { NHAP: 'Nhập kho', CAP_PHAT: 'Cấp phát', SU_DUNG: 'Đơn hàng', HOAN_TRA: 'Hoàn token', DIEU_CHINH: 'Điều chỉnh' };
 
+  const laAdmin = () => Boolean(
+    window.currentUser?.role?.name === 'Admin'
+    || currentUser?.role?.name === 'Admin'
+    || window.currentUser?.isSuperAdmin
+    || currentUser?.isSuperAdmin
+  );
   const coQuyenSua = () => {
     const permissions = window.currentUser?.role?.permissions || currentUser?.role?.permissions || [];
-    return currentUser?.role?.name === 'Admin' || permissions.includes('manage_internal_finance');
+    return laAdmin() || permissions.includes('manage_internal_finance');
   };
   const so = value => Number(value || 0).toLocaleString('vi-VN');
   const tien = value => `${Number(value || 0).toLocaleString('vi-VN')} đ`;
@@ -79,7 +85,7 @@
             <div class="token-search"><i class="fa-solid fa-magnifying-glass"></i><input id="tokenSearch" placeholder="Tìm đơn, nhân viên, UNC..." onkeydown="if(event.key==='Enter')locSoToken()"></div>
             <select id="tokenLoai" class="token-select" onchange="locSoToken()"><option value="">Tất cả loại giao dịch</option><option value="NHAP">Nhập kho</option><option value="CAP_PHAT">Cấp phát</option><option value="SU_DUNG">Sử dụng</option><option value="HOAN_TRA">Hoàn token</option></select>
           </div>
-          <div class="token-table-wrap"><table class="token-table"><thead><tr><th>Thời gian</th><th>Giao dịch</th><th>NCC</th><th>Nhân viên / Đơn</th><th class="right">Số lượng</th><th>UNC</th><th>Người tạo</th></tr></thead><tbody id="tokenLedgerBody"></tbody></table></div>
+          <div class="token-table-wrap"><table class="token-table"><thead><tr><th>Thời gian</th><th>Giao dịch</th><th>NCC</th><th>Nhân viên / Đơn</th><th class="right">Số lượng</th><th>UNC</th><th>Người tạo</th>${laAdmin() ? '<th style="width:76px;text-align:center;">Thao tác</th>' : ''}</tr></thead><tbody id="tokenLedgerBody"></tbody></table></div>
           <div class="token-pagination" id="tokenLedgerPagination"></div>
         </section>
       </section>`;
@@ -141,26 +147,125 @@
   async function taiSoToken() {
     const body = document.getElementById('tokenLedgerBody');
     if (!body) return;
-    body.innerHTML = '<tr><td colspan="7" class="token-table-loading">Đang tải...</td></tr>';
+    const cols = laAdmin() ? 8 : 7;
+    body.innerHTML = `<tr><td colspan="${cols}" class="token-table-loading">Đang tải...</td></tr>`;
     try {
       const params = new URLSearchParams({ page: state.page, limit: state.limit });
       if (state.loai) params.set('loai', state.loai);
       if (state.q) params.set('q', state.q);
       const result = await apiJson(`/api/tokens/ledger?${params}`);
       state.ledger = result.data;
-      body.innerHTML = state.ledger.items.length ? state.ledger.items.map(veDongSo).join('') : '<tr><td colspan="7" class="token-table-loading">Không có giao dịch phù hợp.</td></tr>';
+      body.innerHTML = state.ledger.items.length ? state.ledger.items.map(veDongSo).join('') : `<tr><td colspan="${cols}" class="token-table-loading">Không có giao dịch phù hợp.</td></tr>`;
       const paging = document.getElementById('tokenLedgerPagination');
       paging.innerHTML = `<span>Trang ${state.ledger.page}/${state.ledger.totalPages} · ${so(state.ledger.total)} giao dịch</span><div><button class="token-link-btn" ${state.page <= 1 ? 'disabled' : ''} onclick="trangSoToken(-1)"><i class="fa-solid fa-chevron-left"></i></button><button class="token-link-btn" ${state.page >= state.ledger.totalPages ? 'disabled' : ''} onclick="trangSoToken(1)"><i class="fa-solid fa-chevron-right"></i></button></div>`;
     } catch (error) {
-      body.innerHTML = `<tr><td colspan="7" class="token-table-error">${escapeHtml(error.message)}</td></tr>`;
+      body.innerHTML = `<tr><td colspan="${cols}" class="token-table-error">${escapeHtml(error.message)}</td></tr>`;
     }
   }
 
   function veDongSo(item) {
     const choNhan = item.loai === 'NHAP' && trangThaiNhap(item) === 'CHO_NHAN';
     const dau = ['CAP_PHAT', 'SU_DUNG'].includes(item.loai) ? '−' : '+';
-    return `<tr><td>${new Date(item.createdAt).toLocaleString('vi-VN')}</td><td><span class="token-type-badge ${item.loai.toLowerCase()}">${nhanLoai[item.loai]}</span>${choNhan ? '<small class="token-waiting-text">Chờ Nhận</small>' : item.loai === 'NHAP' ? '<small class="token-received-text">Đã nhập kho</small>' : ''}</td><td><strong>${escapeHtml(item.nhaCungCap)}</strong></td><td>${escapeHtml(item.tenNhanVien || item.maDonHang || 'Công ty')}${item.maDonHang ? `<small>${escapeHtml(item.tenNhanVien || '')}</small>` : ''}${choNhan && coQuyenSua() ? `<button class="token-receive-btn table" onclick="xacNhanNhapKhoToken('${item._id}')"><i class="fa-solid fa-boxes-stacked"></i> Nhập kho</button>` : ''}</td><td class="right token-quantity">${choNhan ? 'Chờ ' : dau}${so(item.soLuong)}${item.loai === 'NHAP' ? `<small>${tien(item.thanhTien)}</small>` : ''}</td><td>${item.loai === 'NHAP' ? `<button class="token-unc-badge ${item.soPhieuUnc || item.coTepUnc || item.trangThaiUnc !== 'CHUA_CO' ? 'has-unc' : 'no-unc'}" onclick="moCapNhatUnc('${item._id}')">${trangThaiUnc(item.trangThaiUnc)}</button><small>${escapeHtml(item.soPhieuUnc || '')}</small>` : '—'}</td><td>${escapeHtml(item.nguoiTao || 'Hệ thống')}</td></tr>`;
+    const thaoTac = laAdmin()
+      ? `<td style="text-align:center;"><button type="button" class="token-icon-btn" title="Chỉnh sửa giao dịch (Admin)" onclick="moSuaGiaoDichToken('${escapeHtml(item._id)}')"><i class="fa-solid fa-pen-to-square"></i></button></td>`
+      : '';
+    return `<tr><td>${new Date(item.createdAt).toLocaleString('vi-VN')}</td><td><span class="token-type-badge ${item.loai.toLowerCase()}">${nhanLoai[item.loai]}</span>${choNhan ? '<small class="token-waiting-text">Chờ Nhận</small>' : item.loai === 'NHAP' ? '<small class="token-received-text">Đã nhập kho</small>' : ''}</td><td><strong>${escapeHtml(item.nhaCungCap)}</strong></td><td>${escapeHtml(item.tenNhanVien || item.maDonHang || 'Công ty')}${item.maDonHang ? `<small>${escapeHtml(item.tenNhanVien || '')}</small>` : ''}${choNhan && coQuyenSua() ? `<button class="token-receive-btn table" onclick="xacNhanNhapKhoToken('${item._id}')"><i class="fa-solid fa-boxes-stacked"></i> Nhập kho</button>` : ''}</td><td class="right token-quantity">${choNhan ? 'Chờ ' : dau}${so(item.soLuong)}${item.loai === 'NHAP' ? `<small>${tien(item.thanhTien)}</small>` : ''}</td><td>${item.loai === 'NHAP' ? `<button class="token-unc-badge ${item.soPhieuUnc || item.coTepUnc || item.trangThaiUnc !== 'CHUA_CO' ? 'has-unc' : 'no-unc'}" onclick="moCapNhatUnc('${item._id}')">${trangThaiUnc(item.trangThaiUnc)}</button><small>${escapeHtml(item.soPhieuUnc || '')}</small>` : '—'}</td><td>${escapeHtml(item.nguoiTao || 'Hệ thống')}</td>${thaoTac}</tr>`;
   }
+
+  window.moSuaGiaoDichToken = function (id) {
+    if (!laAdmin()) return showAppToast('Chỉ Admin mới có quyền chỉnh sửa giao dịch token.', 'Không có quyền');
+    const item = (state.ledger?.items || []).find(it => String(it._id) === String(id));
+    if (!item) return showAppToast('Không tìm thấy giao dịch token.', 'Lỗi');
+    const toLocalDateInput = val => {
+      if (!val) return '';
+      const d = new Date(val);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const ngayHienTai = toLocalDateInput(item.createdAt || item.ngayNhap);
+    let fieldsHtml = '';
+    if (item.loai === 'NHAP') {
+      const daNhap = trangThaiNhap(item) !== 'CHO_NHAN';
+      fieldsHtml = `
+        ${daNhap ? '<div class="token-alert" style="margin:0;"><i class="fa-solid fa-triangle-exclamation"></i><div><strong>Phiếu đã nhập kho</strong><span>Thay đổi số lượng sẽ tự động điều chỉnh tồn tại công ty (không cho phép tồn âm).</span></div></div>' : ''}
+        <div class="token-form-grid">
+          <label>Nhà cung cấp <input value="${escapeHtml(item.nhaCungCap)}" disabled></label>
+          <label>Số lượng * <input name="soLuong" type="number" min="1" max="1000000" required value="${Number(item.soLuong || 0)}"></label>
+        </div>
+        <div class="token-form-grid">
+          <label>Đơn giá (VNĐ) <input name="donGia" type="number" min="0" step="1" value="${Number(item.donGia || 0)}"></label>
+          <label>Ngày giao dịch / Ngày nhập * <input name="ngayGiaoDich" type="date" required value="${ngayHienTai}"></label>
+        </div>
+        <div class="token-form-grid">
+          <label>Số hóa đơn <input name="soHoaDon" maxlength="100" value="${escapeHtml(item.soHoaDon || '')}"></label>
+          <label>Số phiếu UNC <input name="soPhieuUnc" maxlength="100" value="${escapeHtml(item.soPhieuUnc || '')}"></label>
+        </div>
+        <div class="token-form-grid">
+          <label>Trạng thái UNC <select name="trangThaiUnc">${['CHUA_CO', 'CHO_DUYET', 'DA_DUYET', 'DA_THANH_TOAN', 'TU_CHOI'].map(st => `<option value="${st}" ${item.trangThaiUnc === st ? 'selected' : ''}>${trangThaiUnc(st)}</option>`).join('')}</select></label>
+          <label>Ngày thanh toán UNC <input name="ngayThanhToanUnc" type="date" value="${toLocalDateInput(item.ngayThanhToanUnc)}"></label>
+        </div>`;
+    } else if (item.loai === 'CAP_PHAT') {
+      fieldsHtml = `
+        <div class="token-alert" style="margin:0;"><i class="fa-solid fa-circle-info"></i><div><strong>Điều chỉnh tồn kho tự động</strong><span>Tăng/giảm số lượng cấp phát sẽ tự động chuyển chênh lệch giữa kho công ty và tồn của <strong>${escapeHtml(item.tenNhanVien || '')}</strong>.</span></div></div>
+        <div class="token-form-grid">
+          <label>Nhà cung cấp <input value="${escapeHtml(item.nhaCungCap)}" disabled></label>
+          <label>Nhân viên <input value="${escapeHtml(item.tenNhanVien || '')}" disabled></label>
+        </div>
+        <div class="token-form-grid">
+          <label>Số lượng cấp phát * <input name="soLuong" type="number" min="1" max="1000000" required value="${Number(item.soLuong || 0)}"></label>
+          <label>Ngày giao dịch * <input name="ngayGiaoDich" type="date" required value="${ngayHienTai}"></label>
+        </div>`;
+    } else {
+      fieldsHtml = `
+        <div class="token-form-grid">
+          <label>Nhà cung cấp <input value="${escapeHtml(item.nhaCungCap)}" disabled></label>
+          <label>Số lượng <input value="${so(item.soLuong)}" disabled></label>
+        </div>
+        <label>Ngày giao dịch * <input name="ngayGiaoDich" type="date" required value="${ngayHienTai}"></label>
+        <small style="color:#64748b;">Giao dịch ${nhanLoai[item.loai] || item.loai} chỉ cho phép sửa ngày giao dịch và ghi chú để đảm bảo khớp đơn hàng.</small>`;
+    }
+    modal(`${modalHead('fa-pen-to-square', `Chỉnh sửa · ${nhanLoai[item.loai] || item.loai}`, `${escapeHtml(item.nhaCungCap)} · ${new Date(item.createdAt).toLocaleString('vi-VN')}`)}
+      <form class="token-form" onsubmit="luuSuaGiaoDichToken(event, '${escapeHtml(item._id)}')">
+        ${fieldsHtml}
+        <label>Ghi chú <textarea name="ghiChu" maxlength="2000" rows="3">${escapeHtml(item.ghiChu || '')}</textarea></label>
+        <div class="token-form-actions">
+          <button type="button" class="token-btn token-btn-ghost" onclick="dongModalToken()">Hủy</button>
+          <button class="token-btn token-btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Lưu thay đổi</button>
+        </div>
+      </form>`);
+  };
+
+  window.luuSuaGiaoDichToken = async function (event, id) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('[type="submit"]');
+    const data = Object.fromEntries(new FormData(form));
+    if (button) {
+      button.disabled = true;
+      button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
+    }
+    try {
+      await apiJson(`/api/tokens/ledger/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      dongModalToken();
+      showAppToast('Đã cập nhật giao dịch token và đồng bộ tồn kho.', 'Thành công');
+      await renderTokenManagement();
+      const panel = document.getElementById('tokenLedgerPanel');
+      if (panel) {
+        panel.hidden = false;
+        await taiSoToken();
+      }
+    } catch (error) {
+      showAppToast(error.message, 'Không thể lưu chỉnh sửa');
+      if (button) {
+        button.disabled = false;
+        button.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu thay đổi';
+      }
+    }
+  };
 
   window.locSoToken = function () {
     state.q = document.getElementById('tokenSearch')?.value.trim() || '';

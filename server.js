@@ -4594,18 +4594,23 @@ const xuLyTaoDon = async (req, res) => {
     const batKiemTraToken = await cauHinhRoutes.layTrangThaiCauHinh('bat_kiem_tra_token_khi_tao_don', false);
     if (batKiemTraToken && dongTokenChoDon(data).length) {
       const tenNhanVienDangKy = String(data['Nhân Viên Đăng Ký'] || '').trim();
-      let nhanVienTokenId = accessUser.employeeId?._id || null;
-      if (!tenNhanVienDangKy) throw new Error('Vui lòng chọn nhân viên đăng ký để sử dụng token chữ ký số.');
-      if (!accessUser.employeeId?.name || accessUser.employeeId.name.trim() !== tenNhanVienDangKy) {
-        const nhanVienDangKy = await Employee.findOne({
-          name: tenNhanVienDangKy,
-          isActive: { $ne: false }
-        }).select('_id').lean();
-        nhanVienTokenId = nhanVienDangKy?._id || null;
+      let nhanVienTokenId = null;
+      if (tenNhanVienDangKy) {
+        if (accessUser.employeeId?.name && accessUser.employeeId.name.trim() === tenNhanVienDangKy) {
+          nhanVienTokenId = accessUser.employeeId._id;
+        } else {
+          const nhanVienDangKy = await Employee.findOne({
+            name: tenNhanVienDangKy,
+            isActive: { $ne: false }
+          }).select('_id').lean();
+          nhanVienTokenId = nhanVienDangKy?._id || null;
+        }
       }
-      await truTokenChoDon(data, nhanVienTokenId, data['Mã Đơn Hàng']);
-      daTruToken = true;
-      maDonHangToken = data['Mã Đơn Hàng'];
+      const ketQuaTru = await truTokenChoDon(data, nhanVienTokenId, data['Mã Đơn Hàng']);
+      if (ketQuaTru.length > 0) {
+        daTruToken = true;
+        maDonHangToken = data['Mã Đơn Hàng'];
+      }
     }
     const order = await DonHang.create(data);
     donHangDaTao = true;

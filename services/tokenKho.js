@@ -136,6 +136,12 @@ function dongTokenChoDon(donHang) {
 async function truTokenChoDon(donHang, nhanVienId, maDonHang) {
   const canDung = dongTokenChoDon(donHang);
   if (!canDung.length) return [];
+  const khoQuanLy = await TokenKho.find({
+    nhaCungCap: { $in: canDung.map(item => item.nhaCungCap) }
+  }).select('nhaCungCap').lean();
+  const tapNccQuanLy = new Set(khoQuanLy.map(item => item.nhaCungCap));
+  const canTru = canDung.filter(item => tapNccQuanLy.has(item.nhaCungCap));
+  if (!canTru.length) return [];
   if (!mongoose.isValidObjectId(nhanVienId)) {
     throw new Error('Đơn chữ ký số cần chọn nhân viên đăng ký đang hoạt động để trừ token.');
   }
@@ -143,7 +149,7 @@ async function truTokenChoDon(donHang, nhanVienId, maDonHang) {
   if (!nhanVien) throw new Error('Nhân viên đăng ký không tồn tại hoặc đã ngừng hoạt động.');
   const daTru = [];
   try {
-    for (const item of canDung) {
+    for (const item of canTru) {
       const duongDan = `tonNhanVien.${nhanVienId}.soLuong`;
       const kho = await TokenKho.findOneAndUpdate(
         { nhaCungCap: item.nhaCungCap, [duongDan]: { $gte: item.soLuong } },
@@ -195,4 +201,160 @@ async function hoanTokenDon(maDonHang) {
   }
 }
 
-module.exports = { nhapToken, nhanTokenVaoKho, capPhatToken, truTokenChoDon, hoanTokenDon, dongTokenChoDon };
+function taoNgayCapNhat(rawDate, baseDate) {
+  if (rawDate === undefined || rawDate === null || String(rawDate).trim() === '') return null;
+  const text = String(rawDate).trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) throw new Error('Ngày giao dịch không hợp lệ.');
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const goc = baseDate ? new Date(baseDate) : null;
+  const validGoc = goc && !Number.isNaN(goc.getTime()) ? goc : null;
+  const ketQua = new Date(
+    y,
+    m - 1,
+    d,
+    validGoc ? validGoc.getHours() : 0,
+    validGoc ? validGoc.getMinutes() : 0,
+    validGoc ? validGoc.getSeconds() : 0,
+    validGoc ? validGoc.getMilliseconds() : 0
+  );
+  if (ketQua.getFullYear() !== y || ketQua.getMonth() !== m - 1 || ketQua.getDate() !== d) {
+    throw new Error('Ngày giao dịch không hợp lệ.');
+  }
+  return ketQua;
+}
+
+async function suaGiaoDichToken(id, data, nguoiDung) {
+  if (!mongoose.isValidObjectId(id)) throw new Error('Mã giao dịch token không hợp lệ.');
+  const phieuCu = await TokenGiaoDich.findById(id).lean();
+  if (!phieuCu) throw new Error('Không tìm thấy giao dịch token.');
+  const ngayMoi = taoNgayCapNhat(data.ngayGiaoDich || data.ngayNhap, phieuCu.createdAt);
+
+  if (phieuCu.loai === 'NHAP') {
+    const soLuong = soNguyen(data.soLuong, 'Số lượng token');
+    const donGia = Number(data.donGia || 0);
+    if (!Number.isFinite(donGia) || donGia < 0) throw new Error('Đơn giá token không hợp lệ.');
+    const thanhTien = Math.round(donGia * soLuong);
+    const daNhapKho = (phieuCu.trangThaiNhap || 'DA_NHAP') !== 'CHO_NHAN';
+    const chenhLech = soLuong - Number(phieuCu.soLuong || 0);
+
+    let daCapNhatKho = false;
+    if (daNhapKho && chenhLech !== 0) {
+      const dieuKienKho = {
+        nhaCungCap: phieuCu.nhaCungCap,
+        ...(chenhLech < 0 ? { tonCongTy: { $gte: -chenhLech } } : {})
+      };
+      const kho = await TokenKho.findOneAndUpdate(
+        dieuKienKho,
+        { $inc: { tongNhap: chenhLech, tonCongTy: chenhLech } },
+        { returnDocument: 'after' }
+      );
+      if (!kho) {
+        throw new Error('Không thể giảm số lượng nhập vì tồn tại công ty hiện không đủ để trừ phần chênh lệch.');
+      }
+      daCapNhatKho = true;
+    }
+
+    const capNhat = {
+      soLuong,
+      donGia,
+      thanhTien,
+      soHoaDon: String(data.soHoaDon ?? phieuCu.soHoaDon ?? '').trim().slice(0, 100),
+      soPhieuUnc: String(data.soPhieuUnc ?? phieuCu.soPhieuUnc ?? '').trim().slice(0, 100),
+      ghiChu: String(data.ghiChu ?? phieuCu.ghiChu ?? '').trim().slice(0, 2000),
+      updatedAt: new Date()
+    };
+    if (ngayMoi) {
+      capNhat.ngayNhap = ngayMoi;
+      capNhat.createdAt = ngayMoi;
+    }
+    if (data.ngayThanhToanUnc !== undefined) {
+      capNhat.ngayThanhToanUnc = data.ngayThanhToanUnc ? new Date(data.ngayThanhToanUnc) : null;
+    }
+    if (data.trangThaiUnc !== undefined) {
+      if (!['CHUA_CO', 'CHO_DUYET', 'DA_DUYET', 'DA_THANH_TOAN', 'TU_CHOI'].includes(data.trangThaiUnc)) {
+        if (daCapNhatKho) {
+          await TokenKho.updateOne({ nhaCungCap: phieuCu.nhaCungCap }, { $inc: { tongNhap: -chenhLech, tonCongTy: -chenhLech } });
+        }
+        throw new Error('Trạng thái UNC không hợp lệ.');
+      }
+      capNhat.trangThaiUnc = data.trangThaiUnc;
+    }
+
+    try {
+      const capNhatPhieu = await TokenGiaoDich.findByIdAndUpdate(
+        id,
+        { $set: capNhat },
+        { returnDocument: 'after', timestamps: false }
+      ).lean();
+      return { ...capNhatPhieu, coTepUnc: Boolean(capNhatPhieu.tepUnc), tepUnc: undefined };
+    } catch (error) {
+      if (daCapNhatKho) {
+        await TokenKho.updateOne({ nhaCungCap: phieuCu.nhaCungCap }, { $inc: { tongNhap: -chenhLech, tonCongTy: -chenhLech } });
+      }
+      throw error;
+    }
+  }
+
+  if (phieuCu.loai === 'CAP_PHAT') {
+    const soLuong = soNguyen(data.soLuong, 'Số lượng cấp phát');
+    const chenhLech = soLuong - Number(phieuCu.soLuong || 0);
+    const duongDan = `tonNhanVien.${phieuCu.employeeId}.soLuong`;
+
+    let daCapNhatKho = false;
+    if (chenhLech !== 0) {
+      if (!phieuCu.employeeId) throw new Error('Giao dịch cấp phát thiếu mã nhân viên để điều chỉnh tồn kho.');
+      const dieuKienKho = chenhLech > 0
+        ? { nhaCungCap: phieuCu.nhaCungCap, tonCongTy: { $gte: chenhLech } }
+        : { nhaCungCap: phieuCu.nhaCungCap, [duongDan]: { $gte: -chenhLech } };
+      const kho = await TokenKho.findOneAndUpdate(
+        dieuKienKho,
+        { $inc: { tonCongTy: -chenhLech, [duongDan]: chenhLech } },
+        { returnDocument: 'after' }
+      );
+      if (!kho) {
+        throw new Error(chenhLech > 0
+          ? `Kho ${phieuCu.nhaCungCap} không đủ tồn công ty để tăng thêm ${chenhLech} token.`
+          : `Nhân viên ${phieuCu.tenNhanVien || ''} không đủ tồn để giảm ${-chenhLech} token.`);
+      }
+      daCapNhatKho = true;
+    }
+
+    const capNhat = {
+      soLuong,
+      ghiChu: String(data.ghiChu ?? phieuCu.ghiChu ?? '').trim().slice(0, 2000),
+      updatedAt: new Date()
+    };
+    if (ngayMoi) capNhat.createdAt = ngayMoi;
+
+    try {
+      const capNhatPhieu = await TokenGiaoDich.findByIdAndUpdate(
+        id,
+        { $set: capNhat },
+        { returnDocument: 'after', timestamps: false }
+      ).lean();
+      return capNhatPhieu;
+    } catch (error) {
+      if (daCapNhatKho) {
+        await TokenKho.updateOne({ nhaCungCap: phieuCu.nhaCungCap }, { $inc: { tonCongTy: chenhLech, [duongDan]: -chenhLech } });
+      }
+      throw error;
+    }
+  }
+
+  const capNhat = {
+    ghiChu: String(data.ghiChu ?? phieuCu.ghiChu ?? '').trim().slice(0, 2000),
+    updatedAt: new Date()
+  };
+  if (ngayMoi) capNhat.createdAt = ngayMoi;
+
+  return TokenGiaoDich.findByIdAndUpdate(
+    id,
+    { $set: capNhat },
+    { returnDocument: 'after', timestamps: false }
+  ).lean();
+}
+
+module.exports = { nhapToken, nhanTokenVaoKho, capPhatToken, truTokenChoDon, hoanTokenDon, dongTokenChoDon, suaGiaoDichToken };

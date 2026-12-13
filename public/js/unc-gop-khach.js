@@ -162,6 +162,149 @@
       #ugkAmountInput {
         font-weight: 600;
       }
+      #ugkBatchModal .ugk-modal-box {
+        max-width: 1220px;
+        width: 96vw;
+        max-height: 92vh;
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        overflow: hidden;
+      }
+      #ugkBatchModal .modal-header {
+        flex-shrink: 0;
+        padding: 14px 20px;
+        margin: 0;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .ugk-workspace {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 370px minmax(0, 1fr);
+        gap: 16px;
+        padding: 14px 20px;
+        overflow: hidden;
+      }
+      .ugk-left-pane {
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-right: 4px;
+      }
+      .ugk-left-pane .form-group {
+        margin-bottom: 0;
+      }
+      .ugk-right-pane {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        overflow: hidden;
+      }
+      .ugk-orders-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .ugk-orders-toolbar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      #ugkOrdersBox {
+        flex: 1 1 auto;
+        min-height: 280px;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        overflow: auto;
+        background: #ffffff;
+      }
+      #ugkOrdersBox thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #f8fafc;
+        box-shadow: inset 0 -1px 0 #e2e8f0;
+      }
+      .ugk-ded-card {
+        padding: 10px 12px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        flex-shrink: 0;
+      }
+      .ugk-ded-item {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+      }
+      .ugk-ded-item-top {
+        display: grid;
+        grid-template-columns: 1fr 115px 32px;
+        gap: 6px;
+        align-items: center;
+      }
+      .ugk-footer-wrap {
+        flex-shrink: 0;
+        padding: 12px 20px;
+        border-top: 1px solid #e2e8f0;
+        background: #f8fafc;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .ugk-footer-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .ugk-summary-inline {
+        padding: 8px 14px;
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+        font-size: 13px;
+      }
+      .ugk-footer-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+      }
+      @media (max-width: 960px) {
+        .ugk-workspace {
+          grid-template-columns: 1fr;
+          overflow-y: auto;
+        }
+        .ugk-left-pane,
+        .ugk-right-pane {
+          overflow: visible;
+          flex-shrink: 0;
+        }
+        #ugkOrdersBox {
+          flex: 0 0 auto;
+          min-height: 260px;
+          max-height: 360px;
+        }
+      }
       @media (max-width: 720px) {
         .ugk-top-grid,
         .ugk-fields-row,
@@ -259,112 +402,116 @@
 
     document.body.insertAdjacentHTML('beforeend', `
       <div class="modal payment-upload-modal active" id="ugkBatchModal">
-        <div class="modal-content" role="dialog" aria-modal="true" style="max-width:960px;width:96vw;">
+        <div class="modal-content ugk-modal-box" role="dialog" aria-modal="true">
           <div class="modal-header">
             <h3><i class="fa-solid fa-layer-group"></i> Up UNC gộp nhiều đơn • ${esc(customerName)}</h3>
             <button type="button" class="ugk-close-circle" id="ugkBatchCloseBtn" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
           </div>
-          <div class="payment-upload-form" style="max-height:76vh;overflow-y:auto;padding-right:4px;">
-            <div class="ugk-top-grid">
-              <div class="form-group ugk-upload-col">
+          <div class="ugk-workspace">
+            <div class="ugk-left-pane">
+              <div class="form-group">
                 <label class="form-label">Tệp ảnh / PDF UNC (tối đa 3MB)</label>
                 <div id="ugkDropzone" class="ugk-dropzone" tabindex="0">
                   <div id="ugkDropPlaceholder">
                     <i class="fa-solid fa-cloud-arrow-up" style="font-size:20px;color:#0f766e;"></i>
-                    <div style="font-size:13px;font-weight:600;margin-top:4px;color:#334155;">Kéo thả, dán ảnh (Ctrl+V) hoặc bấm để chọn tệp</div>
-                    <small style="color:#64748b;">PNG, JPG, PDF tối đa 3MB • AI tự đọc thông tin UNC</small>
+                    <div style="font-size:13px;font-weight:600;margin-top:4px;color:#334155;">Kéo thả, dán ảnh (Ctrl+V) hoặc bấm chọn</div>
+                    <small style="color:#64748b;">PNG, JPG, PDF ≤ 3MB • AI tự đọc thông tin</small>
                   </div>
                   <div id="ugkDropPreview" class="ugk-dropzone-preview" style="display:none;"></div>
                   <input id="ugkFileInput" type="file" accept="image/*,.pdf" hidden>
                 </div>
                 <small id="ugkAiStatus" style="display:block;margin-top:4px;color:#64748b;"></small>
               </div>
-              <div class="ugk-fields-col">
-                <div class="ugk-fields-row">
-                  <div class="form-group">
-                    <label class="form-label" for="ugkAmountInput">Tổng số tiền trên UNC (VNĐ) *</label>
-                    <input id="ugkAmountInput" class="form-input" type="text" inputmode="numeric" placeholder="Ví dụ: 10.000.000">
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="ugkDateInput">Ngày thanh toán *</label>
-                    <input id="ugkDateInput" class="form-input" type="date" value="${today}">
-                  </div>
-                </div>
-                <div class="ugk-fields-row">
-                  <div class="form-group">
-                    <label class="form-label" for="ugkPeriodInput">Kỳ thanh toán *</label>
-                    <input id="ugkPeriodInput" class="form-input" type="month" value="${currentPeriod}">
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="ugkBankInput">Ngân hàng</label>
-                    <input id="ugkBankInput" class="form-input" type="text" placeholder="ACB, VCB, Techcombank...">
-                  </div>
-                </div>
-              </div>
-            </div>
 
-            <div class="ugk-meta-row">
               <div class="form-group">
-                <label class="form-label" for="ugkTxInput">Mã giao dịch</label>
-                <input id="ugkTxInput" class="form-input" type="text" placeholder="FT26...">
+                <label class="form-label" for="ugkAmountInput">Tổng số tiền trên UNC (VNĐ) *</label>
+                <input id="ugkAmountInput" class="form-input" type="text" inputmode="numeric" placeholder="Ví dụ: 10.000.000">
               </div>
+
+              <div class="ugk-fields-row">
+                <div class="form-group">
+                  <label class="form-label" for="ugkDateInput">Ngày thanh toán *</label>
+                  <input id="ugkDateInput" class="form-input" type="date" value="${today}">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ugkPeriodInput">Kỳ thanh toán *</label>
+                  <input id="ugkPeriodInput" class="form-input" type="month" value="${currentPeriod}">
+                </div>
+              </div>
+
+              <div class="ugk-fields-row">
+                <div class="form-group">
+                  <label class="form-label" for="ugkBankInput">Ngân hàng</label>
+                  <input id="ugkBankInput" class="form-input" type="text" placeholder="ACB, VCB...">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="ugkTxInput">Mã giao dịch</label>
+                  <input id="ugkTxInput" class="form-input" type="text" placeholder="FT26...">
+                </div>
+              </div>
+
               <div class="form-group">
                 <label class="form-label" for="ugkNoteInput">Nội dung / Ghi chú UNC</label>
                 <input id="ugkNoteInput" class="form-input" type="text" placeholder="Nội dung chuyển khoản hoặc ghi chú đối soát">
               </div>
+
+              <div class="ugk-ded-card">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:12.5px;"><i class="fa-solid fa-tags"></i> Khấu trừ / Phí khác (tùy chọn)</strong>
+                  <button type="button" class="btn btn-secondary" id="ugkAddDedBtn" style="padding:4px 9px;font-size:12px;"><i class="fa-solid fa-plus"></i> Thêm</button>
+                </div>
+                <div id="ugkDedList" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;"></div>
+              </div>
+
+              <div id="ugkDuplicateBox" style="display:none;padding:10px 12px;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;">
+                <strong style="color:#c2410c;"><i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo nghi ngờ trùng UNC</strong>
+                <div id="ugkDuplicateText" style="font-size:12px;margin:4px 0 8px;color:#7c2d12;"></div>
+                <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:6px;">
+                  <input type="checkbox" id="ugkConfirmDupCheck"> Xác nhận vẫn gửi phiếu UNC gộp này lên Admin duyệt
+                </label>
+                <input id="ugkConfirmDupReason" class="form-input" type="text" placeholder="Nhập lý do xác nhận (5–300 ký tự)...">
+              </div>
             </div>
 
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0 6px;">
-              <div>
-                <strong style="font-size:14px;">Danh sách đơn còn nợ của khách</strong>
-                <span id="ugkOrderCountHint" style="margin-left:8px;font-size:12px;color:#64748b;">Đang tải...</span>
+            <div class="ugk-right-pane">
+              <div class="ugk-orders-head">
+                <div>
+                  <strong style="font-size:14px;">Danh sách đơn còn nợ của khách</strong>
+                  <span id="ugkOrderCountHint" style="margin-left:8px;font-size:12px;color:#64748b;">Đang tải...</span>
+                </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <div class="ugk-orders-toolbar">
                 <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;margin:0;">
                   <span>Từ ngày:</span>
-                  <input id="ugkFromDateInput" class="form-input" type="date" value="${defaultFromDate}" style="width:142px;padding:4px 8px;font-size:12px;">
+                  <input id="ugkFromDateInput" class="form-input" type="date" value="${defaultFromDate}" style="width:138px;padding:4px 8px;font-size:12px;">
                 </label>
                 <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;margin:0;">
                   <span>Đến ngày:</span>
-                  <input id="ugkToDateInput" class="form-input" type="date" value="${today}" style="width:142px;padding:4px 8px;font-size:12px;">
+                  <input id="ugkToDateInput" class="form-input" type="date" value="${today}" style="width:138px;padding:4px 8px;font-size:12px;">
                 </label>
-                <button type="button" class="btn btn-secondary" id="ugkAutoFifoBtn"><i class="fa-solid fa-wand-magic-sparkles"></i> Tự phân bổ (đơn cũ trước)</button>
-                <button type="button" class="btn btn-secondary" id="ugkClearAllocBtn">Bỏ chọn hết</button>
+                <button type="button" class="btn btn-secondary" id="ugkAutoFifoBtn" style="padding:5px 10px;font-size:12.5px;"><i class="fa-solid fa-wand-magic-sparkles"></i> Tự phân bổ (đơn cũ trước)</button>
+                <button type="button" class="btn btn-secondary" id="ugkClearAllocBtn" style="padding:5px 10px;font-size:12.5px;">Bỏ chọn hết</button>
+              </div>
+              <div id="ugkOrdersBox">
+                <div class="empty-state" style="padding:18px;">Đang tải các đơn còn nợ...</div>
               </div>
             </div>
-
-            <div id="ugkOrdersBox" style="border:1px solid #e2e8f0;border-radius:10px;overflow:auto;max-height:260px;">
-              <div class="empty-state" style="padding:18px;">Đang tải các đơn còn nợ...</div>
-            </div>
-
-            <div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                <strong style="font-size:13px;"><i class="fa-solid fa-tags"></i> Khoản khấu trừ / Phí khác kèm đợt này (không bắt buộc)</strong>
-                <button type="button" class="btn btn-secondary" id="ugkAddDedBtn" style="padding:4px 10px;font-size:12px;"><i class="fa-solid fa-plus"></i> Thêm khoản khấu trừ</button>
-              </div>
-              <div id="ugkDedList" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;"></div>
-            </div>
-
-            <div id="ugkDuplicateBox" style="display:none;margin-top:10px;padding:10px 12px;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;">
-              <strong style="color:#c2410c;"><i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo nghi ngờ trùng UNC</strong>
-              <div id="ugkDuplicateText" style="font-size:12px;margin:4px 0 8px;color:#7c2d12;"></div>
-              <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:6px;">
-                <input type="checkbox" id="ugkConfirmDupCheck"> Xác nhận vẫn gửi phiếu UNC gộp này lên Admin duyệt
-              </label>
-              <input id="ugkConfirmDupReason" class="form-input" type="text" placeholder="Nhập lý do xác nhận (5–300 ký tự)...">
-            </div>
-
-            <div id="ugkSummaryBar" style="margin-top:12px;padding:10px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;">
-              <div><small style="color:#475569;">Tổng UNC:</small> <strong id="ugkSumTotal">0 đ</strong></div>
-              <div><small style="color:#475569;">Đã phân bổ vào đơn:</small> <strong id="ugkSumAlloc" style="color:#15803d;">0 đ</strong></div>
-              <div><small style="color:#475569;">Khấu trừ kèm:</small> <strong id="ugkSumDed" style="color:#0369a1;">0 đ</strong></div>
-              <div><small style="color:#475569;">Chưa phân bổ:</small> <strong id="ugkSumRemain">0 đ</strong></div>
-            </div>
-            <div id="ugkErrorMsg" style="color:#dc2626;font-size:13px;margin-top:8px;display:none;"></div>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" id="ugkCancelBtn">Hủy</button>
-            <button type="button" class="btn btn-primary" id="ugkSubmitBtn"><i class="fa-solid fa-paper-plane"></i> Gửi duyệt UNC gộp</button>
+
+          <div class="ugk-footer-wrap">
+            <div id="ugkErrorMsg" style="color:#dc2626;font-size:13px;display:none;"></div>
+            <div class="ugk-footer-bar">
+              <div id="ugkSummaryBar" class="ugk-summary-inline">
+                <div><small style="color:#475569;">Tổng UNC:</small> <strong id="ugkSumTotal">0 đ</strong></div>
+                <div><small style="color:#475569;">Đã phân bổ:</small> <strong id="ugkSumAlloc" style="color:#15803d;">0 đ</strong></div>
+                <div><small style="color:#475569;">Khấu trừ kèm:</small> <strong id="ugkSumDed" style="color:#0369a1;">0 đ</strong></div>
+                <div><small style="color:#475569;">Chưa phân bổ:</small> <strong id="ugkSumRemain">0 đ</strong></div>
+              </div>
+              <div class="ugk-footer-actions">
+                <button type="button" class="btn btn-secondary" id="ugkCancelBtn">Hủy</button>
+                <button type="button" class="btn btn-primary" id="ugkSubmitBtn"><i class="fa-solid fa-paper-plane"></i> Gửi duyệt UNC gộp</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>`);
@@ -536,13 +683,15 @@
         return;
       }
       wrap.innerHTML = modalState.deductions.map((d, idx) => `
-        <div style="display:grid;grid-template-columns:180px 140px 1fr 34px;gap:8px;align-items:center;">
-          <select class="form-select ugk-ded-loai" data-idx="${idx}">
-            ${['Trả tiền hồ sơ', 'Trả phí khác', 'Chiết khấu / Hỗ trợ', 'Điều chỉnh công nợ'].map(op => `<option value="${op}" ${d.loai === op ? 'selected' : ''}>${op}</option>`).join('')}
-          </select>
-          <input type="text" inputmode="numeric" class="form-input ugk-ded-amount" data-idx="${idx}" value="${d.soTien ? formatMoneyInput(d.soTien) : ''}" placeholder="Số tiền">
-          <input type="text" class="form-input ugk-ded-note" data-idx="${idx}" value="${esc(d.ghiChu || '')}" placeholder="Ghi chú (VD: Trả phí hồ sơ T12)">
-          <button type="button" class="btn btn-danger ugk-ded-del" data-idx="${idx}" style="padding:6px 8px;"><i class="fa-solid fa-trash"></i></button>
+        <div class="ugk-ded-item">
+          <div class="ugk-ded-item-top">
+            <select class="form-select ugk-ded-loai" data-idx="${idx}" style="font-size:12.5px;padding:4px 8px;">
+              ${['Trả tiền hồ sơ', 'Trả phí khác', 'Chiết khấu / Hỗ trợ', 'Điều chỉnh công nợ'].map(op => `<option value="${op}" ${d.loai === op ? 'selected' : ''}>${op}</option>`).join('')}
+            </select>
+            <input type="text" inputmode="numeric" class="form-input ugk-ded-amount" data-idx="${idx}" value="${d.soTien ? formatMoneyInput(d.soTien) : ''}" placeholder="Số tiền" style="font-size:12.5px;padding:4px 8px;text-align:right;">
+            <button type="button" class="btn btn-danger ugk-ded-del" data-idx="${idx}" style="padding:5px 7px;" title="Xóa khoản khấu trừ"><i class="fa-solid fa-trash"></i></button>
+          </div>
+          <input type="text" class="form-input ugk-ded-note" data-idx="${idx}" value="${esc(d.ghiChu || '')}" placeholder="Ghi chú (VD: Trả phí hồ sơ T12)" style="font-size:12.5px;padding:4px 8px;">
         </div>
       `).join('');
       wrap.querySelectorAll('.ugk-ded-loai').forEach(el => el.addEventListener('change', () => {
