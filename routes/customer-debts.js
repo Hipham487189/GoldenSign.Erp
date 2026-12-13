@@ -285,11 +285,50 @@ function pageParams(query) {
   };
 }
 
+function dieuKienThoiGianKhauTru(range) {
+  const r = range && range[ORDER_DATE];
+  if (!r) return null;
+  const kyCond = {};
+  if (r.$gte instanceof Date) kyCond.$gte = r.$gte.toISOString().slice(0, 7);
+  if (r.$lte instanceof Date) kyCond.$lte = r.$lte.toISOString().slice(0, 7);
+  else if (r.$lt instanceof Date) kyCond.$lte = new Date(r.$lt.getTime() - 1).toISOString().slice(0, 7);
+  if (!Object.keys(kyCond).length) return { ngayPhatSinhDate: r };
+  return {
+    $or: [
+      { kyApDung: kyCond },
+      { kyApDung: { $in: [null, ''] }, ngayPhatSinhDate: r }
+    ]
+  };
+}
+
+function ngayApDungKhauTruExpression() {
+  return {
+    $cond: [
+      {
+        $regexMatch: {
+          input: { $convert: { input: '$kyApDung', to: 'string', onError: '', onNull: '' } },
+          regex: /^\d{4}-(0[1-9]|1[0-2])$/
+        }
+      },
+      {
+        $dateFromString: {
+          dateString: { $concat: ['$kyApDung', '-01'] },
+          format: '%Y-%m-%d',
+          onError: '$ngayPhatSinhDate',
+          onNull: '$ngayPhatSinhDate'
+        }
+      },
+      '$ngayPhatSinhDate'
+    ]
+  };
+}
+
 function khauTruFilter(employeeName, customerName, range) {
   const filter = { trangThai: 'Đã Duyệt' };
   if (employeeName) filter.nhanVienPhuTrach = employeeName;
   if (customerName) filter.tenKhachHang = customerName;
-  if (range && range[ORDER_DATE]) filter.ngayPhatSinhDate = range[ORDER_DATE];
+  const thoiGian = dieuKienThoiGianKhauTru(range);
+  if (thoiGian) Object.assign(filter, thoiGian);
   return filter;
 }
 
@@ -399,17 +438,19 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
       }
     ]).option({ maxTimeMS: 30000 }),
     KhauTruCongNoKhach.aggregate([
-      { $match: { ...khauTruFilter(employeeName, customerName, null), ngayPhatSinhDate: { $lt: end } } },
+      { $match: khauTruFilter(employeeName, customerName, null) },
+      { $addFields: { ngayApDungKt: ngayApDungKhauTruExpression() } },
+      { $match: { ngayApDungKt: { $lt: end } } },
       {
         $facet: {
           monthly: [
-            { $match: { ngayPhatSinhDate: { $gte: start, $lt: end } } },
-            { $group: { _id: { $month: '$ngayPhatSinhDate' }, amount: { $sum: '$soTien' } } }
+            { $match: { ngayApDungKt: { $gte: start, $lt: end } } },
+            { $group: { _id: { $month: '$ngayApDungKt' }, amount: { $sum: '$soTien' } } }
           ],
           opening: skipOpeningForCustomer
             ? [{ $limit: 0 }]
             : [
-                { $match: { ngayPhatSinhDate: openingKtRange } },
+                { $match: { ngayApDungKt: openingKtRange } },
                 { $group: { _id: null, amount: { $sum: '$soTien' } } }
               ]
         }
@@ -447,8 +488,10 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
         }
       ]).option({ maxTimeMS: 20000 }),
       KhauTruCongNoKhach.aggregate([
-        { $match: { ...khauTruFilter(employeeName, '', null), tenKhachHang: { $in: lockedNames }, ngayPhatSinhDate: { $lt: start } } },
-        { $group: { _id: { c: '$tenKhachHang', y: { $year: '$ngayPhatSinhDate' } }, amount: { $sum: '$soTien' } } }
+        { $match: { ...khauTruFilter(employeeName, '', null), tenKhachHang: { $in: lockedNames } } },
+        { $addFields: { ngayApDungKt: ngayApDungKhauTruExpression() } },
+        { $match: { ngayApDungKt: { $lt: start } } },
+        { $group: { _id: { c: '$tenKhachHang', y: { $year: '$ngayApDungKt' } }, amount: { $sum: '$soTien' } } }
       ]).option({ maxTimeMS: 10000 })
     ]);
     let lockedPreBalance = 0;
@@ -959,7 +1002,7 @@ router.get('/khach-hang/detail', async (req, res) => {
       KhauTruCongNoKhach.find({
         tenKhachHang: customerName,
         ...(employeeName ? { nhanVienPhuTrach: employeeName } : {}),
-        ...(range && range[ORDER_DATE] ? { ngayPhatSinhDate: range[ORDER_DATE] } : {})
+        ...(dieuKienThoiGianKhauTru(range) || {})
       })
         .select('loai soTien ngayPhatSinh kyApDung ghiChu maPhieuGop trangThai nguoiGui nguoiDuyet lyDoTuChoi createdAt')
         .sort({ ngayPhatSinhDate: -1, createdAt: -1 })

@@ -119,6 +119,56 @@
         border-radius: 6px;
         border: 1px solid #cbd5e1;
       }
+      .ugk-top-grid {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        gap: 14px;
+        align-items: stretch;
+        margin-bottom: 10px;
+      }
+      .ugk-upload-col {
+        display: flex;
+        flex-direction: column;
+      }
+      .ugk-upload-col .ugk-dropzone {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 112px;
+      }
+      .ugk-fields-col {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        justify-content: space-between;
+      }
+      .ugk-fields-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .ugk-meta-row {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .ugk-top-grid .form-group,
+      .ugk-meta-row .form-group {
+        margin-bottom: 0;
+      }
+      #ugkAmountInput {
+        font-weight: 600;
+      }
+      @media (max-width: 720px) {
+        .ugk-top-grid,
+        .ugk-fields-row,
+        .ugk-meta-row {
+          grid-template-columns: 1fr;
+        }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -215,8 +265,8 @@
             <button type="button" class="ugk-close-circle" id="ugkBatchCloseBtn" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div class="payment-upload-form" style="max-height:76vh;overflow-y:auto;padding-right:4px;">
-            <div class="payment-upload-row" style="grid-template-columns:1.1fr 0.9fr;gap:12px;align-items:start;">
-              <div class="form-group">
+            <div class="ugk-top-grid">
+              <div class="form-group ugk-upload-col">
                 <label class="form-label">Tệp ảnh / PDF UNC (tối đa 3MB)</label>
                 <div id="ugkDropzone" class="ugk-dropzone" tabindex="0">
                   <div id="ugkDropPlaceholder">
@@ -229,34 +279,39 @@
                 </div>
                 <small id="ugkAiStatus" style="display:block;margin-top:4px;color:#64748b;"></small>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="ugkAmountInput">Tổng số tiền trên UNC (VNĐ) *</label>
-                <input id="ugkAmountInput" class="form-input" type="text" inputmode="numeric" placeholder="Ví dụ: 10.000.000">
+              <div class="ugk-fields-col">
+                <div class="ugk-fields-row">
+                  <div class="form-group">
+                    <label class="form-label" for="ugkAmountInput">Tổng số tiền trên UNC (VNĐ) *</label>
+                    <input id="ugkAmountInput" class="form-input" type="text" inputmode="numeric" placeholder="Ví dụ: 10.000.000">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="ugkDateInput">Ngày thanh toán *</label>
+                    <input id="ugkDateInput" class="form-input" type="date" value="${today}">
+                  </div>
+                </div>
+                <div class="ugk-fields-row">
+                  <div class="form-group">
+                    <label class="form-label" for="ugkPeriodInput">Kỳ thanh toán *</label>
+                    <input id="ugkPeriodInput" class="form-input" type="month" value="${currentPeriod}">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="ugkBankInput">Ngân hàng</label>
+                    <input id="ugkBankInput" class="form-input" type="text" placeholder="ACB, VCB, Techcombank...">
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="payment-upload-row" style="grid-template-columns:repeat(4,1fr);gap:10px;">
-              <div class="form-group">
-                <label class="form-label" for="ugkDateInput">Ngày thanh toán *</label>
-                <input id="ugkDateInput" class="form-input" type="date" value="${today}">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="ugkPeriodInput">Kỳ thanh toán *</label>
-                <input id="ugkPeriodInput" class="form-input" type="month" value="${currentPeriod}">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="ugkBankInput">Ngân hàng</label>
-                <input id="ugkBankInput" class="form-input" type="text" placeholder="ACB, VCB, Techcombank...">
-              </div>
+            <div class="ugk-meta-row">
               <div class="form-group">
                 <label class="form-label" for="ugkTxInput">Mã giao dịch</label>
                 <input id="ugkTxInput" class="form-input" type="text" placeholder="FT26...">
               </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="ugkNoteInput">Nội dung / Ghi chú UNC</label>
-              <input id="ugkNoteInput" class="form-input" type="text" placeholder="Nội dung chuyển khoản hoặc ghi chú đối soát">
+              <div class="form-group">
+                <label class="form-label" for="ugkNoteInput">Nội dung / Ghi chú UNC</label>
+                <input id="ugkNoteInput" class="form-input" type="text" placeholder="Nội dung chuyển khoản hoặc ghi chú đối soát">
+              </div>
             </div>
 
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0 6px;">
