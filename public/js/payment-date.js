@@ -14,11 +14,24 @@
     if (b > 12) return iso(m[3], a, b);
     return padded ? iso(m[3], b, a) : iso(m[3], a, b);
   };
+  const latestDetailPaymentIso = (order) => {
+    let max = '';
+    if (!Array.isArray(order?.chiTietSanPham)) return max;
+    order.chiTietSanPham.forEach((dong) => {
+      (dong?.thanhToanKhach || []).forEach((lan) => {
+        const val = toIso(lan?.ngay);
+        if (val && val > max) max = val;
+      });
+    });
+    return max;
+  };
   function inject() {
-    const grid = document.querySelector('#modalBody .order-finance-grid');
+    const grids = document.querySelectorAll('#modalBody .order-finance-grid');
+    const grid = grids.length ? grids[grids.length - 1] : null;
     if (!grid || document.getElementById('orderPaymentDate')) return;
-    const saved = typeof currentOrder !== 'undefined' && currentOrder ? toIso(currentOrder[FIELD]) : '';
-    grid.insertAdjacentHTML('beforeend', `<div class="form-group"><label class="form-label">Ngày Thanh Toán</label><input type="date" class="form-input" id="orderPaymentDate" value="${saved}" data-field="${FIELD}"></div>`);
+    const saved = typeof currentOrder !== 'undefined' && currentOrder ? (toIso(currentOrder[FIELD]) || latestDetailPaymentIso(currentOrder)) : '';
+    const isReadonly = typeof dangSuaChiTietDon === 'boolean' ? !dangSuaChiTietDon : false;
+    grid.insertAdjacentHTML('beforeend', `<div class="form-group"><label class="form-label">Ngày Thanh Toán</label><input type="date" class="form-input" id="orderPaymentDate" value="${saved}" data-field="${FIELD}"${isReadonly ? ' disabled' : ''}></div>`);
     const input = document.getElementById('orderPaymentDate');
     const sync = () => {
       const m = input.value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -29,11 +42,18 @@
     sync();
     if (!saved && currentOrder && currentOrder[FIELD]) input.dataset.saveValue = currentOrder[FIELD];
   }
-  const original = window.showDetail;
-  if (typeof original !== 'function') return;
-  window.showDetail = async function () {
-    const result = await original.apply(this, arguments);
-    inject();
-    return result;
+  const hook = (name) => {
+    const original = window[name];
+    if (typeof original !== 'function') return;
+    window[name] = function () {
+      const result = original.apply(this, arguments);
+      if (result && typeof result.then === 'function') {
+        return result.then((value) => { inject(); return value; });
+      }
+      inject();
+      return result;
+    };
   };
+  hook('showDetail');
+  hook('ketXuathChiTietDonHangHienTai');
 })();

@@ -110,3 +110,18 @@ html[data-theme] body .order-check-body .oc-status--rejected { color: #dc2626; b
 .order-check-empty { text-align: center; padding: 2rem; opacity: .7; }.cd-check-button { background: #fff !important; color: var(--cd-green, #168667) !important; border: 1px solid var(--cd-green, #168667) !important; }
 .order-check-toggle { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .order-check-bulk { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; padding: .5rem .8rem; margin-bottom: .6rem; border-radius: 10px; background: rgba(22,134,103,.1); } .order-check-bulk[hidden] { display: none; } .order-check-bulk .form-select { width: auto; min-height: 36px; } .order-check-body input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; }
+.order-check-body .oc-detail-trigger { cursor: pointer; border-style: dashed !important; border-color: rgba(37, 99, 235, .35) !important; }
+.order-check-body .oc-detail-trigger:hover { background: rgba(219, 234, 254, .45) !important; }
+.order-check-body .oc-save.is-dirty { background: #d97706 !important; border-color: #d97706 !important; box-shadow: 0 0 0 2px rgba(217, 119, 6, .25); }
+.order-check-body .oc-detail-row td { padding: .8rem 1rem; background: rgba(248, 250, 252, .9); }
+.order-check-body .oc-detail-content { display: flex; flex-direction: column; gap: .65rem; padding: .85rem 1rem; border: 1px solid var(--border, #dbe3ea); border-radius: 10px; background: var(--card-bg, #fff); }
+.order-check-body .oc-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.order-check-body .oc-detail-head p { margin: .2rem 0 0; color: var(--text-subtle, #64748b); font-size: .76rem; }
+.order-check-body .oc-detail-table-wrap { overflow: auto; border: 1px solid var(--border, #e2e8f0); border-radius: 8px; }
+.order-check-body .oc-detail-table-wrap table { min-width: 640px; }
+.order-check-body .oc-detail-table-wrap th { position: static; }
+.order-check-body .oc-detail-value, .order-check-body .oc-detail-paid { width: 130px; min-height: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.order-check-body .oc-detail-actions { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.order-check-body .oc-detail-date-wrap { display: inline-flex; align-items: center; gap: .5rem; font-size: .78rem; font-weight: 600; }
+.order-check-body .oc-detail-date { width: auto; min-height: 34px; }
+.order-check-body .oc-detail-error { color: #dc2626; font-size: .78rem; font-weight: 600; }

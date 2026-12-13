@@ -83,7 +83,11 @@ async function nenVaLuuCacTepDonHang(data, maDonHint = '') {
     const val = data[field];
     if (typeof val !== 'string') continue;
     const trimmed = val.trim();
-    if (!trimmed || trimmed === '__HAS_ATTACHMENT__' || laThamChieuTep(trimmed)) continue;
+    if (!trimmed || trimmed === '__HAS_ATTACHMENT__') continue;
+    if (laThamChieuTep(trimmed)) {
+      delete data[field];
+      continue;
+    }
     if (trimmed.startsWith('data:')) {
       const safeField = field.replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase();
       data[field] = await luuTepNang({
@@ -96,6 +100,14 @@ async function nenVaLuuCacTepDonHang(data, maDonHint = '') {
 }
 
 const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+const SAFE_INLINE_MIMES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const hoTroNhieuSanPham = daBatTinhNang(process.env.DON_NHIEU_SAN_PHAM_ENABLED);
 let smartSignTokenCache = { token: '', expiresAt: 0 };
 
@@ -2669,6 +2681,10 @@ app.use('/api/unc-gop-khach', require('./routes/unc-gop-khach')({
   Order: DonHang, Customer, Employee, User, PhieuUncGop, KhauTruCongNoKhach,
   requireAuth, getAccessUser, orderScope, buildOrderFilter, ghiLichSu: writeOrderAudit
 }));
+app.use('/api/doi-soat-ncc', requireAuth, requireAdmin, yeuCauCongCu('doi-soat-ncc'), require('./routes/doi-soat-ncc')({
+  DonHang, SupplierPayment, buildOrderFilter, hoTroNhieuSanPham,
+  layDonGiaPhiTokenIca, taoBieuThucTokenTamGiu, orderMoneyExpression, writeOrderAudit
+}));
 
 app.post('/api/orders/unc/doc-ai', requireAuth, async (req, res) => {
   try {
@@ -3013,11 +3029,28 @@ app.patch('/api/orders/:id/cong-no-chi-tiet', requireAuth, requirePermission('ma
     if (coThayDoiDaThu && ['chiTietSanPham.thanhToanKhach', 'KH Thanh Toán'].some(cot => cotAn.includes(cot))) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền sửa số đã thu theo sản phẩm.' });
     }
-    const ngayMacDinh = req.body?.ngayThanhToan ? String(req.body.ngayThanhToan).trim() : ngayHienTaiVietNam().toISOString().slice(0, 10);
+    const capNhatNgayTrucTiep = req.body?.capNhatNgayThanhToan === true;
+    if (capNhatNgayTrucTiep && cotAn.includes('Ngày KH thanh toán')) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền sửa ngày khách thanh toán.' });
+    }
+    const ngayYeuCau = req.body?.ngayThanhToan !== undefined && req.body?.ngayThanhToan !== null ? String(req.body.ngayThanhToan).trim() : '';
+    if (ngayYeuCau && !kiemTraNgay(ngayYeuCau)) return res.status(400).json({ success: false, message: 'Ngày thanh toán không hợp lệ.' });
+    const ngayMacDinh = ngayYeuCau || ngayHienTaiVietNam().toISOString().slice(0, 10);
     if (!kiemTraNgay(ngayMacDinh)) return res.status(400).json({ success: false, message: 'Ngày thanh toán không hợp lệ.' });
+    const dinhDangNgayDon = iso => {
+      const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+    };
+    const layNgayMoiNhat = ds => {
+      let max = '';
+      (ds || []).forEach(d => (d?.thanhToanKhach || []).forEach(l => {
+        if (kiemTraNgay(l?.ngay) && l.ngay > max) max = l.ngay;
+      }));
+      return dinhDangNgayDon(max);
+    };
 
     const boLoc = { ...buildOrderFilter({}, { scopeUser: user }), _id: req.params.id };
-    const don = await DonHang.findOne(boLoc).select({ chiTietSanPham: 1, phieuUnc: 1, lockedAt: 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1 }).lean();
+    const don = await DonHang.findOne(boLoc).select({ chiTietSanPham: 1, phieuUnc: 1, lockedAt: 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1, 'Ngày KH thanh toán': 1 }).lean();
     if (!don) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
     if (don.lockedAt && user.roleId?.name !== 'Admin' && !user.roleId?.permissions?.includes('manage_financials')) {
       return res.status(423).json({ success: false, message: 'Đơn hàng đã khóa, cần quyền quản lý để chỉnh sửa.' });
@@ -3065,7 +3098,7 @@ app.patch('/api/orders/:id/cong-no-chi-tiet', requireAuth, requirePermission('ma
       return res.status(400).json({ success: false, message: loi.message });
     }
     const phienBan = [boLoc, { chiTietSanPham: don.chiTietSanPham }];
-    for (const truong of ['phieuUnc', 'lockedAt', 'Thực Thu', 'KH Thanh Toán', 'Còn lại']) {
+    for (const truong of ['phieuUnc', 'lockedAt', 'Thực Thu', 'KH Thanh Toán', 'Còn lại', 'Ngày KH thanh toán']) {
       phienBan.push(don[truong] === undefined ? { [truong]: { $exists: false } } : { [truong]: don[truong] });
     }
     const capNhat = {
@@ -3074,8 +3107,15 @@ app.patch('/api/orders/:id/cong-no-chi-tiet', requireAuth, requirePermission('ma
       'KH Thanh Toán': tongMoi.khachDaThanhToan,
       'Còn lại': Math.max(0, tongMoi.phaiThuKhach - tongMoi.khachDaThanhToan)
     };
+    if (capNhatNgayTrucTiep) {
+      if (ngayYeuCau) capNhat['Ngày KH thanh toán'] = dinhDangNgayDon(ngayYeuCau);
+      else if (coThayDoiDaThu) capNhat['Ngày KH thanh toán'] = layNgayMoiNhat(chiTiet);
+      else capNhat['Ngày KH thanh toán'] = '';
+    } else if (coThayDoiDaThu) {
+      capNhat['Ngày KH thanh toán'] = layNgayMoiNhat(chiTiet);
+    }
     const daLuu = await DonHang.findOneAndUpdate({ $and: phienBan }, { $set: capNhat }, { new: true })
-      .select({ 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1 }).lean();
+      .select({ chiTietSanPham: 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1, 'Ngày KH thanh toán': 1 }).lean();
     if (!daLuu) return res.status(409).json({ success: false, message: 'Đơn hàng đã thay đổi. Vui lòng tải lại và thử lại.' });
     try {
       const thayDoi = [];
@@ -3088,12 +3128,22 @@ app.patch('/api/orders/:id/cong-no-chi-tiet', requireAuth, requirePermission('ma
           thayDoi.push({ field: `chiTietSanPham.${dong.maDong}.thanhToanKhach`, from: yeuCau.daThuCu, to: yeuCau.daThuKhach });
         }
       });
+      if (capNhatNgayTrucTiep && (don['Ngày KH thanh toán'] || '') !== capNhat['Ngày KH thanh toán']) {
+        thayDoi.push({ field: 'Ngày KH thanh toán', from: don['Ngày KH thanh toán'] || '', to: capNhat['Ngày KH thanh toán'] });
+      }
       if (thayDoi.length) await writeOrderAudit(don._id, req, 'UPDATE', thayDoi, 'Cập nhật thực thu và đã thu theo sản phẩm từ Công nợ khách hàng');
     } catch (loi) {
       console.error('Đã lưu công nợ chi tiết nhưng không ghi được lịch sử:', loi.message);
       return res.status(500).json({ success: false, message: 'Đã lưu công nợ chi tiết nhưng không ghi được lịch sử. Vui lòng kiểm tra lại đơn hàng.' });
     }
-    return res.json({ success: true, data: sanitizeOrderForUser({ _id: daLuu._id, 'Thực Thu': daLuu['Thực Thu'], 'KH Thanh Toán': daLuu['KH Thanh Toán'], 'Còn lại': daLuu['Còn lại'] }, user) });
+    return res.json({ success: true, data: sanitizeOrderForUser({
+      _id: daLuu._id,
+      chiTietSanPham: daLuu.chiTietSanPham,
+      'Thực Thu': daLuu['Thực Thu'],
+      'KH Thanh Toán': daLuu['KH Thanh Toán'],
+      'Còn lại': daLuu['Còn lại'],
+      'Ngày KH thanh toán': daLuu['Ngày KH thanh toán']
+    }, user) });
   } catch (loi) {
     console.error('Lỗi cập nhật công nợ theo sản phẩm:', loi.message);
     return res.status(500).json({ success: false, message: 'Không thể cập nhật thực thu và đã thu theo sản phẩm.' });
@@ -3112,7 +3162,7 @@ app.post('/api/orders/:id/thanh-toan-san-pham', requireAuth, requirePermission('
     }
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
     const boLoc = { ...buildOrderFilter({}, { scopeUser: user }), _id: req.params.id };
-    const don = await DonHang.findOne(boLoc).select({ chiTietSanPham: 1, phieuUnc: 1, lockedAt: 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1 }).lean();
+    const don = await DonHang.findOne(boLoc).select({ chiTietSanPham: 1, phieuUnc: 1, lockedAt: 1, 'Thực Thu': 1, 'KH Thanh Toán': 1, 'Còn lại': 1, 'Ngày KH thanh toán': 1 }).lean();
     if (!don) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
     if (don.lockedAt && user.roleId?.name !== 'Admin' && !user.roleId?.permissions?.includes('manage_financials')) return res.status(423).json({ success: false, message: 'Đơn hàng đã khóa, cần quyền quản lý để chỉnh sửa.' });
     const xem = locChiTietSanPhamTheoQuyen(don, user).chiTietSanPham;
@@ -3135,12 +3185,25 @@ app.post('/api/orders/:id/thanh-toan-san-pham', requireAuth, requirePermission('
     if (!Number.isSafeInteger(don['KH Thanh Toán']) || don['KH Thanh Toán'] !== tongCu.khachDaThanhToan) {
       return res.status(409).json({ success: false, message: 'Thanh toán tổng không khớp chi tiết. Vui lòng kiểm tra đơn trước khi ghi nhận.' });
     }
+    const layNgayMoiNhat = ds => {
+      let max = '';
+      (ds || []).forEach(d => (d?.thanhToanKhach || []).forEach(l => {
+        if (kiemTraNgay(l?.ngay) && l.ngay > max) max = l.ngay;
+      }));
+      const m = max.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+    };
     const phienBan = [boLoc, { chiTietSanPham: don.chiTietSanPham }];
-    for (const truong of ['phieuUnc', 'lockedAt', 'Thực Thu', 'KH Thanh Toán', 'Còn lại']) {
+    for (const truong of ['phieuUnc', 'lockedAt', 'Thực Thu', 'KH Thanh Toán', 'Còn lại', 'Ngày KH thanh toán']) {
       phienBan.push(don[truong] === undefined ? { [truong]: { $exists: false } } : { [truong]: don[truong] });
     }
-    const capNhat = { chiTietSanPham: chiTiet, 'KH Thanh Toán': tongMoi.khachDaThanhToan, 'Còn lại': Math.max(0, tongMoi.phaiThuKhach - tongMoi.khachDaThanhToan) };
-    const luu = await DonHang.findOneAndUpdate({ $and: phienBan }, { $set: capNhat }, { new: true }).select({ chiTietSanPham: 1, 'KH Thanh Toán': 1, 'Còn lại': 1 }).lean();
+    const capNhat = {
+      chiTietSanPham: chiTiet,
+      'KH Thanh Toán': tongMoi.khachDaThanhToan,
+      'Còn lại': Math.max(0, tongMoi.phaiThuKhach - tongMoi.khachDaThanhToan),
+      'Ngày KH thanh toán': layNgayMoiNhat(chiTiet)
+    };
+    const luu = await DonHang.findOneAndUpdate({ $and: phienBan }, { $set: capNhat }, { new: true }).select({ chiTietSanPham: 1, 'KH Thanh Toán': 1, 'Còn lại': 1, 'Ngày KH thanh toán': 1 }).lean();
     if (!luu) return res.status(409).json({ success: false, message: 'Đơn hoặc phiếu UNC đã thay đổi. Vui lòng tải lại đơn.' });
     try {
       await writeOrderAudit(don._id, req, 'UPDATE', [{ field: `chiTietSanPham.${maDong}.thanhToanKhach`, from: '', to: `${ngay}: ${soTien}` }], 'Ghi nhận trực tiếp thanh toán khách theo sản phẩm');
@@ -3872,10 +3935,21 @@ app.get('/api/payments/counts', requireAuth, requirePermission('view_internal_fi
 });
 async function sendPaymentImage(Model, req, res) {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã phiếu không hợp lệ.' });
+    }
     const payment = await Model.findById(req.params.id, 'imageData').lean();
     const tep = payment?.imageData ? await docTepNang(payment.imageData) : null;
     if (!tep?.buffer) return res.status(404).json({ success: false, message: 'Phiếu chưa có hình ảnh.' });
-    res.set('Content-Type', tep.mimeType || 'image/jpeg').send(tep.buffer);
+    const resolvedMime = String(tep.mimeType || '').split(';')[0].trim().toLowerCase();
+    res.set('X-Content-Type-Options', 'nosniff');
+    if (SAFE_INLINE_MIMES.has(resolvedMime)) {
+      res.set('Content-Security-Policy', resolvedMime === 'application/pdf' ? "default-src 'none'; object-src 'self'; frame-ancestors 'self'" : "default-src 'none'; sandbox");
+      return res.set('Content-Type', resolvedMime).send(tep.buffer);
+    }
+    res.set('Content-Disposition', 'attachment');
+    res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    return res.set('Content-Type', 'application/octet-stream').send(tep.buffer);
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -5071,12 +5145,17 @@ app.get('/api/invoice/status', requireAuth, requirePermission('view_orders'), as
   try {
     const mbMat = String(req.query.MBMat || '').trim();
     if (!mbMat) return res.status(400).json({ success: false, message: 'Thiếu mã MBMat/GuideId để tra cứu hóa đơn' });
+    const accessUser = await getAccessUser(req);
+    if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
+    const order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { 'SmartSign MBMat': mbMat }] }).select({ _id: 1 }).lean();
+    if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng thuộc phạm vi truy cập.' });
 
     const accessToken = await getSmartSignToken();
 
     const invoiceResponse = await axios.get('https://apiehd.smartsign.com.vn/api/HDon/GetInvoiceInfo', {
       params: { MBMat: mbMat },
-      headers: { Authorization: `Token ${accessToken}` }
+      headers: { Authorization: `Token ${accessToken}` },
+      timeout: 20000
     });
     res.json({ success: true, data: invoiceResponse.data });
   } catch (error) {
@@ -5161,23 +5240,21 @@ app.post('/api/invoice/pdf-draft', requireAuth, requirePermission('view_orders')
     const invoicePayload = req.body.invoicePayload;
     const orderId = String(req.body.orderId || '').trim();
     if (!invoicePayload?.TTChung?.MBMat) return res.status(400).json({ success: false, message: 'Thiếu dữ liệu hóa đơn để tạo PDF.' });
-    let order = null;
-    if (orderId) {
-      if (!mongoose.Types.ObjectId.isValid(orderId)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
-      const accessUser = await getAccessUser(req);
-      if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
-      order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }] }).select({ _id: 1, 'SmartSign MBMat': 1 }).lean();
-      if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
-      if (String(order['SmartSign MBMat'] || '') !== String(invoicePayload.TTChung.MBMat)) return res.status(409).json({ success: false, message: 'Mã hóa đơn không khớp với đơn hàng.' });
-    }
+    if (!orderId || !mongoose.Types.ObjectId.isValid(orderId)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
+    const accessUser = await getAccessUser(req);
+    if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
+    const order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }] }).select({ _id: 1, 'SmartSign MBMat': 1 }).lean();
+    if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
+    if (String(order['SmartSign MBMat'] || '') !== String(invoicePayload.TTChung.MBMat)) return res.status(409).json({ success: false, message: 'Mã hóa đơn không khớp với đơn hàng.' });
     const accessToken = await getSmartSignToken();
 
     const pdfResponse = await axios.post('https://apiehd.smartsign.com.vn/api/HDon/GetPDFDraft', invoicePayload, {
       headers: { Authorization: `Token ${accessToken}`, 'Content-Type': 'application/json' },
-      responseType: 'arraybuffer'
+      responseType: 'arraybuffer',
+      timeout: 20000
     });
     const pdfBuffer = Buffer.from(pdfResponse.data);
-    if (order) {
+    if (quyenMa(accessUser.roleId, 'manage_orders')) {
       let pdfFileRef = '';
       try {
         pdfFileRef = await luuTepNang({
@@ -5211,14 +5288,17 @@ app.get('/api/invoice/pdf', requireAuth, requirePermission('view_orders'), async
     const mbMat = String(req.query.MBMat || '').trim();
     const orderId = String(req.query.orderId || '').trim();
     if (!mbMat && !orderId) return res.status(400).json({ success: false, message: 'Thiếu mã đơn hàng hoặc MBMat để tải PDF.' });
+    const accessUser = await getAccessUser(req);
+    if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
     let order = null;
     if (orderId) {
       if (!mongoose.Types.ObjectId.isValid(orderId)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
-      const accessUser = await getAccessUser(req);
-      if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
       order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }] }).select({ _id: 1, 'Mã Đơn Hàng': 1, 'SmartSign MBMat': 1, 'SmartSign PDF Available': 1, 'SmartSign PDF Payload': 1, 'SmartSign PDF FileRef': 1 }).lean();
       if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
       if (mbMat && String(order['SmartSign MBMat'] || '') !== mbMat) return res.status(409).json({ success: false, message: 'MBMat không khớp với đơn hàng.' });
+    } else {
+      order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { 'SmartSign MBMat': mbMat }] }).select({ _id: 1, 'Mã Đơn Hàng': 1, 'SmartSign MBMat': 1, 'SmartSign PDF Available': 1, 'SmartSign PDF Payload': 1, 'SmartSign PDF FileRef': 1 }).lean();
+      if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
     }
     if (order?.['SmartSign PDF FileRef'] && req.query.refresh !== '1') {
       try {

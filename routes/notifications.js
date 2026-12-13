@@ -1,10 +1,39 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Notification = require('../models/Notification');
 const DangKyThongBaoDay = require('../models/DangKyThongBaoDay');
 const { requirePermission } = require('../middleware/auth');
 const { coCauHinhDay, layKhoaCongKhai, guiThongBaoMoiChoTatCa } = require('../services/thongBaoDay');
 
 const router = express.Router();
+const PUSH_ALLOWED_HOSTS = new Set(['fcm.googleapis.com', 'android.googleapis.com', 'web.push.apple.com']);
+const PUSH_ALLOWED_SUFFIXES = ['.push.services.mozilla.com', '.notify.windows.com', '.push.apple.com', '.push.samsungosp.com'];
+const NOTIFICATION_ALLOWED_FIELDS = ['title', 'announcer', 'content', 'priority', 'isPublished', 'showOnBanner', 'attachmentName', 'attachmentData'];
+
+function laEndpointPushHopLe(endpoint) {
+  try {
+    const parsed = new URL(String(endpoint || '').trim());
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    return PUSH_ALLOWED_HOSTS.has(host) || PUSH_ALLOWED_SUFFIXES.some(suffix => host.endsWith(suffix));
+  } catch (_) {
+    return false;
+  }
+}
+
+function locDuLieuThongBao(body) {
+  const payload = {};
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return payload;
+  NOTIFICATION_ALLOWED_FIELDS.forEach(field => {
+    if (!Object.prototype.hasOwnProperty.call(body, field)) return;
+    if (field === 'isPublished' || field === 'showOnBanner') {
+      payload[field] = Boolean(body[field]);
+    } else if (typeof body[field] === 'string' || typeof body[field] === 'number') {
+      payload[field] = String(body[field]);
+    }
+  });
+  return payload;
+}
 
 router.get('/push-config', requirePermission('view_notifications'), (req, res) => {
   res.json({
@@ -21,7 +50,7 @@ router.post('/push-subscribe', requirePermission('view_notifications'), async (r
     const endpoint = String(req.body?.endpoint || '').trim();
     const p256dh = String(req.body?.keys?.p256dh || '').trim();
     const auth = String(req.body?.keys?.auth || '').trim();
-    if (!endpoint.startsWith('https://') || endpoint.length > 2000 || !p256dh || !auth) {
+    if (!laEndpointPushHopLe(endpoint) || endpoint.length > 2000 || !p256dh || !auth) {
       return res.status(400).json({ success: false, message: 'Thông tin đăng ký thông báo đẩy không hợp lệ.' });
     }
     const userAgent = String(req.headers['user-agent'] || '').slice(0, 300);
@@ -100,10 +129,10 @@ router.get('/', requirePermission('view_notifications'), async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 });
-router.get('/detail/:id', requirePermission('view_notifications'), async (req, res) => { try { const data = await Notification.findById(req.params.id).lean(); if (!data) return res.status(404).json({ success: false, message: 'Not found' }); res.json({ success: true, data }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
+router.get('/detail/:id', requirePermission('view_notifications'), async (req, res) => { try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã thông báo không hợp lệ.' }); const data = await Notification.findById(req.params.id).lean(); if (!data) return res.status(404).json({ success: false, message: 'Not found' }); res.json({ success: true, data }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
 router.post('/create', requirePermission('manage_notifications'), async (req, res) => {
   try {
-    const doc = await Notification.create(req.body);
+    const doc = await Notification.create(locDuLieuThongBao(req.body));
     if (doc.isPublished !== false) {
       guiThongBaoMoiChoTatCa(doc).catch(err => console.error('Lỗi gửi push thông báo:', err.message));
     }
@@ -117,8 +146,10 @@ router.post('/create', requirePermission('manage_notifications'), async (req, re
 });
 router.put('/update/:id', requirePermission('manage_notifications'), async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã thông báo không hợp lệ.' });
     const truoc = await Notification.findById(req.params.id).select('isPublished').lean();
-    const data = await Notification.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true, select: '-content -attachmentData', lean: true });
+    const updates = locDuLieuThongBao(req.body);
+    const data = await Notification.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true, runValidators: true, select: '-content -attachmentData', lean: true });
     if (!data) return res.status(404).json({ success: false, message: 'Không tìm thấy thông báo' });
     if (truoc && truoc.isPublished === false && data.isPublished === true) {
       guiThongBaoMoiChoTatCa(data).catch(err => console.error('Lỗi gửi push thông báo:', err.message));
@@ -128,6 +159,6 @@ router.put('/update/:id', requirePermission('manage_notifications'), async (req,
     res.status(400).json({ success: false, message: error.message });
   }
 });
-router.delete('/delete/:id', requirePermission('manage_notifications'), async (req, res) => { try { await Notification.findByIdAndDelete(req.params.id); res.json({ success: true }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
+router.delete('/delete/:id', requirePermission('manage_notifications'), async (req, res) => { try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã thông báo không hợp lệ.' }); await Notification.findByIdAndDelete(req.params.id); res.json({ success: true }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
 
 module.exports = router;

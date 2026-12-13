@@ -1,8 +1,23 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Employee = require('../models/Employee');
 const User = require('../models/User');
 const { requireAuth, requirePermission } = require('../middleware/auth');
 const router = express.Router();
+const EMPLOYEE_ALLOWED_FIELDS = ['name', 'phone', 'email', 'department', 'bankAccount', 'birthDate', 'avatar', 'isActive'];
+function locDuLieuNhanVien(body) {
+  const payload = {};
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return payload;
+  EMPLOYEE_ALLOWED_FIELDS.forEach(field => {
+    if (!Object.prototype.hasOwnProperty.call(body, field)) return;
+    if (field === 'isActive') {
+      payload.isActive = body.isActive !== false;
+    } else if (typeof body[field] === 'string' || typeof body[field] === 'number') {
+      payload[field] = String(body[field]).trim();
+    }
+  });
+  return payload;
+}
 router.get('/', requireAuth, requirePermission('view_employees'), async (req, res) => {
   try {
     const page = Math.max(1, Math.min(100000, parseInt(req.query.page, 10) || 1));
@@ -74,7 +89,7 @@ router.patch('/me/profile', requireAuth, async (req, res) => {
     res.status(status).json({ success: false, message: error.message });
   }
 });
-router.post('/create', requireAuth, requirePermission('manage_employees'), async (req, res) => { try { res.status(201).json({ success: true, data: await Employee.create(req.body) }); } catch (error) { res.status(400).json({ success: false, message: error.message }); } });
-router.put('/update/:id', requireAuth, requirePermission('manage_employees'), async (req, res) => { try { res.json({ success: true, data: await Employee.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true }) }); } catch (error) { res.status(400).json({ success: false, message: error.message }); } });
-router.delete('/delete/:id', requireAuth, requirePermission('manage_employees'), async (req, res) => { try { const employee = await Employee.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true }); if (!employee) return res.status(404).json({ success: false, message: 'Không tìm thấy nhân viên.' }); res.json({ success: true, data: employee }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
+router.post('/create', requireAuth, requirePermission('manage_employees'), async (req, res) => { try { const data = locDuLieuNhanVien(req.body); res.status(201).json({ success: true, data: await Employee.create(data) }); } catch (error) { res.status(400).json({ success: false, message: error.message }); } });
+router.put('/update/:id', requireAuth, requirePermission('manage_employees'), async (req, res) => { try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã nhân viên không hợp lệ.' }); const updates = locDuLieuNhanVien(req.body); const employee = await Employee.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true, runValidators: true }); if (!employee) return res.status(404).json({ success: false, message: 'Không tìm thấy nhân viên.' }); res.json({ success: true, data: employee }); } catch (error) { res.status(400).json({ success: false, message: error.message }); } });
+router.delete('/delete/:id', requireAuth, requirePermission('manage_employees'), async (req, res) => { try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã nhân viên không hợp lệ.' }); const employee = await Employee.findByIdAndUpdate(req.params.id, { $set: { isActive: false } }, { new: true }); if (!employee) return res.status(404).json({ success: false, message: 'Không tìm thấy nhân viên.' }); res.json({ success: true, data: employee }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
 module.exports = router;

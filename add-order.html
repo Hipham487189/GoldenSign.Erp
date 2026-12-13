@@ -1289,6 +1289,45 @@ body:not(.light-mode) #new_tinhTrang.status-soan-ho-so {
       capNhatMauHinhThucThanhToan();
       capNhatCheDoXemThuSanPham();
       await Promise.all([loadNextOrderCode(), taiNhanVienDangNhap(), loadProductTypes(), taiHinhThucThanhToan()]);
+      apDungThongTinDoiSoatNcc();
+    }
+
+    function apDungThongTinDoiSoatNcc() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('from') !== 'doi-soat-ncc') return;
+
+      const mst = String(params.get('mst') || '').trim();
+      const congTy = String(params.get('congTy') || '').trim();
+      const ngay = String(params.get('ngay') || '').trim();
+      const ncc = String(params.get('ncc') || '').trim();
+      const goiNcc = String(params.get('goiNcc') || '').trim();
+      const hinhThucNcc = String(params.get('hinhThucNcc') || '').trim();
+      const soTienNcc = String(params.get('soTienNcc') || '').trim();
+      const maPhien = String(params.get('maPhien') || '').trim();
+
+      if (mst) document.getElementById('new_mst').value = mst;
+      if (congTy) document.getElementById('new_congTy').value = congTy;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ngay)) {
+        const [y, m, d] = ngay.split('-');
+        document.getElementById('new_ngayDK').value = `${d}/${m}/${y}`;
+      }
+      const noteEl = document.getElementById('new_ghiChu');
+      if (noteEl && maPhien) {
+        noteEl.value = `Bổ sung từ đối soát NCC ${maPhien}${goiNcc ? ` (${goiNcc})` : ''}`;
+      }
+
+      const statusEl = document.getElementById('formLoadStatus');
+      if (statusEl) {
+        statusEl.style.padding = '0.75rem 1rem';
+        statusEl.style.borderRadius = '10px';
+        statusEl.style.border = '1px solid rgba(56, 189, 248, 0.4)';
+        statusEl.style.background = 'rgba(14, 165, 233, 0.12)';
+        statusEl.style.marginBottom = '0.9rem';
+        statusEl.textContent = `Đang thêm đơn từ Đối Soát NCC${maPhien ? ` (${maPhien})` : ''}: NCC ${ncc || '--'} · Gói NCC: ${goiNcc || '--'}${hinhThucNcc ? ` · Hình thức: ${hinhThucNcc}` : ''}${soTienNcc ? ` · Số tiền NCC: ${Number(soTienNcc).toLocaleString('vi-VN')} đ` : ''}. Hãy bấm "Tra" MST và chọn đúng gói sản phẩm trên hệ thống.`;
+      }
+      if (mst && typeof lookupMST === 'function') {
+        lookupMST();
+      }
     }
 
     function capNhatMauTinhTrang() {

@@ -63,6 +63,12 @@
         moTa: 'Theo dõi số nợ cũ Công Ty Khánh Linh theo dòng thời gian dọc và cập nhật từng đợt chuyển khoản kèm ảnh chụp.',
         duocPhep: Boolean(options.canTrackKlOldDebt), layHanhDong: () => options.onTrackKlOldDebt
       },
+      ...(options.canDoiSoatNcc ? [{
+        ma: 'doi-soat-ncc', ten: 'Đối Soát NCC', nhom: 'tai-chinh', tenNhom: 'Tài chính & Lương',
+        icon: 'fa-scale-balanced', mau: 'tim', nhan: 'Admin · NCC', nut: 'Mở đối soát',
+        moTa: 'Nạp file đối soát từng NCC (.xlsx/.csv), đối chiếu 4 tab với đơn hàng GSDATA và xử lý chênh lệch.',
+        duocPhep: true, layHanhDong: () => options.onDoiSoatNcc
+      }] : []),
       {
         ma: 'huan-luyen-goku', ten: 'Huấn Luyện Goku', nhom: 'du-lieu', tenNhom: 'Dữ liệu',
         icon: 'fa-graduation-cap', mau: 'vang', nhan: 'AI Goku', nut: 'Mở huấn luyện',

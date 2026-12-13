@@ -20,9 +20,18 @@ const docGioiHan = req => {
   return limit;
 };
 const locTuKhoa = value => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const SAFE_INLINE_MIMES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const kiemTraTepUnc = value => {
   if (!value) return;
-  const phanBase64 = String(value).split(',')[1] || '';
+  const raw = String(value).trim();
+  const match = /^data:([^;,]+);base64,/i.exec(raw);
+  const mime = match ? match[1].trim().toLowerCase() : '';
+  if (!match || !SAFE_INLINE_MIMES.has(mime)) {
+    const loi = new Error('Chứng từ UNC chỉ hỗ trợ tệp ảnh (PNG, JPG, WEBP, GIF) hoặc PDF.');
+    loi.statusCode = 400;
+    throw loi;
+  }
+  const phanBase64 = raw.split(',')[1] || '';
   if (phanBase64.length > Math.ceil(3 * 1024 * 1024 * 4 / 3)) {
     const loi = new Error('Chứng từ UNC tối đa 3 MB.');
     loi.statusCode = 400;
@@ -191,8 +200,18 @@ router.get('/imports/:id/unc-file', requirePermission('view_internal_finance'), 
     if (!giaoDich?.tepUnc) return res.status(404).json({ success: false, message: 'Phiếu nhập này chưa có chứng từ UNC.' });
     const tep = await docTepNang(giaoDich.tepUnc);
     if (!tep) return res.status(404).json({ success: false, message: 'Không thể đọc chứng từ UNC đã lưu.' });
-    res.type(tep.mimeType);
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(tep.fileName || 'phieu-unc')}"`);
+    const resolvedMime = String(tep.mimeType || '').split(';')[0].trim().toLowerCase();
+    const safeFileName = encodeURIComponent(tep.fileName || 'phieu-unc');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (SAFE_INLINE_MIMES.has(resolvedMime)) {
+      res.type(resolvedMime);
+      res.setHeader('Content-Disposition', `inline; filename="${safeFileName}"`);
+      res.setHeader('Content-Security-Policy', resolvedMime === 'application/pdf' ? "default-src 'none'; object-src 'self'; frame-ancestors 'self'" : "default-src 'none'; sandbox");
+    } else {
+      res.type('application/octet-stream');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFileName}"`);
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    }
     return res.send(tep.buffer);
   } catch (error) {
     console.error('Lỗi đọc chứng từ UNC token:', error.message);

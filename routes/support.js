@@ -13,6 +13,12 @@ const GIOI_HAN_TRANG = 100;
 const GIOI_HAN_TEp_CHIA_SE = 20;
 const GIOI_HAN_TEP_EMAIL = 10;
 const GIOI_HAN_TONG_EMAIL_BYTES = 15 * 1024 * 1024;
+const SAFE_INLINE_MIMES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const BLOCKED_UPLOAD_MIMES = new Set(['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/javascript', 'application/javascript', 'application/x-javascript']);
+
+function chuanHoaMime(value) {
+  return String(value || '').split(';')[0].trim().toLowerCase();
+}
 
 function taoChuKyChiaSe(fileId, expMs) {
   return crypto
@@ -298,12 +304,18 @@ router.post('/files', requirePermission('support:create'), async (req, res) => {
     const name = String(req.body.name || '').trim();
     const fileData = String(req.body.fileData || '');
     if (!name || !fileData) return res.status(400).json({ success: false, message: 'Thiếu tên tệp hoặc nội dung tệp.' });
-    if (!/^data:[^;]+;base64,/.test(fileData)) return res.status(400).json({ success: false, message: 'Định dạng tệp không hợp lệ.' });
+    const dataMatch = fileData.match(/^data:([^;,]+);base64,/i);
+    if (!dataMatch) return res.status(400).json({ success: false, message: 'Định dạng tệp không hợp lệ.' });
+    const dataMime = chuanHoaMime(dataMatch[1]);
+    const bodyMime = chuanHoaMime(req.body.mimeType);
+    if (BLOCKED_UPLOAD_MIMES.has(dataMime) || BLOCKED_UPLOAD_MIMES.has(bodyMime) || /\.(html?|xhtml|svg|m?js)$/i.test(name)) {
+      return res.status(400).json({ success: false, message: 'Loại tệp này không được phép tải lên vì lý do bảo mật.' });
+    }
     const folderId = req.body.folderId && req.body.folderId !== 'none' && req.body.folderId !== 'all' ? req.body.folderId : null;
     const file = await SupportFile.create({
       folderId,
       name,
-      mimeType: String(req.body.mimeType || 'application/octet-stream'),
+      mimeType: bodyMime || dataMime || 'application/octet-stream',
       size: Number(req.body.size || 0),
       fileData,
       description: String(req.body.description || '').trim(),
@@ -497,9 +509,19 @@ async function taiTepCongKhai(req, res) {
 
     const safeName = dinhDangTenTepAnToan(file.name);
     const encodedName = encodeURIComponent(safeName);
-    res.setHeader('Content-Type', file.mimeType || parsed.mimeType || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `inline; filename="${safeName.replace(/[^\x20-\x7E]/g, '_')}"; filename*=UTF-8''${encodedName}`);
+    const asciiName = safeName.replace(/[^\x20-\x7E]/g, '_');
+    const resolvedMime = chuanHoaMime(parsed.mimeType || file.mimeType) || 'application/octet-stream';
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, max-age=300');
+    if (SAFE_INLINE_MIMES.has(resolvedMime)) {
+      res.setHeader('Content-Type', resolvedMime);
+      res.setHeader('Content-Disposition', `inline; filename="${asciiName}"; filename*=UTF-8''${encodedName}`);
+      res.setHeader('Content-Security-Policy', resolvedMime === 'application/pdf' ? "default-src 'none'; object-src 'self'; frame-ancestors 'self'" : "default-src 'none'; sandbox");
+    } else {
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Disposition', `attachment; filename="${asciiName}"; filename*=UTF-8''${encodedName}`);
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    }
     return res.send(parsed.buffer);
   } catch (error) {
     return res.status(500).send('Không thể tải tài liệu.');

@@ -17,7 +17,8 @@ function chuanHoaDienThoai(value) {
 }
 
 function bamMa(code) {
-  const khoa = process.env.PASSWORD_RESET_SECRET || process.env.JWT_SECRET || 'datags-development-secret-change-me';
+  const khoa = process.env.PASSWORD_RESET_SECRET || process.env.JWT_SECRET;
+  if (!khoa) throw loi('Thiếu cấu hình khóa bảo mật.', 500);
   return crypto.createHmac('sha256', khoa).update(String(code)).digest('hex');
 }
 
@@ -33,7 +34,7 @@ async function timTaiKhoan(identifier) {
     nhanVien = await Employee.findOne({ email: new RegExp(`^${anToan}$`, 'i') }).lean();
   } else {
     const dienThoai = chuanHoaDienThoai(giaTri);
-    if (dienThoai) {
+    if (dienThoai && dienThoai.length >= 7 && dienThoai.length <= 20) {
       const mau = dienThoai.split('').join('[^0-9]*');
       nhanVien = await Employee.findOne({ phone: new RegExp(`^${mau}$`) }).lean();
     }
@@ -120,6 +121,7 @@ async function datLaiMatKhau({ identifier, code, newPassword }) {
   taiKhoan.yeuCauKhoiPhucLuc = undefined;
   taiKhoan.soLanSaiKhoiPhuc = 0;
   await taiKhoan.save();
+  return taiKhoan._id;
 }
 
 module.exports = { datLaiMatKhau, yeuCauMa };
