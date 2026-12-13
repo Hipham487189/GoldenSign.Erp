@@ -2256,6 +2256,63 @@ app.get('/api/orders/ncc-debts/details', requirePermission('view_debts'), async 
   }
 });
 
+app.get('/api/orders/ncc-debts/payments', requirePermission('view_debts'), async (req, res) => {
+  try {
+    const rawNccs = String(req.query.nccs || '').trim();
+    const rawNcc = String(req.query.ncc || '').trim();
+    const danhSachNcc = rawNccs
+      ? [...new Set(rawNccs.split('||').map(s => s.trim()).filter(Boolean))].slice(0, 30)
+      : (rawNcc ? [rawNcc] : []);
+    if (!danhSachNcc.length) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chọn nhà cung cấp.' });
+    }
+    let boLocThanhToan;
+    try {
+      boLocThanhToan = taoBoLocThanhToanNcc(req.query);
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+    const skip = (page - 1) * limit;
+    const filter = {
+      ...boLocThanhToan,
+      supplier: danhSachNcc.length === 1 ? danhSachNcc[0] : { $in: danhSachNcc }
+    };
+    const [total, [tongAgg], rows] = await Promise.all([
+      SupplierPayment.countDocuments(filter),
+      SupplierPayment.aggregate([
+        { $match: filter },
+        { $group: { _id: null, totalAmount: { $sum: '$amount' } } }
+      ]).option({ maxTimeMS: 15000 }),
+      SupplierPayment.find(filter)
+        .select('supplier amount paymentDate paymentPeriod employee enteredBy paymentMethod imageName note createdBy createdAt')
+        .sort({ paymentDate: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean()
+    ]);
+    const items = rows.map(item => ({
+      ...item,
+      hasImage: Boolean(item.imageName)
+    }));
+    res.json({
+      success: true,
+      data: {
+        items,
+        total,
+        totalAmount: Number(tongAgg?.totalAmount || 0),
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit))
+      }
+    });
+  } catch (error) {
+    console.error('Lỗi tải chi tiết phiếu thanh toán NCC:', error);
+    res.status(500).json({ success: false, message: error.message || 'Không thể tải danh sách phiếu thanh toán.' });
+  }
+});
+
 function taoTenSheetNcc(ncc, usedSheetNames) {
   const baseName = `DS - ${String(ncc || 'Khác').trim() || 'Khác'}`.replace(/[\\/?*\[\]:]/g, '_').slice(0, 31) || 'DS NCC';
   let sheetName = baseName;

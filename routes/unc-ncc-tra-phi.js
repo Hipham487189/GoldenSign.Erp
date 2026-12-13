@@ -165,6 +165,59 @@ router.patch('/:id/duyet', requireAdmin, async (req, res) => {
   }
 });
 
+router.put('/:id', requireAdmin, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã phiếu UNC không hợp lệ.' });
+    }
+    const supplier = String(req.body.supplier || '').trim().slice(0, 160);
+    const amount = Math.round(Number(req.body.amount || 0));
+    const paymentDate = String(req.body.paymentDate || '').trim();
+    const paymentPeriod = chuanHoaKyThanhToan(paymentDate, req.body.paymentPeriod);
+    if (!supplier || !/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(paymentDate) || !paymentPeriod || !Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập đầy đủ NCC, ngày (YYYY-MM-DD), kỳ và số tiền hợp lệ.' });
+    }
+
+    const updateData = {
+      supplier,
+      amount,
+      paymentDate,
+      paymentPeriod,
+      tenNganHang: String(req.body.tenNganHang || '').trim().slice(0, 160),
+      maGiaoDich: String(req.body.maGiaoDich || '').trim().slice(0, 160),
+      noiDung: String(req.body.noiDung || '').trim().slice(0, 500)
+    };
+
+    const rawImageData = String(req.body.imageData || '');
+    if (rawImageData) {
+      if (rawImageData.length > 8 * 1024 * 1024) {
+        return res.status(400).json({ success: false, message: 'Tệp UNC đính kèm không được vượt quá 8MB.' });
+      }
+      const imageName = String(req.body.imageName || '').trim().slice(0, 200);
+      updateData.imageData = await luuTepNang({
+        dataUrl: rawImageData,
+        fileName: imageName || `unc-ncc-traphi-${Date.now()}`,
+        prefix: 'unc-ncc-traphi'
+      });
+      if (imageName) updateData.imageName = imageName;
+    }
+
+    const updated = await UncNccTraPhi.findByIdAndUpdate(
+      req.params.id,
+      { $set: updateData },
+      { returnDocument: 'after', runValidators: true }
+    )
+      .select('supplier amount paymentDate paymentPeriod tenNganHang maGiaoDich noiDung imageName imageData trangThai nguoiGui nguoiDuyet ngayDuyet lyDoTuChoi createdAt')
+      .lean();
+
+    if (!updated) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu UNC.' });
+    const { imageData, ...rest } = updated;
+    res.json({ success: true, data: { ...rest, hasImage: Boolean(imageData) } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {

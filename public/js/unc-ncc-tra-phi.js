@@ -310,7 +310,7 @@
             <td><strong>${esc(item.supplier)}</strong></td>
             <td style="text-align:right;font-weight:700;color:var(--primary);">${Number(item.amount || 0).toLocaleString('vi-VN')} đ</td>
             <td>${esc(item.paymentDate || '--')}<small class="cell-sub">Kỳ ${esc(item.paymentPeriod || '--')}</small></td>
-            <td><div>${esc(item.imageName || '--')}</div>${ckMeta ? `<small class="cell-sub">${esc(ckMeta)}</small>` : ''}</td>
+            <td style="max-width:260px;overflow-wrap:anywhere;word-break:break-word;"><div>${esc(item.imageName || '--')}</div>${ckMeta ? `<small class="cell-sub">${esc(ckMeta)}</small>` : ''}</td>
             <td>${esc(item.nguoiGui || '--')}<small class="cell-sub">${item.createdAt ? new Date(item.createdAt).toLocaleString('vi-VN') : ''}</small></td>
             <td>
               <span class="status-badge ${cls}">${esc(item.trangThai)}</span>
@@ -320,6 +320,7 @@
             <td>
               <div class="unc-action-buttons">
                 ${item.hasImage ? `<button type="button" class="btn btn-secondary unc-action-btn" data-untp-view="${esc(item._id)}" title="Xem UNC"><i class="fa-solid fa-eye"></i></button>` : ''}
+                ${isAdmin() ? `<button type="button" class="btn btn-primary unc-action-btn" data-untp-edit="${esc(item._id)}" title="Chỉnh sửa (Admin)"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
                 ${canReview ? `<button type="button" class="btn btn-success unc-action-btn" data-untp-approve="${esc(item._id)}" title="Duyệt"><i class="fa-solid fa-check"></i></button>` : ''}
                 ${isAdmin() && item.trangThai === 'Chờ Duyệt' ? `<button type="button" class="btn btn-danger unc-action-btn" data-untp-reject="${esc(item._id)}" title="Từ chối"><i class="fa-solid fa-xmark"></i></button>` : ''}
               </div>
@@ -393,11 +394,150 @@
     container.querySelectorAll('[data-untp-view]').forEach(btn => {
       btn.addEventListener('click', () => xemTepUnc(btn.dataset.untpView));
     });
+    container.querySelectorAll('[data-untp-edit]').forEach(btn => {
+      btn.addEventListener('click', () => moModalChinhSua(btn.dataset.untpEdit, container, onSwitchOrderUnc));
+    });
     container.querySelectorAll('[data-untp-approve]').forEach(btn => {
       btn.addEventListener('click', () => duyetPhieu(btn.dataset.untpApprove, 'Đã Duyệt', container, onSwitchOrderUnc));
     });
     container.querySelectorAll('[data-untp-reject]').forEach(btn => {
       btn.addEventListener('click', () => duyetPhieu(btn.dataset.untpReject, 'Từ Chối', container, onSwitchOrderUnc));
+    });
+  }
+
+  function layDanhSachNccChoSelect(currentSupplier = '') {
+    const list = new Set();
+    const products = (typeof allProducts !== 'undefined' && Array.isArray(allProducts))
+      ? allProducts
+      : (Array.isArray(window.allProducts) ? window.allProducts : []);
+    products.forEach(p => {
+      const name = String(p?.NCC || '').trim();
+      if (name) list.add(name);
+    });
+    const standalone = document.getElementById('standalonePaymentSupplier');
+    if (standalone) {
+      Array.from(standalone.options || []).forEach(opt => {
+        const v = String(opt.value || '').trim();
+        if (v && !v.startsWith('__GROUP__:')) list.add(v);
+      });
+    }
+    (tabState.nccs || []).forEach(n => {
+      const v = String(n || '').trim();
+      if (v) list.add(v);
+    });
+    const cur = String(currentSupplier || '').trim();
+    if (cur) list.add(cur);
+    return [...list].sort((a, b) => a.localeCompare(b, 'vi'));
+  }
+
+  function moModalChinhSua(id, container, onSwitchOrderUnc) {
+    if (!isAdmin()) return thongBao('Chỉ Admin mới có quyền chỉnh sửa phiếu UNC NCC trả phí.', 'Không có quyền');
+    const item = tabState.items.find(it => String(it._id) === String(id));
+    if (!item) return thongBao('Không tìm thấy thông tin phiếu UNC.', 'Lỗi');
+
+    document.getElementById('untpEditModal')?.remove();
+    const suppliers = layDanhSachNccChoSelect(item.supplier);
+    const nccOptions = suppliers
+      .map(s => `<option value="${esc(s)}" ${s === item.supplier ? 'selected' : ''}>${esc(s)}</option>`)
+      .join('');
+    const approvedNote = item.trangThai === 'Đã Duyệt'
+      ? '<div style="margin-bottom:10px;padding:8px 12px;border-radius:8px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:12.5px;"><i class="fa-solid fa-triangle-exclamation"></i> Phiếu <strong>đã duyệt</strong> — thay đổi NCC, Số tiền hoặc Kỳ ghi nhận sẽ tự động cập nhật lại bảng <strong>Công Nợ NCC</strong>.</div>'
+      : '';
+
+    document.body.insertAdjacentHTML('beforeend', `
+      <div class="modal active" id="untpEditModal" onclick="if(event.target===this)this.remove()" style="z-index:1200;">
+        <div class="modal-content" role="dialog" aria-modal="true" style="max-width:600px;width:95vw;">
+          <div class="modal-header">
+            <h3 style="margin:0;font-size:1rem;"><i class="fa-solid fa-pen-to-square"></i> Chỉnh sửa UNC NCC Trả Phí</h3>
+            <button type="button" class="btn btn-secondary" aria-label="Đóng" id="untpEditCloseBtn" style="padding:.25rem .6rem;"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div style="padding:.75rem 0;">
+            ${approvedNote}
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="untpEditSupplier">Nhà Cung Cấp *</label>
+                <select id="untpEditSupplier" class="form-select">${nccOptions}</select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="untpEditAmount">Số Tiền (VNĐ) *</label>
+                <input id="untpEditAmount" class="form-input" type="number" min="1" step="1" value="${Math.round(Number(item.amount || 0))}">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="untpEditDate">Ngày Thanh Toán *</label>
+                <input id="untpEditDate" class="form-input" type="date" value="${esc(item.paymentDate || '')}">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="untpEditPeriod">Kỳ Ghi Nhận (Năm - Tháng) *</label>
+                <input id="untpEditPeriod" class="form-input" type="month" value="${esc(item.paymentPeriod || '')}">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="untpEditBank">Ngân Hàng</label>
+                <input id="untpEditBank" class="form-input" maxlength="160" value="${esc(item.tenNganHang || '')}">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="untpEditTxCode">Mã Giao Dịch</label>
+                <input id="untpEditTxCode" class="form-input" maxlength="160" value="${esc(item.maGiaoDich || '')}">
+              </div>
+              <div class="form-group" style="grid-column:1 / -1;">
+                <label class="form-label" for="untpEditNote">Nội Dung UNC</label>
+                <textarea id="untpEditNote" class="form-input" rows="2" maxlength="500">${esc(item.noiDung || '')}</textarea>
+              </div>
+            </div>
+            <div id="untpEditError" style="display:none;color:#dc2626;font-size:13px;margin-top:6px;"></div>
+          </div>
+          <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:.5rem;">
+            <button type="button" class="btn btn-secondary" id="untpEditCancelBtn">Hủy</button>
+            <button type="button" class="btn btn-primary" id="untpEditSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Lưu thay đổi</button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const modal = document.getElementById('untpEditModal');
+    const closeModal = () => modal?.remove();
+    modal.querySelector('#untpEditCloseBtn')?.addEventListener('click', closeModal);
+    modal.querySelector('#untpEditCancelBtn')?.addEventListener('click', closeModal);
+    modal.querySelector('#untpEditDate')?.addEventListener('change', e => {
+      const p = modal.querySelector('#untpEditPeriod');
+      if (p && !p.value && e.target.value) p.value = e.target.value.slice(0, 7);
+    });
+    modal.querySelector('#untpEditSaveBtn')?.addEventListener('click', async () => {
+      const btn = modal.querySelector('#untpEditSaveBtn');
+      const errEl = modal.querySelector('#untpEditError');
+      errEl.style.display = 'none';
+      const showErr = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
+
+      const supplier = modal.querySelector('#untpEditSupplier').value.trim();
+      const amount = Math.round(Number(modal.querySelector('#untpEditAmount').value || 0));
+      const paymentDate = modal.querySelector('#untpEditDate').value.trim();
+      const paymentPeriod = modal.querySelector('#untpEditPeriod').value.trim();
+      const tenNganHang = modal.querySelector('#untpEditBank').value.trim();
+      const maGiaoDich = modal.querySelector('#untpEditTxCode').value.trim();
+      const noiDung = modal.querySelector('#untpEditNote').value.trim();
+
+      if (!supplier || !paymentDate || !paymentPeriod || !Number.isFinite(amount) || amount <= 0) {
+        return showErr('Vui lòng nhập đầy đủ NCC, ngày, kỳ và số tiền hợp lệ.');
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu...';
+      try {
+        const res = await fetch(`${apiBase()}/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ supplier, amount, paymentDate, paymentPeriod, tenNganHang, maGiaoDich, noiDung })
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.success) throw new Error(json.message || 'Không thể cập nhật phiếu UNC.');
+        closeModal();
+        thongBao('Đã cập nhật phiếu UNC NCC Trả Phí.');
+        await taiDanhSach(tabState.page);
+        veBang(container, onSwitchOrderUnc);
+      } catch (err) {
+        showErr(err.message || 'Lỗi kết nối máy chủ.');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Lưu thay đổi';
+      }
     });
   }
 
