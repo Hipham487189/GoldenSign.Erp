@@ -198,6 +198,7 @@
       customerName,
       employeeName,
       fromDate: defaultFromDate,
+      toDate: today,
       tep: null,
       orders: [],
       selected: {}, // orderId -> { checked, soTien, expandSp, spMap: { maDong: soTien } }
@@ -267,6 +268,10 @@
                 <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;margin:0;">
                   <span>Từ ngày:</span>
                   <input id="ugkFromDateInput" class="form-input" type="date" value="${defaultFromDate}" style="width:142px;padding:4px 8px;font-size:12px;">
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;margin:0;">
+                  <span>Đến ngày:</span>
+                  <input id="ugkToDateInput" class="form-input" type="date" value="${today}" style="width:142px;padding:4px 8px;font-size:12px;">
                 </label>
                 <button type="button" class="btn btn-secondary" id="ugkAutoFifoBtn"><i class="fa-solid fa-wand-magic-sparkles"></i> Tự phân bổ (đơn cũ trước)</button>
                 <button type="button" class="btn btn-secondary" id="ugkClearAllocBtn">Bỏ chọn hết</button>
@@ -349,7 +354,13 @@
     function veBangDon() {
       const box = modal.querySelector('#ugkOrdersBox');
       const hint = modal.querySelector('#ugkOrderCountHint');
-      const phamViText = modalState.fromDate ? `từ ${formatNgayVn(modalState.fromDate)}` : `năm ${namLoc}`;
+      const phamViText = modalState.fromDate && modalState.toDate
+        ? `từ ${formatNgayVn(modalState.fromDate)} đến ${formatNgayVn(modalState.toDate)}`
+        : modalState.fromDate
+          ? `từ ${formatNgayVn(modalState.fromDate)}`
+          : modalState.toDate
+            ? `đến ${formatNgayVn(modalState.toDate)}`
+            : `năm ${namLoc}`;
       hint.textContent = `${modalState.orders.length} đơn còn nợ (${phamViText})`;
       if (!modalState.orders.length) {
         box.innerHTML = `<div class="empty-state" style="padding:18px;">Khách hàng này hiện không còn đơn nào đang nợ (${phamViText}).</div>`;
@@ -716,15 +727,22 @@
     async function taiDanhSachDonNo() {
       const reqId = ++orderLoadReqId;
       modalState.fromDate = modal.querySelector('#ugkFromDateInput')?.value || '';
+      modalState.toDate = modal.querySelector('#ugkToDateInput')?.value || '';
       const hint = modal.querySelector('#ugkOrderCountHint');
       const box = modal.querySelector('#ugkOrdersBox');
+      if (modalState.fromDate && modalState.toDate && modalState.fromDate > modalState.toDate) {
+        if (hint) hint.textContent = 'Khoảng ngày không hợp lệ';
+        if (box) box.innerHTML = '<div class="cd-error" style="padding:14px;">Từ ngày không được lớn hơn Đến ngày.</div>';
+        return;
+      }
       if (hint) hint.textContent = 'Đang tải...';
       if (box) box.innerHTML = '<div class="empty-state" style="padding:18px;">Đang tải các đơn còn nợ...</div>';
-      const queryStr = modalState.fromDate
-        ? `customerName=${encodeURIComponent(customerName)}&fromDate=${encodeURIComponent(modalState.fromDate)}`
-        : `customerName=${encodeURIComponent(customerName)}&year=${namLoc}`;
+      const params = new URLSearchParams({ customerName });
+      if (modalState.fromDate) params.set('fromDate', modalState.fromDate);
+      if (modalState.toDate) params.set('toDate', modalState.toDate);
+      if (!modalState.fromDate && !modalState.toDate) params.set('year', String(namLoc));
       try {
-        const res = await fetch(`${apiBase()}/unpaid-orders?${queryStr}`);
+        const res = await fetch(`${apiBase()}/unpaid-orders?${params.toString()}`);
         const json = await res.json().catch(() => ({}));
         if (reqId !== orderLoadReqId) return;
         if (!res.ok || !json.success) throw new Error(json.message || 'Không thể tải danh sách đơn nợ.');
@@ -744,6 +762,9 @@
     }
 
     modal.querySelector('#ugkFromDateInput')?.addEventListener('change', () => {
+      taiDanhSachDonNo();
+    });
+    modal.querySelector('#ugkToDateInput')?.addEventListener('change', () => {
       taiDanhSachDonNo();
     });
 

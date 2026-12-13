@@ -36,7 +36,7 @@ function parseNamLoc(rawYear) {
   return year;
 }
 
-function parseNgayLoc(rawDate) {
+function parseNgayLoc(rawDate, endOfDay = false) {
   if (rawDate === undefined || rawDate === null || String(rawDate).trim() === '') {
     return null;
   }
@@ -50,6 +50,7 @@ function parseNgayLoc(rawDate) {
   if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
     throw loiNghiepVu('Ngày lọc không hợp lệ.');
   }
+  if (endOfDay) date.setUTCHours(23, 59, 59, 999);
   return { text, date };
 }
 
@@ -141,11 +142,17 @@ module.exports = function taoRouterUncGopKhach(h) {
       if (!quyen) return;
       const tenKhachHang = await resolveCustomerName(req.query.customerId || req.query.customerName);
       if (!tenKhachHang) throw loiNghiepVu('Vui lòng chọn khách hàng.');
-      const tuNgay = parseNgayLoc(req.query.fromDate);
+      const tuNgay = parseNgayLoc(req.query.fromDate, false);
+      const denNgay = parseNgayLoc(req.query.toDate, true);
+      if (tuNgay && denNgay && tuNgay.date > denNgay.date) {
+        throw loiNghiepVu('Từ ngày không được lớn hơn Đến ngày.');
+      }
       let namLoc = null;
       let dateFilter;
-      if (tuNgay) {
-        dateFilter = { $gte: tuNgay.date };
+      if (tuNgay || denNgay) {
+        dateFilter = {};
+        if (tuNgay) dateFilter.$gte = tuNgay.date;
+        if (denNgay) dateFilter.$lte = denNgay.date;
       } else {
         namLoc = parseNamLoc(req.query.year);
         dateFilter = {
@@ -248,6 +255,7 @@ module.exports = function taoRouterUncGopKhach(h) {
         data: {
           customerName: tenKhachHang,
           fromDate: tuNgay ? tuNgay.text : null,
+          toDate: denNgay ? denNgay.text : null,
           year: namLoc,
           items
         }
@@ -582,7 +590,7 @@ module.exports = function taoRouterUncGopKhach(h) {
           loai: kt.loai,
           soTien: kt.soTien,
           ngayPhatSinh: ngayThanhToan,
-          kyApDung,
+          kyApDung: kyThanhToan,
           ngayPhatSinhDate: new Date(`${ngayThanhToan}T00:00:00.000Z`),
           ghiChu: kt.ghiChu,
           maPhieuGop,
