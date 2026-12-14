@@ -407,19 +407,19 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
             { $match: { paymentPeriodAt: { $gte: start, $lt: end }, paidValue: { $gt: 0 } } },
             { $group: { _id: { $month: '$paymentPeriodAt' }, amount: { $sum: '$paidValue' } } }
           ],
-          openingDebt: skipOpeningForCustomer
-            ? [{ $limit: 0 }]
-            : [
-                { $match: { [ORDER_DATE]: openingOrderRange } },
-                { $group: { _id: null, amount: { $sum: '$dueValue' } } }
-              ],
-          openingPaid: skipOpeningForCustomer
-            ? [{ $limit: 0 }]
-            : [
-                ...cacBuocThanhToanKhach(),
-                { $match: { [ORDER_DATE]: openingOrderRange, paymentPeriodAt: openingKtRange, paidValue: { $gt: 0 } } },
-                { $group: { _id: null, amount: { $sum: '$paidValue' } } }
-              ],
+          ...(skipOpeningForCustomer
+            ? {}
+            : {
+                openingDebt: [
+                  { $match: { [ORDER_DATE]: openingOrderRange } },
+                  { $group: { _id: null, amount: { $sum: '$dueValue' } } }
+                ],
+                openingPaid: [
+                  ...cacBuocThanhToanKhach(),
+                  { $match: { [ORDER_DATE]: openingOrderRange, paymentPeriodAt: openingKtRange, paidValue: { $gt: 0 } } },
+                  { $group: { _id: null, amount: { $sum: '$paidValue' } } }
+                ]
+              }),
           missingPaymentDate: [
             { $match: {
               [ORDER_DATE]: { $gte: start, $lt: end },
@@ -447,12 +447,14 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
             { $match: { ngayApDungKt: { $gte: start, $lt: end } } },
             { $group: { _id: { $month: '$ngayApDungKt' }, amount: { $sum: '$soTien' } } }
           ],
-          opening: skipOpeningForCustomer
-            ? [{ $limit: 0 }]
-            : [
-                { $match: { ngayApDungKt: openingKtRange } },
-                { $group: { _id: null, amount: { $sum: '$soTien' } } }
-              ]
+          ...(skipOpeningForCustomer
+            ? {}
+            : {
+                opening: [
+                  { $match: { ngayApDungKt: openingKtRange } },
+                  { $group: { _id: null, amount: { $sum: '$soTien' } } }
+                ]
+              })
         }
       }
     ]).option({ maxTimeMS: 10000 })
