@@ -133,7 +133,7 @@
         <button type="button" class="btn btn-primary" id="ocRun"><i class="fa-solid fa-magnifying-glass"></i> Kiểm tra</button>
         <span class="order-check-summary" id="ocSummary"></span>
       </div>
-      <div class="order-check-bulk" id="ocBulk" hidden><strong id="ocSelCount"></strong><select id="ocBulkStatus" class="form-select"><option value="">Đổi trạng thái...</option>${bulkStatusOptions()}</select><button type="button" class="btn btn-primary" id="ocBulkApply">Áp dụng</button><button type="button" class="btn btn-success" id="ocBulkPaid">Thanh toán đủ</button><button type="button" class="btn btn-secondary" id="ocBulkMonth"><i class="fa-solid fa-calendar-arrow-down"></i> Chuyển tháng</button></div>
+      <div class="order-check-bulk" id="ocBulk" hidden><strong id="ocSelCount"></strong><select id="ocBulkStatus" class="form-select"><option value="">Đổi trạng thái...</option>${bulkStatusOptions()}</select><button type="button" class="btn btn-primary" id="ocBulkApply">Áp dụng</button><button type="button" class="btn btn-success" id="ocBulkPaid">Thanh toán đủ</button><button type="button" class="btn oc-bulk-unreport" id="ocBulkUnreport" hidden><i class="fa-solid fa-circle-xmark"></i> Gỡ khỏi Báo TT</button><button type="button" class="btn btn-secondary" id="ocBulkMonth"><i class="fa-solid fa-calendar-arrow-down"></i> Chuyển tháng</button></div>
       <div class="order-check-body" id="ocBody"><div class="order-check-empty">Bấm "Kiểm tra" để xem kết quả.</div></div></div></div>`);
     const modal = el('orderCheckModal');
     modal.querySelectorAll('.order-check-tabs button').forEach(btn => btn.addEventListener('click', () => {
@@ -245,7 +245,7 @@
   }
 
   function debtOf(order) {
-    if (order.debtValue !== undefined && Number.isFinite(Number(order.debtValue))) return Number(order.debtValue);
+    if (order.debtValue !== undefined && Number.isFinite(Number(order.debtValue))) return Math.max(0, Number(order.debtValue));
     if (order['Còn lại'] !== undefined && order['Còn lại'] !== '') {
       return Math.max(0, moneyNumber(order['Còn lại']));
     }
@@ -290,7 +290,7 @@
       const nccHienThi = nhieuSanPham
         ? [...new Set((o.chiTietSanPham || []).map(dong => String(dong?.ncc || '').trim()).filter(Boolean))].join(' • ') || o.NCC
         : o.NCC;
-      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong class="oc-mst">${esc(o.MST || '--')}</strong><br><small class="oc-company-name">${esc(o['Tên Công Ty '] || '')}</small><div class="oc-company-actions"><button type="button" class="oc-icon-button oc-copy-mst" title="Copy MST" aria-label="Copy MST"><i class="fa-solid fa-copy"></i></button><button type="button" class="oc-icon-button oc-copy-company" title="Copy tên công ty và MST" aria-label="Copy tên công ty và MST"><i class="fa-solid fa-copy"></i></button><span class="oc-note-wrap"><button type="button" class="oc-icon-button oc-note-button ${ghiChu ? 'has-note' : ''}" title="${ghiChu ? 'Xem hoặc chỉnh sửa ghi chú' : 'Thêm ghi chú'}" aria-label="Ghi chú đơn hàng"><i class="fa-solid fa-comment-dots"></i>${ghiChu ? '<span class="oc-note-dot"></span>' : ''}</button>${ghiChu ? `<span class="oc-note-tooltip">${esc(ghiChu)}</span>` : ''}</span></div></td><td><strong class="oc-customer-name">${esc(o['Tên Khách Hàng'] || '--')}</strong><br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(nccHienThi || '--')}</strong><br><small title="${esc(tenGoi)}" class="oc-package-list">${esc(tenGoi || 'Không có tên gói')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.thucThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}><div class="oc-amount-shortcuts"><button type="button" class="oc-full-inline">Full (${money(o['Thành Tiền'])})</button>${nhieuSanPham && !motDongChiTiet ? '<button type="button" class="oc-detail-actual" aria-expanded="false">Nhập TT / Đã thu</button>' : ''}</div></td><td><div class="oc-payment-cell"><input class="form-input oc-paid oc-customer-paid${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.daThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}></div></td><td><input class="form-input oc-payment-date" type="date" value="${esc(macDinh.ngayIso)}">${o.ngayBaoThanhToan ? `<small class="oc-reported-at">Báo: ${esc(new Date(o.ngayBaoThanhToan).toLocaleString('vi-VN'))}</small>` : ''}</td><td class="num oc-debt-cell" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions">${state.type === 'reported' ? '<span class="oc-reported-badge"><i class="fa-solid fa-circle-check"></i> Đã báo</span>' : `<button type="button" class="btn oc-report-payment" title="Báo Thanh Toán" aria-label="Báo Thanh Toán"><i class="fa-solid fa-bell"></i></button>`}<button type="button" class="btn btn-primary oc-save" title="Lưu thay đổi"><i class="fa-solid fa-floppy-disk"></i></button></div></td></tr>`;
+      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong class="oc-mst">${esc(o.MST || '--')}</strong><br><small class="oc-company-name">${esc(o['Tên Công Ty '] || '')}</small><div class="oc-company-actions"><button type="button" class="oc-icon-button oc-copy-mst" title="Copy MST" aria-label="Copy MST"><i class="fa-solid fa-copy"></i></button><button type="button" class="oc-icon-button oc-copy-company" title="Copy tên công ty và MST" aria-label="Copy tên công ty và MST"><i class="fa-solid fa-copy"></i></button><span class="oc-note-wrap"><button type="button" class="oc-icon-button oc-note-button ${ghiChu ? 'has-note' : ''}" title="${ghiChu ? 'Xem hoặc chỉnh sửa ghi chú' : 'Thêm ghi chú'}" aria-label="Ghi chú đơn hàng"><i class="fa-solid fa-comment-dots"></i>${ghiChu ? '<span class="oc-note-dot"></span>' : ''}</button>${ghiChu ? `<span class="oc-note-tooltip">${esc(ghiChu)}</span>` : ''}</span></div></td><td><strong class="oc-customer-name">${esc(o['Tên Khách Hàng'] || '--')}</strong><br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(nccHienThi || '--')}</strong><br><small title="${esc(tenGoi)}" class="oc-package-list">${esc(tenGoi || 'Không có tên gói')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.thucThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}><div class="oc-amount-shortcuts"><button type="button" class="oc-full-inline">Full (${money(o['Thành Tiền'])})</button>${nhieuSanPham && !motDongChiTiet ? '<button type="button" class="oc-detail-actual" aria-expanded="false">Nhập TT / Đã thu</button>' : ''}</div></td><td><div class="oc-payment-cell"><input class="form-input oc-paid oc-customer-paid${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.daThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}></div></td><td><input class="form-input oc-payment-date" type="date" value="${esc(macDinh.ngayIso)}">${o.ngayBaoThanhToan ? `<small class="oc-reported-at">Báo: ${esc(new Date(o.ngayBaoThanhToan).toLocaleString('vi-VN'))}</small>` : ''}</td><td class="num oc-debt-cell" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions">${state.type === 'reported' ? '<button type="button" class="btn oc-unreport-payment" title="Gỡ khỏi Báo Thanh Toán (vẫn giữ lịch sử)" aria-label="Gỡ khỏi Báo Thanh Toán"><i class="fa-solid fa-circle-xmark"></i> Gỡ báo</button>' : `<button type="button" class="btn oc-report-payment" title="Báo Thanh Toán" aria-label="Báo Thanh Toán"><i class="fa-solid fa-bell"></i></button>`}<button type="button" class="btn btn-primary oc-save" title="Lưu thay đổi"><i class="fa-solid fa-floppy-disk"></i></button></div></td></tr>`;
     }).join('');
     el('ocBody').innerHTML = `<table><thead><tr><th><input type="checkbox" id="ocSelectAll" title="Chọn tất cả"></th><th>Mã đơn / Ngày ĐK</th><th>MST / Tên công ty</th><th>Khách hàng / Nhân viên</th><th>NCC / Gói cước</th><th style="text-align:right">Thành tiền</th><th style="text-align:right">Thực thu</th><th>Đã thanh toán</th><th>Ngày thanh toán</th><th style="text-align:right">Còn nợ</th><th>Trạng thái / Hình thức TT</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
     el('ocBody').querySelectorAll('.oc-full-inline').forEach(button => button.remove());
@@ -337,6 +337,8 @@
     const ids = new Set(items.map(o => String(o._id)));
     [...selected].forEach(id => { if (!ids.has(id)) selected.delete(id); });
     el('ocBulk').hidden = selected.size === 0;
+    const nutGoHangLoat = el('ocBulkUnreport');
+    if (nutGoHangLoat) nutGoHangLoat.hidden = state.type !== 'reported';
     el('ocSelCount').textContent = `Đã chọn ${selected.size} đơn`;
     const all = el('ocSelectAll');
     if (all) { all.checked = items.length > 0 && selected.size === items.length; all.indeterminate = selected.size > 0 && selected.size < items.length; }
@@ -423,6 +425,49 @@
     else if (typeof showAppToast === 'function') showAppToast('Đã cập nhật thanh toán đủ.');
   }
 
+  async function guiYeuCauGoBaoThanhToan(orderId) {
+    const response = await fetch(`${API_URL}/${encodeURIComponent(orderId)}/history/go-bao-thanh-toan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) throw new Error(result.message || 'Không thể gỡ khỏi Báo Thanh Toán.');
+    return result;
+  }
+
+  async function goBaoThanhToan(order, nut = null) {
+    const maDon = order['Mã Đơn Hàng'] || '';
+    if (!confirm(`Gỡ đơn ${maDon} khỏi danh sách Đã Báo Thanh Toán?\n(Lịch sử Báo Thanh Toán vẫn được giữ nguyên)`)) return;
+    if (nut) nut.disabled = true;
+    try {
+      const result = await guiYeuCauGoBaoThanhToan(order._id);
+      selected.delete(String(order._id));
+      await run();
+      if (typeof showAppToast === 'function') showAppToast(result.data?.noiDung || 'Đã gỡ khỏi Báo Thanh Toán.');
+    } catch (error) {
+      alert(`Không thể gỡ khỏi Báo Thanh Toán: ${error.message}`);
+    } finally {
+      if (nut?.isConnected) nut.disabled = false;
+    }
+  }
+
+  async function bulkGoBaoThanhToan() {
+    const targets = state.items.filter(o => selected.has(String(o._id)));
+    if (!targets.length || !confirm(`Gỡ ${targets.length} đơn khỏi danh sách Đã Báo Thanh Toán?\n(Lịch sử Báo Thanh Toán vẫn được giữ nguyên)`)) return;
+    let failed = 0;
+    for (const order of targets) {
+      try {
+        await guiYeuCauGoBaoThanhToan(order._id);
+        selected.delete(String(order._id));
+      } catch (error) { failed++; console.error('Gỡ khỏi Báo Thanh Toán lỗi:', error); }
+    }
+    selected.clear();
+    await run();
+    if (failed) alert(`Có ${failed} đơn không gỡ được.`);
+    else if (typeof showAppToast === 'function') showAppToast('Đã gỡ các đơn đã chọn khỏi Báo Thanh Toán.');
+  }
+
   document.addEventListener('change', event => {
     if (event.target.id === 'ocSelectAll') {
       visibleItems().forEach(o => event.target.checked ? selected.add(String(o._id)) : selected.delete(String(o._id)));
@@ -442,6 +487,8 @@
       bulkSave(o => ({ 'Ngày Đăng Ký': nextMonthFirst(o['Ngày Đăng Ký']) }), 'Chuyển ngày đăng ký sang ngày 01 tháng sau');
     } else if (event.target.closest?.('#ocBulkPaid')) {
       bulkMarkPaid();
+    } else if (event.target.closest?.('#ocBulkUnreport')) {
+      bulkGoBaoThanhToan();
     }
   });
 
@@ -720,6 +767,11 @@
       } else {
         alert('Chức năng Báo Thanh Toán chưa sẵn sàng.');
       }
+      return;
+    }
+    const nutGoBao = event.target.closest('.oc-unreport-payment');
+    if (nutGoBao) {
+      goBaoThanhToan(order, nutGoBao);
       return;
     }
     if (event.target.closest('.oc-save')) {

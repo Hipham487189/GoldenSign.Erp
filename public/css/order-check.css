@@ -84,6 +84,11 @@ html[data-theme] body .order-check-body .oc-status--rejected { color: #dc2626; b
 .order-check-body .oc-report-payment:hover { color: #fff; background: #b45309; border-color: #b45309; }
 .order-check-body .oc-reported-at { display: block; margin-top: .25rem; white-space: nowrap; color: #c2410c; font-size: .68rem; }
 .order-check-body .oc-reported-badge { display: inline-flex; align-items: center; gap: .3rem; min-height: 30px; padding: .25rem .45rem; border-radius: 6px; color: #b45309; background: #ffedd5; font-size: .72rem; font-weight: 700; }
+.order-check-body .oc-unreport-payment { display: inline-flex; align-items: center; gap: .3rem; min-height: 34px; padding: .25rem .55rem; border: 1px solid #fdba74; border-radius: 6px; color: #c2410c; background: #fff7ed; font-size: .74rem; font-weight: 700; cursor: pointer; }
+.order-check-body .oc-unreport-payment:hover:not(:disabled) { color: #fff; background: #dc2626; border-color: #dc2626; }
+.order-check-body .oc-unreport-payment:disabled { opacity: .6; cursor: not-allowed; }
+.order-check-bulk .oc-bulk-unreport { color: #c2410c; background: #fff7ed; border: 1px solid #fdba74; font-weight: 700; }
+.order-check-bulk .oc-bulk-unreport:hover { color: #fff; background: #dc2626; border-color: #dc2626; }
 .order-check-body .oc-company-actions { display: inline-flex; gap: .2rem; margin-top: .3rem; }
 .order-check-body .oc-mst { color: #0f766e; font-size: .9rem; font-weight: 800; letter-spacing: .02em; }
 .order-check-body .oc-company-name { display: inline-block; margin-top: .15rem; color: #1e3a5f; font-size: .76rem; font-weight: 750; line-height: 1.35; }

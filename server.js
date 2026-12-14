@@ -2982,6 +2982,18 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
       const nccRx = new RegExp(`^\\s*${escapeRegex(ncc)}\\s*$`, 'i');
       filter.$and = [...(filter.$and || []), { $or: [{ NCC: nccRx }, { 'chiTietSanPham.ncc': nccRx }] }];
     }
+    const bieuThucChuaThanhToan = {
+      $or: [
+        { $gt: ['$debtValue', 0] },
+        {
+          $regexMatch: {
+            input: { $convert: { input: '$Hình Thức Thanh Toán', to: 'string', onError: '', onNull: '' } },
+            regex: '^\\s*chưa\\s+thanh\\s+toán\\s*$',
+            options: 'i'
+          }
+        }
+      ]
+    };
     const pipeline = [
       { $match: filter },
       { $lookup: {
@@ -2990,17 +3002,35 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
         pipeline: [
           { $match: { $expr: { $and: [
             { $eq: ['$orderId', '$$orderId'] },
-            { $eq: ['$action', 'BAO_THANH_TOAN'] }
+            { $in: ['$action', ['BAO_THANH_TOAN', 'GO_BAO_THANH_TOAN']] }
           ] } } },
-          { $sort: { changedAt: -1 } },
+          { $sort: { changedAt: -1, _id: -1 } },
           { $limit: 1 },
-          { $project: { changedAt: 1 } }
+          { $project: { action: 1, changedAt: 1 } }
         ],
         as: 'baoThanhToan'
       } },
       { $addFields: {
-        daBaoThanhToan: { $gt: [{ $size: '$baoThanhToan' }, 0] },
-        ngayBaoThanhToan: { $arrayElemAt: ['$baoThanhToan.changedAt', 0] }
+        debtValue: orderDebtExpression(),
+        daBaoThanhToanGoc: { $eq: [{ $arrayElemAt: ['$baoThanhToan.action', 0] }, 'BAO_THANH_TOAN'] },
+        ngayBaoThanhToanGoc: {
+          $cond: [
+            { $eq: [{ $arrayElemAt: ['$baoThanhToan.action', 0] }, 'BAO_THANH_TOAN'] },
+            { $arrayElemAt: ['$baoThanhToan.changedAt', 0] },
+            null
+          ]
+        }
+      } },
+      { $addFields: {
+        dangChuaThanhToan: bieuThucChuaThanhToan,
+        daBaoThanhToan: { $and: ['$daBaoThanhToanGoc', bieuThucChuaThanhToan] },
+        ngayBaoThanhToan: {
+          $cond: [
+            { $and: ['$daBaoThanhToanGoc', bieuThucChuaThanhToan] },
+            '$ngayBaoThanhToanGoc',
+            null
+          ]
+        }
       } }
     ];
     if (type === 'reported') {
@@ -3010,9 +3040,7 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
       pipeline.push({ $match: { daBaoThanhToan: false, $nor: dieuKienDaKichHoat.$or } });
     } else {
       pipeline.push(
-        { $match: { daBaoThanhToan: false, ...dieuKienDonCoSanPhamKichHoat() } },
-        { $addFields: { debtValue: orderDebtExpression() } },
-        { $match: { $or: [{ debtValue: { $gt: 0 } }, { 'Hình Thức Thanh Toán': /^\s*chưa\s+thanh\s+toán\s*$/i }] } }
+        { $match: { daBaoThanhToan: false, dangChuaThanhToan: true, ...dieuKienDonCoSanPhamKichHoat() } }
       );
     }
     if (req.query.excludeCancelled === '1') pipeline.push({ $match: { 'TÌNH TRẠNG': { $not: /hủy|huỷ/i } } });
@@ -5596,6 +5624,47 @@ app.post('/api/orders/:id/history/bao-thanh-toan', requireAuth, requirePermissio
       changes: [{ field: 'Thanh toán', from: '', to: noiDung }]
     });
     res.status(201).json({ success: true, data: { history, lanThu, thoiGian, noiDung } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/orders/:id/history/go-bao-thanh-toan', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
+    }
+    const accessUser = await getAccessUser(req);
+    const order = await DonHang.findOne({
+      $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: req.params.id }]
+    }).select('_id').lean();
+    if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng' });
+
+    const lichSuMoiNhat = await OrderHistory.findOne({
+      orderId: order._id,
+      action: { $in: ['BAO_THANH_TOAN', 'GO_BAO_THANH_TOAN'] }
+    }).sort({ changedAt: -1, _id: -1 }).select('action').lean();
+    if (!lichSuMoiNhat || lichSuMoiNhat.action !== 'BAO_THANH_TOAN') {
+      return res.json({ success: true, data: { daGoTruocDo: true, noiDung: 'Đơn hàng hiện không nằm trong danh sách Báo Thanh Toán.' } });
+    }
+
+    const now = new Date();
+    const vn = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+    const pad = n => String(n).padStart(2, '0');
+    const thoiGian = `${pad(vn.getUTCDate())}/${pad(vn.getUTCMonth() + 1)}/${vn.getUTCFullYear()} ${pad(vn.getUTCHours())}:${pad(vn.getUTCMinutes())}:${pad(vn.getUTCSeconds())}`;
+    const lyDo = String(req.body?.lyDo || '').trim().slice(0, 200);
+    const noiDung = lyDo ? `Gỡ khỏi Báo Thanh Toán (${lyDo}) ${thoiGian}` : `Gỡ khỏi Báo Thanh Toán ${thoiGian}`;
+
+    const history = await OrderHistory.create({
+      orderId: order._id,
+      changedBy: req.auth?.username || 'Hệ thống',
+      changedAt: now,
+      action: 'GO_BAO_THANH_TOAN',
+      module: 'orders',
+      ip: req.ip || '',
+      changes: [{ field: 'Thanh toán', from: '', to: noiDung }]
+    });
+    res.status(201).json({ success: true, data: { history, thoiGian, noiDung } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

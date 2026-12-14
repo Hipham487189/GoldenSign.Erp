@@ -563,12 +563,307 @@ async function kiemTraPaymentDate() {
   assert.equal(inputEl.disabled, false);
 }
 
+async function kiemTraBackendBaoThanhToan() {
+  const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+
+  const checkStart = serverSrc.indexOf("app.get('/api/orders/check'");
+  const checkEnd = serverSrc.indexOf("\napp.get('/api/orders/check-notes'", checkStart);
+  assert.ok(checkStart >= 0 && checkEnd > checkStart);
+
+  const goStart = serverSrc.indexOf("app.post('/api/orders/:id/history/go-bao-thanh-toan'");
+  assert.ok(goStart >= 0);
+
+  let checkHandler;
+  let goHandler;
+  let lastAggregates = [];
+  const histories = [
+    { _id: 'h1', orderId: 'valid-bao', action: 'BAO_THANH_TOAN', changedAt: new Date('2026-12-10T05:00:00Z') },
+    { _id: 'h2', orderId: 'valid-go', action: 'BAO_THANH_TOAN', changedAt: new Date('2026-12-10T05:00:00Z') },
+    { _id: 'h3', orderId: 'valid-go', action: 'GO_BAO_THANH_TOAN', changedAt: new Date('2026-12-11T05:00:00Z') }
+  ];
+
+  const makeQueryChain = result => ({
+    sort() { return this; },
+    select() { return this; },
+    lean: async () => result
+  });
+
+  const ctx = {
+    app: {
+      get: (...args) => { checkHandler = args.at(-1); },
+      post: (...args) => { goHandler = args.at(-1); }
+    },
+    requireAuth() {},
+    requirePermission: () => () => {},
+    getAccessUser: async () => ({ isActive: true, roleId: { name: 'Admin', permissions: ['view_orders', 'manage_orders'] } }),
+    buildOrderFilter: () => ({ archivedAt: null }),
+    escapeRegex: s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    dieuKienDonCoSanPhamKichHoat: () => ({ $or: [{ 'TÌNH TRẠNG': /Đã Kích Hoạt/i }] }),
+    orderDebtExpression: () => ({ $max: [0, { $subtract: ['$Thực Thu', '$KH Thanh Toán'] }] }),
+    sanitizeOrderForUser: don => don,
+    mongoose: { Types: { ObjectId: { isValid: id => String(id).startsWith('valid-') } } },
+    DonHang: {
+      aggregate: pipeline => {
+        lastAggregates.push(pipeline);
+        const result = pipeline.some(stage => stage.$count) ? [{ total: 0 }] : [];
+        return { option: async () => result };
+      },
+      distinct: () => ({ maxTimeMS: async () => [] }),
+      findOne: query => {
+        const idCond = (query.$and || []).find(c => c && c._id);
+        const found = idCond && String(idCond._id).startsWith('valid-') && idCond._id !== 'valid-missing' ? { _id: idCond._id } : null;
+        return { select: () => ({ lean: async () => found }) };
+      }
+    },
+    OrderHistory: {
+      findOne: query => {
+        const list = histories
+          .filter(h => h.orderId === query.orderId && query.action.$in.includes(h.action))
+          .sort((a, b) => b.changedAt - a.changedAt);
+        return makeQueryChain(list[0] || null);
+      },
+      create: async doc => {
+        const created = { _id: `h-${histories.length + 1}`, ...doc };
+        histories.push(created);
+        return created;
+      }
+    },
+    console
+  };
+
+  vm.runInNewContext(serverSrc.slice(checkStart, checkEnd), ctx);
+  vm.runInNewContext(serverSrc.slice(goStart), ctx);
+
+  const callReq = async (handler, req) => {
+    let resBody;
+    const res = {
+      statusCode: 200,
+      status(code) { this.statusCode = code; return this; },
+      json(data) { resBody = data; return this; }
+    };
+    await handler(req, res);
+    return { status: res.statusCode, body: resBody };
+  };
+
+  // 1. Kiểm tra pipeline GET /api/orders/check?type=reported
+  lastAggregates = [];
+  const checkRes = await callReq(checkHandler, { query: { type: 'reported', excludeCancelled: '1' }, auth: {} });
+  assert.equal(checkRes.status, 200);
+  const reportedPipeline = lastAggregates[0];
+  const lookupStage = reportedPipeline.find(s => s.$lookup);
+  assert.ok(lookupStage);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(lookupStage.$lookup.pipeline[0].$match.$expr.$and[1])),
+    { $in: ['$action', ['BAO_THANH_TOAN', 'GO_BAO_THANH_TOAN']] }
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(lookupStage.$lookup.pipeline[1].$sort)), { changedAt: -1, _id: -1 });
+  assert.ok(reportedPipeline.some(s => s.$match && s.$match.daBaoThanhToan === true));
+
+  // Mô phỏng logic lọc 4 tình huống nghiệp vụ trên biểu thức daBaoThanhToan
+  const danhGiaHienThiBaoTT = ({ lichSuMoiNhat, conNo, hinhThucTT }) => {
+    const daBaoGoc = lichSuMoiNhat === 'BAO_THANH_TOAN';
+    const dangChuaTT = conNo > 0 || /^\s*chưa\s+thanh\s+toán\s*$/i.test(String(hinhThucTT || ''));
+    return daBaoGoc && dangChuaTT;
+  };
+  assert.equal(danhGiaHienThiBaoTT({ lichSuMoiNhat: 'BAO_THANH_TOAN', conNo: 600000, hinhThucTT: 'Chưa Thanh Toán' }), true);
+  assert.equal(danhGiaHienThiBaoTT({ lichSuMoiNhat: 'BAO_THANH_TOAN', conNo: 0, hinhThucTT: 'Chuyển Khoản' }), false);
+  assert.equal(danhGiaHienThiBaoTT({ lichSuMoiNhat: 'GO_BAO_THANH_TOAN', conNo: 600000, hinhThucTT: 'Chưa Thanh Toán' }), false);
+  assert.equal(danhGiaHienThiBaoTT({ lichSuMoiNhat: 'BAO_THANH_TOAN', conNo: 0, hinhThucTT: 'Chưa Thanh Toán' }), true);
+
+  // 2. Kiểm tra POST /api/orders/:id/history/go-bao-thanh-toan
+  const badIdRes = await callReq(goHandler, { params: { id: 'bad-id' }, body: {}, auth: {} });
+  assert.equal(badIdRes.status, 400);
+
+  const notFoundRes = await callReq(goHandler, { params: { id: 'valid-missing' }, body: {}, auth: {} });
+  assert.equal(notFoundRes.status, 404);
+
+  const goOkRes = await callReq(goHandler, { params: { id: 'valid-bao' }, body: {}, auth: { username: 'admin' }, ip: '127.0.0.1' });
+  assert.equal(goOkRes.status, 201);
+  assert.equal(goOkRes.body.success, true);
+  assert.equal(goOkRes.body.data.history.action, 'GO_BAO_THANH_TOAN');
+  assert.equal(goOkRes.body.data.history.changes[0].field, 'Thanh toán');
+  assert.match(goOkRes.body.data.noiDung, /^Gỡ khỏi Báo Thanh Toán /);
+  // Lịch sử BAO_THANH_TOAN cũ vẫn được giữ nguyên
+  assert.equal(histories.some(h => h.orderId === 'valid-bao' && h.action === 'BAO_THANH_TOAN'), true);
+
+  // Gọi lại lần 2 -> không ghi trùng bản ghi
+  const countTruoc = histories.length;
+  const goAgainRes = await callReq(goHandler, { params: { id: 'valid-bao' }, body: {}, auth: { username: 'admin' } });
+  assert.equal(goAgainRes.status, 200);
+  assert.equal(goAgainRes.body.data.daGoTruocDo, true);
+  assert.equal(histories.length, countTruoc);
+}
+
+async function kiemTraFrontendGoBaoThanhToan() {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'order-check.js'), 'utf8');
+  const { docListeners, createEl } = makeFakeDom();
+  const tabInactive = createEl('button');
+  tabInactive.dataset = { type: 'inactive' };
+  const tabReported = createEl('button');
+  tabReported.dataset = { type: 'reported' };
+  const tabButtons = [tabInactive, tabReported];
+
+  const ids = {
+    cdFilters: createEl('form', { id: 'cdFilters' }),
+    orderCheckModal: createEl('div', { id: 'orderCheckModal' }),
+    ocYear: createEl('select', { id: 'ocYear', value: '2026' }),
+    ocMonth: createEl('select', { id: 'ocMonth', value: '12' }),
+    ocEmployee: createEl('select', { id: 'ocEmployee', value: 'ALL' }),
+    ocSupplier: createEl('select', { id: 'ocSupplier', value: 'ALL' }),
+    ocHideCancelled: createEl('input', { id: 'ocHideCancelled', type: 'checkbox' }),
+    ocCustomer: createEl('input', { id: 'ocCustomer', value: '' }),
+    ocSearch: createEl('input', { id: 'ocSearch', value: '' }),
+    ocSummary: createEl('span', { id: 'ocSummary' }),
+    ocBulk: createEl('div', { id: 'ocBulk' }),
+    ocBulkUnreport: createEl('button', { id: 'ocBulkUnreport' }),
+    ocSelCount: createEl('strong', { id: 'ocSelCount' }),
+    ocSelectAll: null,
+    ocBody: createEl('div', { id: 'ocBody' }),
+    ocRun: createEl('button', { id: 'ocRun' })
+  };
+  ids.ocHideCancelled.checked = true;
+  ids.ocBody.querySelectorAll = () => [];
+  ids.ocBody.querySelector = () => null;
+  ids.orderCheckModal.querySelectorAll = sel => (sel === '.order-check-tabs button' ? tabButtons : []);
+
+  let reportedItems = [
+    {
+      _id: 'rep-1',
+      'Mã Đơn Hàng': 'GS006497',
+      'Ngày Đăng Ký': '01/10/2026',
+      'Thành Tiền': 750000,
+      'Thực Thu': 600000,
+      'KH Thanh Toán': 0,
+      'Ngày KH thanh toán': '',
+      'TÌNH TRẠNG': 'Đã Kích Hoạt',
+      'Hình Thức Thanh Toán': 'Chưa Thanh Toán',
+      ngayBaoThanhToan: '2026-12-10T05:22:51.000Z',
+      laDonNhieuSanPham: false
+    },
+    {
+      _id: 'rep-2',
+      'Mã Đơn Hàng': 'GS006500',
+      'Ngày Đăng Ký': '02/10/2026',
+      'Thành Tiền': 500000,
+      'Thực Thu': 500000,
+      'KH Thanh Toán': 0,
+      'Ngày KH thanh toán': '',
+      'TÌNH TRẠNG': 'Đã Kích Hoạt',
+      'Hình Thức Thanh Toán': 'Chưa Thanh Toán',
+      ngayBaoThanhToan: '2026-12-10T06:00:00.000Z',
+      laDonNhieuSanPham: false
+    }
+  ];
+
+  const fetchCalls = [];
+  const sandbox = {
+    window: {},
+    API_URL: '/api/orders',
+    getProductStatusOptions: () => ['Đã Kích Hoạt', 'Đã Thanh Toán'],
+    getOrderPaymentMethodOptions: () => ['Chưa Thanh Toán', 'Chuyển Khoản'],
+    showAppToast() {},
+    alert(msg) { throw new Error(`Unexpected alert: ${msg}`); },
+    confirm: () => true,
+    MutationObserver: class { observe() {} },
+    URLSearchParams,
+    document: {
+      body: { insertAdjacentHTML() {}, querySelectorAll: () => [] },
+      getElementById: id => ids[id] || null,
+      querySelector: sel => (sel === '.order-check-bar' ? createEl('div') : null),
+      querySelectorAll: () => [],
+      addEventListener(evt, cb) { (docListeners[evt] ||= []).push(cb); },
+      createElement: tag => createEl(tag)
+    },
+    fetch: async (url, options = {}) => {
+      fetchCalls.push({ url, method: options.method || 'GET' });
+      if (url.startsWith('/api/orders/check?')) {
+        const params = new URLSearchParams(url.split('?')[1]);
+        const list = params.get('type') === 'reported' ? reportedItems : [];
+        return { ok: true, json: async () => ({ success: true, data: { type: params.get('type'), total: list.length, suppliers: [], items: structuredClone(list) } }) };
+      }
+      if (url.endsWith('/history/go-bao-thanh-toan')) {
+        const id = url.split('/')[3];
+        reportedItems = reportedItems.filter(item => item._id !== id);
+        return { ok: true, json: async () => ({ success: true, data: { noiDung: 'Gỡ khỏi Báo Thanh Toán' } }) };
+      }
+      return { ok: true, json: async () => ({ success: true, data: {} }) };
+    },
+    console
+  };
+  sandbox.window = sandbox;
+  sandbox.setTimeout = setTimeout;
+  sandbox.clearTimeout = clearTimeout;
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox, { filename: 'public/js/order-check.js' });
+
+  sandbox.openOrderCheck();
+  await new Promise(resolve => setTimeout(resolve, 20));
+
+  // Chuyển sang tab "Đã Báo Thanh Toán"
+  tabReported.listeners.click.forEach(fn => fn());
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.match(ids.ocBody.innerHTML, /oc-unreport-payment/);
+  assert.doesNotMatch(ids.ocBody.innerHTML, /oc-report-payment/);
+
+  // Chọn 1 dòng -> hiện nút #ocBulkUnreport
+  const row1 = { dataset: { id: 'rep-1' } };
+  (docListeners.change || []).forEach(fn => fn({
+    target: {
+      id: '',
+      checked: true,
+      matches: sel => sel === '#orderCheckModal .oc-select',
+      closest: sel => (sel === 'tr' ? row1 : null)
+    }
+  }));
+  assert.equal(ids.ocBulk.hidden, false);
+  assert.equal(ids.ocBulkUnreport.hidden, false);
+
+  // Bấm nút Gỡ báo trên dòng rep-1
+  fetchCalls.length = 0;
+  const unreportBtn = { disabled: false, isConnected: true };
+  (docListeners.click || []).forEach(fn => fn({
+    target: {
+      closest: sel => {
+        if (sel === '#orderCheckModal tr[data-id]') return row1;
+        if (sel === '.oc-unreport-payment') return unreportBtn;
+        return null;
+      }
+    }
+  }));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(fetchCalls.some(c => c.url === '/api/orders/rep-1/history/go-bao-thanh-toan' && c.method === 'POST'), true);
+  assert.equal(fetchCalls.some(c => c.url.startsWith('/api/orders/check?type=reported')), true);
+  assert.equal(reportedItems.length, 1);
+
+  // Chọn dòng còn lại (rep-2) và bấm nút Gỡ khỏi Báo TT hàng loạt
+  const row2 = { dataset: { id: 'rep-2' } };
+  (docListeners.change || []).forEach(fn => fn({
+    target: {
+      id: '',
+      checked: true,
+      matches: sel => sel === '#orderCheckModal .oc-select',
+      closest: sel => (sel === 'tr' ? row2 : null)
+    }
+  }));
+  fetchCalls.length = 0;
+  (docListeners.click || []).forEach(fn => fn({
+    target: {
+      closest: sel => (sel === '#ocBulkUnreport' ? ids.ocBulkUnreport : null)
+    }
+  }));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(fetchCalls.some(c => c.url === '/api/orders/rep-2/history/go-bao-thanh-toan' && c.method === 'POST'), true);
+  assert.equal(reportedItems.length, 0);
+}
+
 Promise.all([
   kiemTraBackendDongBoNgayThanhToan(),
   kiemTraFrontendOrderCheck(),
-  kiemTraPaymentDate()
+  kiemTraPaymentDate(),
+  kiemTraBackendBaoThanhToan(),
+  kiemTraFrontendGoBaoThanhToan()
 ])
-  .then(() => console.log('Đạt: đồng bộ Thực thu, Đã thanh toán và Ngày thanh toán từ Kiểm Tra sang Chi tiết đơn hàng.'))
+  .then(() => console.log('Đạt: đồng bộ Thực thu, Đã thanh toán, Ngày thanh toán và cơ chế loại khỏi Báo Thanh Toán.'))
   .catch(err => {
     console.error(err);
     process.exitCode = 1;
