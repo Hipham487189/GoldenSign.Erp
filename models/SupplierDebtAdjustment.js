@@ -5,6 +5,7 @@ const supplierDebtAdjustmentSchema = new mongoose.Schema({
   periodKey: { type: String, required: true, trim: true },
   dossierFee: { type: Number, default: 0, min: 0 },
   dsQui: { type: Number, default: 0, min: 0 },
+  tienDienThoai: { type: Number, default: 0, min: 0 },
   updatedBy: { type: String, default: 'Hệ thống', trim: true }
 }, { collection: 'SUPPLIER_DEBT_ADJUSTMENTS', timestamps: true });
 

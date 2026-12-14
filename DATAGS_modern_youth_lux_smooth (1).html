@@ -922,7 +922,7 @@ body.task-kanban-docked .main-content { margin-right: var(--note-book-dock-width
 .payment-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .85rem; }
 .payment-history-heading .overview-card-title { margin: 0 !important; }
 .payment-history-heading .overview-card-title i { color: var(--primary); }
-.payment-filter-panel { padding: .8rem; border: 1px solid rgba(16,185,129,.18); border-radius: var(--radius-md); background: linear-gradient(120deg, rgba(16,185,129,.07), rgba(56,189,248,.045)), var(--bg-input); }
+.payment-filter-panel { padding: .8rem; border: 1px solid rgba(16,185,129,.18); border-radius: var(--radius-md); background: linear-gradient(120deg, rgba(16,185,129,.07), rgba(56,189,248,.045)), var(--input-bg, var(--surface-2)); }
 .payment-filter-grid { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: .65rem; }
 .payment-filter-grid .form-group { grid-column: span 2; min-width: 0; gap: .3rem; }
 .payment-filter-grid .payment-filter-search { grid-column: span 4; }
@@ -969,9 +969,9 @@ body.task-kanban-docked .main-content { margin-right: var(--note-book-dock-width
   #supplierPaymentHistory .payment-pager { align-items: flex-start; flex-direction: column; }
   #supplierPaymentHistory .payment-pager > span:last-child { width: 100%; margin-left: 0 !important; justify-content: space-between; }
 }
-.supplier-payment-dropzone { display: grid; place-items: center; gap: .35rem; min-height: 130px; padding: 1rem; border: 1px dashed var(--border-strong); border-radius: var(--radius-md); background: var(--bg-input); color: var(--text-muted); text-align: center; cursor: pointer; transition: border-color .2s ease, background .2s ease; }
-.supplier-payment-dropzone.is-dragover, .supplier-payment-dropzone:hover { border-color: var(--accent); background: rgba(56, 189, 248, .08); }
-.supplier-payment-dropzone i { font-size: 1.5rem; color: var(--accent); }
+.supplier-payment-dropzone { display: grid; place-items: center; gap: .35rem; min-height: 130px; padding: 1rem; border: 1px dashed var(--border-strong); border-radius: var(--radius-md); background: var(--input-bg, var(--surface-2)); color: var(--text-muted); text-align: center; cursor: pointer; transition: border-color .2s ease, background .2s ease; }
+.supplier-payment-dropzone.is-dragover, .supplier-payment-dropzone:hover { border-color: var(--primary, #10b981); background: rgba(16, 185, 129, .08); }
+.supplier-payment-dropzone i { font-size: 1.5rem; color: var(--primary, #10b981); }
 .supplier-payment-file-name { color: var(--text-main); font-size: .82rem; }
 .employee-form-panel.employee-modal { position: fixed; inset: 0; z-index: 4000; display: none; align-items: center; justify-content: center; width: 100%; max-width: none; padding: 1rem; background: rgba(7, 14, 26, .65); backdrop-filter: blur(12px); }
 .employee-form-panel.employee-modal.is-open { display: flex; }
@@ -4042,10 +4042,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <link rel="stylesheet" href="public/css/tables.css?v=ncc-group-5">
   <link rel="stylesheet" href="public/css/feedback.css">
 <link rel="stylesheet" href="public/css/login.css?v=login-hide-quick-1">
-  <link rel="stylesheet" href="public/css/theme-executive.css">
+  <link rel="stylesheet" href="public/css/theme-executive.css?v=dark-pay-1">
   <link rel="stylesheet" href="public/css/dashboard.css?v=dashboard-v2-1">
 <link rel="stylesheet" href="public/css/unc-upload.css?v=unc-dup-1">
-<link rel="stylesheet" href="public/css/order-check.css?v=order-check-pay-sync-2">
+<link rel="stylesheet" href="public/css/order-check.css?v=order-check-dark-1">
 <link rel="stylesheet" href="public/css/support-documents.css?v=docs-text-box-1">
 <link rel="stylesheet" href="public/css/support-hub.css">
 <link rel="stylesheet" href="public/css/giao-nhan.css">
@@ -5508,7 +5508,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       if (window.CustomerDebtDashboard) return Promise.resolve(window.CustomerDebtDashboard);
       if (!customerDebtModulePromise) customerDebtModulePromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'public/js/customer-debts.js?v=ugk-9';
+        script.src = 'public/js/customer-debts.js?v=ugk-11';
         script.onload = () => window.CustomerDebtDashboard ? resolve(window.CustomerDebtDashboard) : reject(new Error('Module công nợ không khởi tạo được.'));
         script.onerror = () => {
           customerDebtModulePromise = null;
@@ -11327,9 +11327,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           }
           .sp-card {
             border-radius: 14px;
-            background: var(--card-bg, #ffffff);
+            background: var(--surface, var(--bg-card, #ffffff));
+            color: var(--text-main, #0f172a);
             border: 1px solid var(--border-color, rgba(15, 23, 42, 0.09));
-            box-shadow: 0 2px 12px -6px rgba(15, 23, 42, 0.14);
+            box-shadow: var(--shadow-sm, 0 2px 12px -6px rgba(15, 23, 42, 0.14));
             overflow: hidden;
             width: 100%;
           }
@@ -11340,6 +11341,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             gap: 12px;
             flex-wrap: wrap;
             padding: 12px 16px;
+            background: var(--surface, var(--bg-card, #ffffff));
             border-bottom: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
           }
           .sp-header-left,
@@ -11365,9 +11367,13 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            background: rgba(15, 118, 110, 0.12);
-            color: #0f766e;
+            background: color-mix(in srgb, var(--primary, #0f766e) 16%, transparent);
+            color: var(--primary, #0f766e);
             font-size: 0.9rem;
+          }
+          html[data-theme="dark"] .sp-title-icon {
+            background: rgba(16, 185, 129, 0.16);
+            color: #34d399;
           }
           .sp-segmented {
             display: inline-flex;
@@ -11375,8 +11381,12 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             gap: 4px;
             padding: 3px;
             border-radius: 10px;
-            background: var(--bg-soft, rgba(148, 163, 184, 0.12));
+            background: var(--surface-2, rgba(148, 163, 184, 0.12));
             border: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+          }
+          html[data-theme="dark"] .sp-segmented {
+            background: rgba(2, 6, 23, 0.55);
+            border-color: var(--border-color, rgba(148, 163, 184, 0.2));
           }
           .sp-seg-btn {
             display: inline-flex;
@@ -11394,7 +11404,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             transition: all .16s ease;
             white-space: nowrap;
           }
-          .sp-seg-btn:hover {
+          .sp-seg-btn:hover:not(.is-active) {
+            background: var(--hover, rgba(148, 163, 184, 0.12));
             color: var(--text-main, #0f172a);
           }
           .sp-seg-btn.is-active {
@@ -11437,6 +11448,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           }
           .sp-filter-strip {
             padding: 10px 16px 12px;
+            background: var(--surface-2, transparent);
             border-bottom: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
           }
           .sp-filter-grid {
@@ -11476,11 +11488,19 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           }
           .sp-table-body {
             padding: 8px 16px 10px;
+            background: var(--surface, var(--bg-card, transparent));
           }
           #supplierPaymentHistory .notification-table-wrap {
             max-height: calc(100vh - 245px);
             min-height: 360px;
             margin-top: 0;
+            background: var(--surface, var(--bg-card));
+            border-color: var(--border-color, rgba(16, 185, 129, 0.2));
+          }
+          html[data-theme="dark"] #supplierPaymentHistory table th {
+            background: linear-gradient(110deg, #065f46, #0f766e);
+            color: #ecfdf5;
+            border-bottom-color: rgba(52, 211, 153, 0.25);
           }
           @media (max-width: 1024px) {
             .sp-filter-grid {
@@ -12106,11 +12126,12 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         acc.dossierHold += Number(item.dossierHold || 0);
         acc.dossierFee += Number(item.dossierFee || 0);
         acc.dsQui += Number(item.dsQui || 0);
+        acc.tienDienThoai += Number(item.tienDienThoai || 0);
         acc.paid += Number(item.paid || 0);
         acc.nccTraPhi += Number(item.nccTraPhi || 0);
         acc.remaining += Number(item.remaining || 0);
         return acc;
-      }, { soNcc: 0, newCount: 0, count: 0, cost: 0, tokenHold: 0, dossierHold: 0, dossierFee: 0, dsQui: 0, paid: 0, nccTraPhi: 0, remaining: 0 });
+      }, { soNcc: 0, newCount: 0, count: 0, cost: 0, tokenHold: 0, dossierHold: 0, dossierFee: 0, dsQui: 0, tienDienThoai: 0, paid: 0, nccTraPhi: 0, remaining: 0 });
     }
 
     function capNhatTongNhomNcc(groupId) {
@@ -12121,6 +12142,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       };
       setTxt(`nccGroup-${groupId}-dossierFee`, tong.dossierFee);
       setTxt(`nccGroup-${groupId}-dsQui`, tong.dsQui);
+      setTxt(`nccGroup-${groupId}-tienDienThoai`, tong.tienDienThoai);
       setTxt(`nccGroup-${groupId}-remaining`, tong.remaining);
     }
 
@@ -12161,7 +12183,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     function renderNccDebtManagement() {
       const searchValue = document.getElementById('nccDebtSearch')?.value || '';
       if (nccDebtFilterApplied && nccDebtSummaryData.length) {
-        const totalCost = nccDebtSummaryData.reduce((sum, item) => sum + Number(item.cost || 0), 0);
+        const totalCost = nccDebtSummaryData.reduce((sum, item) => sum + Number(item.cost || 0) + Number(item.tienDienThoai || 0), 0);
         document.getElementById('currentMonthRevenue').innerText = `${totalCost.toLocaleString('vi-VN')} đ`;
         document.getElementById('totalOrdersCount').innerText = `${nccDebtSummaryData.length} NCC`;
 
@@ -12171,6 +12193,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           const dossierHold = Number(item.dossierHold || 0);
           const dossierFee = Number(item.dossierFee || 0);
           const dsQui = Number(item.dsQui || 0);
+          const tienDienThoai = Number(item.tienDienThoai || 0);
           const paid = Number(item.paid || 0);
           const nccTraPhi = Number(item.nccTraPhi || 0);
           const remaining = Number(item.remaining || 0);
@@ -12178,7 +12201,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           const expanded = !isChild || nccGroupExpanded[groupId] !== false;
           const cls = isChild ? `ncc-group-child${isLastChild ? ' is-last-child' : ''}${expanded ? '' : ' is-collapsed'}` : '';
           const dataAttr = isChild ? ` data-group-id="${groupId}"` : '';
-          return `<tr class="${cls}"${dataAttr}><td style="text-align:center;">${sttText}</td><td><span class="cell-main">${escapeHtml(item.ncc || 'Khác')}</span></td><td style="text-align:center;">${Number(item.newCount || 0)}/${Number(item.count || 0)}</td><td style="text-align:right;color:#f43f5e;font-weight:bold;">${cost.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tokenHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${dossierHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dossierFee}" aria-label="Phí Hồ Sơ ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dossierFee', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dsQui}" aria-label="DS Quí ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dsQui', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;"><button type="button" onclick="moChiTietDaThanhToanNcc(decodeURIComponent('${encodeURIComponent(item.ncc || 'Khác')}'))" title="Bấm để xem chi tiết các phiếu đã thanh toán" style="background:transparent;border:none;padding:0;color:#34d399;font-weight:600;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;font-size:inherit;">${paid.toLocaleString('vi-VN')} đ</button></td><td style="text-align:right;color:#60a5fa;font-weight:600;">${nccTraPhi.toLocaleString('vi-VN')} đ</td><td id="nccDebtRemaining-${index}" class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${remaining.toLocaleString('vi-VN')} đ</td><td style="text-align:center;"><button class="btn btn-secondary" aria-label="Xem đăng ký ${escapeHtml(item.ncc || 'Khác')}" title="Xem đăng ký" style="padding:.3rem .5rem;font-size:.75rem;" onclick="loadNccRegistrationList(decodeURIComponent('${encodeURIComponent(item.ncc || 'Khác')}'))"><i class="fa-solid fa-list"></i></button></td></tr>`;
+          return `<tr class="${cls}"${dataAttr}><td style="text-align:center;">${sttText}</td><td><span class="cell-main">${escapeHtml(item.ncc || 'Khác')}</span></td><td style="text-align:center;">${Number(item.newCount || 0)}/${Number(item.count || 0)}</td><td style="text-align:right;color:#f43f5e;font-weight:bold;">${cost.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tokenHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${dossierHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dossierFee}" aria-label="Phí Hồ Sơ ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dossierFee', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${dsQui}" aria-label="DS Quí ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'dsQui', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;"><input class="form-input" type="number" min="0" step="1" value="${tienDienThoai}" aria-label="Tiền Điện Thoại ${escapeHtml(item.ncc || 'Khác')}" onchange="saveNccDebtAdjustment(${index}, 'tienDienThoai', this.value)" style="width:125px;text-align:right;padding:.4rem;"></td><td style="text-align:right;"><button type="button" onclick="moChiTietDaThanhToanNcc(decodeURIComponent('${encodeURIComponent(item.ncc || 'Khác')}'))" title="Bấm để xem chi tiết các phiếu đã thanh toán" style="background:transparent;border:none;padding:0;color:#34d399;font-weight:600;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;font-size:inherit;">${paid.toLocaleString('vi-VN')} đ</button></td><td style="text-align:right;color:#60a5fa;font-weight:600;">${nccTraPhi.toLocaleString('vi-VN')} đ</td><td id="nccDebtRemaining-${index}" class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${remaining.toLocaleString('vi-VN')} đ</td><td style="text-align:center;"><button class="btn btn-secondary" aria-label="Xem đăng ký ${escapeHtml(item.ncc || 'Khác')}" title="Xem đăng ký" style="padding:.3rem .5rem;font-size:.75rem;" onclick="loadNccRegistrationList(decodeURIComponent('${encodeURIComponent(item.ncc || 'Khác')}'))"><i class="fa-solid fa-list"></i></button></td></tr>`;
         };
 
         const groupBuckets = new Map(NHOM_NCC_CONG_NO.map(n => [n.id, []]));
@@ -12199,7 +12222,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             const groupStt = sttCounter;
             const expanded = nccGroupExpanded[nhom.id] !== false;
             const tong = tinhTongNhomNcc(nhom.id);
-            const groupRow = `<tr class="ncc-group-row" data-group-id="${nhom.id}"><td style="text-align:center;">${groupStt}</td><td><button type="button" class="ncc-group-toggle" onclick="toggleNccGroup('${nhom.id}')"><i data-group-icon="${nhom.id}" class="ncc-group-caret fa-solid ${expanded ? 'fa-chevron-down' : 'fa-chevron-right'}"></i><span class="ncc-group-name">${escapeHtml(nhom.ten)}</span><span class="ncc-group-count">(${tong.soNcc} NCC)</span></button></td><td style="text-align:center;">${tong.newCount}/${tong.count}</td><td style="text-align:right;color:#f43f5e;font-weight:bold;">${tong.cost.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tong.tokenHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tong.dossierHold.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-dossierFee" style="text-align:right;">${tong.dossierFee.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-dsQui" style="text-align:right;">${tong.dsQui.toLocaleString('vi-VN')} đ</td><td style="text-align:right;"><button type="button" onclick="moChiTietDaThanhToanNcc('', '${nhom.id}')" title="Bấm để xem chi tiết các phiếu đã thanh toán của nhóm" style="background:transparent;border:none;padding:0;color:#34d399;font-weight:700;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;font-size:inherit;">${tong.paid.toLocaleString('vi-VN')} đ</button></td><td style="text-align:right;color:#60a5fa;font-weight:700;">${tong.nccTraPhi.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-remaining" class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${tong.remaining.toLocaleString('vi-VN')} đ</td><td></td></tr>`;
+            const groupRow = `<tr class="ncc-group-row" data-group-id="${nhom.id}"><td style="text-align:center;">${groupStt}</td><td><button type="button" class="ncc-group-toggle" onclick="toggleNccGroup('${nhom.id}')"><i data-group-icon="${nhom.id}" class="ncc-group-caret fa-solid ${expanded ? 'fa-chevron-down' : 'fa-chevron-right'}"></i><span class="ncc-group-name">${escapeHtml(nhom.ten)}</span><span class="ncc-group-count">(${tong.soNcc} NCC)</span></button></td><td style="text-align:center;">${tong.newCount}/${tong.count}</td><td style="text-align:right;color:#f43f5e;font-weight:bold;">${tong.cost.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tong.tokenHold.toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${tong.dossierHold.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-dossierFee" style="text-align:right;">${tong.dossierFee.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-dsQui" style="text-align:right;">${tong.dsQui.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-tienDienThoai" style="text-align:right;">${tong.tienDienThoai.toLocaleString('vi-VN')} đ</td><td style="text-align:right;"><button type="button" onclick="moChiTietDaThanhToanNcc('', '${nhom.id}')" title="Bấm để xem chi tiết các phiếu đã thanh toán của nhóm" style="background:transparent;border:none;padding:0;color:#34d399;font-weight:700;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;font-size:inherit;">${tong.paid.toLocaleString('vi-VN')} đ</button></td><td style="text-align:right;color:#60a5fa;font-weight:700;">${tong.nccTraPhi.toLocaleString('vi-VN')} đ</td><td id="nccGroup-${nhom.id}-remaining" class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${tong.remaining.toLocaleString('vi-VN')} đ</td><td></td></tr>`;
             const childRows = groupEntries.map((entry, subIdx) => taoDongNcc(entry.item, entry.index, '•', nhom.id, subIdx === groupEntries.length - 1)).join('');
             return groupRow + childRows;
           }
@@ -12211,7 +12234,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const toggleAllBtnHtml = hasAnyGroup
           ? '<button type="button" id="nccToggleAllGroupsBtn" class="btn btn-secondary" style="padding:.35rem .7rem;font-size:.78rem;" onclick="toggleAllNccGroups()"></button>'
           : '';
-        document.getElementById('mainContainerBox').innerHTML = `<div class="overview-card" style="width:100%;"><div class="ncc-debt-head-row"><div class="overview-card-title" style="margin-bottom:0;"><i class="fa-solid fa-building-circle-exclamation"></i> Công Nợ Thực Đóng Nhà Cung Cấp Theo Tháng</div>${toggleAllBtnHtml}</div><div class="ncc-debt-formula-note">Công thức Còn Lại = Tổng Thực Đóng NCC + Tạm Giữ Hồ Sơ − Token Tạm Giữ − Phí Hồ Sơ − DS Quí − Phiếu Đã Thanh Toán Trong Kỳ + NCC Trả Phí (số âm thể hiện đã thanh toán vượt công nợ kỳ này).</div><div style="overflow-x:auto;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Đã Thanh Toán</th><th>NCC Trả Phí</th><th>Còn Lại</th><th>Thao tác</th></tr></thead><tbody>${summaryRows}</tbody></table></div><div id="nccDebtArchivePanel" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color);"></div><div id="nccRegistrationList" style="margin-top:1.2rem;"></div></div>`;
+        document.getElementById('mainContainerBox').innerHTML = `<div class="overview-card" style="width:100%;"><div class="ncc-debt-head-row"><div class="overview-card-title" style="margin-bottom:0;"><i class="fa-solid fa-building-circle-exclamation"></i> Công Nợ Thực Đóng Nhà Cung Cấp Theo Tháng</div>${toggleAllBtnHtml}</div><div class="ncc-debt-formula-note">Công thức Còn Lại = Tổng Thực Đóng NCC + Tạm Giữ Hồ Sơ − Token Tạm Giữ − Phí Hồ Sơ − DS Quí + Tiền Điện Thoại − Phiếu Đã Thanh Toán Trong Kỳ + NCC Trả Phí (số âm thể hiện đã thanh toán vượt công nợ kỳ này).</div><div style="overflow-x:auto;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Tiền Điện Thoại</th><th>Đã Thanh Toán</th><th>NCC Trả Phí</th><th>Còn Lại</th><th>Thao tác</th></tr></thead><tbody>${summaryRows}</tbody></table></div><div id="nccDebtArchivePanel" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border-color);"></div><div id="nccRegistrationList" style="margin-top:1.2rem;"></div></div>`;
         if (hasAnyGroup) capNhatNutMoTatCaGroup();
         return;
       }
@@ -12261,7 +12284,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     async function saveNccDebtAdjustment(index, field, rawValue) {
       const item = nccDebtSummaryData[index];
       const value = Number(rawValue);
-      if (!item || !['dossierFee', 'dsQui'].includes(field) || !Number.isFinite(value) || value < 0) return showAppToast('Vui lòng nhập số tiền hợp lệ.', 'Không thể lưu');
+      if (!item || !['dossierFee', 'dsQui', 'tienDienThoai'].includes(field) || !Number.isFinite(value) || value < 0) return showAppToast('Vui lòng nhập số tiền hợp lệ.', 'Không thể lưu');
       const { year, month, fromDate, toDate } = getNccDebtFilters();
       try {
         const response = await fetch(`${API_URL}/ncc-debts/adjustments`, {
@@ -12272,9 +12295,12 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu điều chỉnh công nợ NCC.');
         item[field] = value;
-        item.remaining = Number(item.cost || 0) + Number(item.dossierHold || 0) - Number(item.tokenHold || 0) - Number(item.dossierFee || 0) - Number(item.dsQui || 0) - Number(item.paid || 0) + Number(item.nccTraPhi || 0);
+        item.remaining = Number(item.cost || 0) + Number(item.dossierHold || 0) - Number(item.tokenHold || 0) - Number(item.dossierFee || 0) - Number(item.dsQui || 0) + Number(item.tienDienThoai || 0) - Number(item.paid || 0) + Number(item.nccTraPhi || 0);
         const remainingCell = document.getElementById(`nccDebtRemaining-${index}`);
         if (remainingCell) remainingCell.textContent = `${item.remaining.toLocaleString('vi-VN')} đ`;
+        const totalCost = (nccDebtSummaryData || []).reduce((sum, row) => sum + Number(row.cost || 0) + Number(row.tienDienThoai || 0), 0);
+        const revEl = document.getElementById('currentMonthRevenue');
+        if (revEl) revEl.innerText = `${totalCost.toLocaleString('vi-VN')} đ`;
         const nhom = timNhomNcc(item.ncc);
         if (nhom) capNhatTongNhomNcc(nhom.id);
         showAppToast('Đã lưu điều chỉnh công nợ NCC.');
@@ -12326,8 +12352,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           const filters = snapshot.filters || {};
           const period = [filters.month && filters.month !== 'ALL' ? `Tháng ${filters.month}` : '', filters.year && filters.year !== 'ALL' ? `Năm ${filters.year}` : '', filters.fromDate || filters.toDate ? `${filters.fromDate || '...'} - ${filters.toDate || '...'}` : ''].filter(Boolean).join(' / ') || 'Tất cả kỳ';
           const savedAt = new Date(snapshot.createdAt).toLocaleString('vi-VN');
-          const rows = (snapshot.rows || []).map((item, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(item.ncc || 'Khác')}</td><td style="text-align:center;">${Number(item.newCount || 0)}/${Number(item.count || 0)}</td><td style="text-align:right;">${Number(item.cost || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.tokenHold || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.dossierHold || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.dossierFee || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.dsQui || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.paid || 0).toLocaleString('vi-VN')} đ</td><td class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${Number(item.remaining || 0).toLocaleString('vi-VN')} đ</td></tr>`).join('');
-          return `<details style="border-bottom:1px solid var(--border-color);padding:.6rem 0;"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem;"><span>${escapeHtml(savedAt)} · ${escapeHtml(period)} · ${escapeHtml(snapshot.savedBy || 'Hệ thống')}</span><strong>${Number(snapshot.totalCost || 0).toLocaleString('vi-VN')} đ</strong></summary><div style="overflow-x:auto;margin-top:.75rem;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Đã Thanh Toán</th><th>Còn Lại</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+          const rows = (snapshot.rows || []).map((item, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(item.ncc || 'Khác')}</td><td style="text-align:center;">${Number(item.newCount || 0)}/${Number(item.count || 0)}</td><td style="text-align:right;">${Number(item.cost || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.tokenHold || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.dossierHold || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.dossierFee || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.dsQui || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.tienDienThoai || 0).toLocaleString('vi-VN')} đ</td><td style="text-align:right;">${Number(item.paid || 0).toLocaleString('vi-VN')} đ</td><td class="ncc-debt-remaining-value" style="text-align:right;font-weight:700;">${Number(item.remaining || 0).toLocaleString('vi-VN')} đ</td></tr>`).join('');
+          return `<details style="border-bottom:1px solid var(--border-color);padding:.6rem 0;"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem;"><span>${escapeHtml(savedAt)} · ${escapeHtml(period)} · ${escapeHtml(snapshot.savedBy || 'Hệ thống')}</span><strong>${Number(snapshot.totalCost || 0).toLocaleString('vi-VN')} đ</strong></summary><div style="overflow-x:auto;margin-top:.75rem;"><table><thead><tr><th>STT</th><th>Nhà Cung Cấp</th><th>Mới/Tổng ĐK</th><th>Tổng Thực Đóng NCC</th><th>Token Tạm Giữ</th><th>Tạm Giữ Hồ Sơ</th><th>Phí Hồ Sơ</th><th>DS Quí</th><th>Tiền Điện Thoại</th><th>Đã Thanh Toán</th><th>Còn Lại</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
         }).join('')}` : '<div class="cell-sub" style="padding:.75rem;text-align:center;">Chưa có số liệu lưu trữ.</div>';
       } catch (error) {
         panel.innerHTML = `<div class="cell-sub" style="padding:.75rem;text-align:center;">${escapeHtml(error.message)}</div>`;

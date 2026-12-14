@@ -18,6 +18,7 @@
     chiTietThanhToanThang: '',
     chiTietThanhToanYeuCau: 0,
     sort: 'remaining',
+    chartMode: 'combo',
     collapsedTables: Object.create(null),
     options: { employees: [], customers: [] },
     isAdmin: false,
@@ -47,7 +48,7 @@
     const link = document.createElement('link');
     link.id = 'customerDebtStyles';
     link.rel = 'stylesheet';
-    link.href = 'public/css/customer-debts.css?v=ugk-3';
+    link.href = 'public/css/customer-debts.css?v=ugk-4';
     document.head.appendChild(link);
     const employeeLink = link.cloneNode();
     employeeLink.id = 'employeeDebtStyles';
@@ -211,6 +212,24 @@
       loadReport();
     });
     find('#cdReport').addEventListener('click', handleReportClick);
+    find('#cdReport').addEventListener('keydown', event => {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.closest?.('.cd-chart-hit')) {
+        event.preventDefault();
+        event.target.closest('.cd-chart-hit').click();
+      }
+    });
+    find('#cdReport').addEventListener('mouseover', event => {
+      const hit = event.target.closest?.('.cd-chart-hit');
+      if (hit) updateChartHover(Number(hit.dataset.monthIdx));
+    });
+    find('#cdReport').addEventListener('focusin', event => {
+      const hit = event.target.closest?.('.cd-chart-hit');
+      if (hit) updateChartHover(Number(hit.dataset.monthIdx));
+    });
+    find('#cdReport').addEventListener('mouseleave', () => clearChartHover());
+    find('#cdReport').addEventListener('focusout', event => {
+      if (!event.relatedTarget?.closest?.('.cd-chart-stage')) clearChartHover();
+    });
     find('#cdReport').addEventListener('change', event => {
       if (event.target.id === 'cdCustomerSort') {
         state.sort = event.target.value;
@@ -508,43 +527,343 @@
       </article>`).join('')}</div>`;
   }
 
-  function renderMonthlyChart(months) {
-    const chartWidth = 900;
-    const chartHeight = 230;
-    const left = 44;
-    const right = 18;
-    const top = 14;
-    const bottom = 30;
-    const plotHeight = chartHeight - top - bottom;
-    const values = months.flatMap(month => [month.receivable || 0, month.paid || 0, month.remaining || 0]);
-    const maxPositive = Math.max(1, ...values.filter(value => value > 0));
-    const maxNegative = Math.max(0, ...values.map(value => Math.max(0, -value)));
-    const positiveHeight = plotHeight * maxPositive / (maxPositive + maxNegative);
-    const zeroY = top + positiveHeight;
-    const groupWidth = (chartWidth - left - right) / 12;
-    const barWidth = Math.min(12, groupWidth / 4);
-    const bars = months.map((month, index) => {
-      const x = left + groupWidth * index + groupWidth / 2;
-      const values = [
-        { value: month.receivable, color: '#93a4b8', offset: -barWidth * 1.6 },
-        { value: month.paid, color: '#159b79', offset: 0 },
-        { value: month.remaining, color: '#d88c31', offset: barWidth * 1.6 }
-      ];
-      return `${values.map(item => {
-        const scale = item.value >= 0 ? positiveHeight / maxPositive : (plotHeight - positiveHeight) / maxNegative;
-        const height = Math.max(1, Math.abs(item.value) * scale);
-        const y = item.value >= 0 ? zeroY - height : zeroY;
-        return `<rect x="${(x + item.offset - barWidth / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth}" height="${height.toFixed(1)}" rx="3" fill="${item.color}"><title>${money(item.value)}</title></rect>`;
-      }).join('')}<text x="${x.toFixed(1)}" y="${chartHeight - 7}" text-anchor="middle">T${index + 1}</text>`;
-    }).join('');
-    return `<section class="cd-card cd-chart-card">
-      <div class="cd-section-heading"><div><h3>Diễn biến công nợ</h3><p>Phải thu, đã thu và số dư chuyển tháng</p></div>
-        <div class="cd-legend"><span><i class="legend-total"></i>Phải thu</span><span><i class="legend-paid"></i>Đã thanh toán</span><span><i class="legend-left"></i>Còn lại</span></div>
+  function formatCompactMoney(value) {
+    const num = Number(value || 0);
+    if (!Number.isFinite(num) || num === 0) return '0';
+    const sign = num < 0 ? '-' : '';
+    const abs = Math.abs(num);
+    const fmt = (div, unit) => {
+      const v = abs / div;
+      const hasDecimal = v < 100 && Math.round(v * 10) % 10 !== 0;
+      return `${sign}${v.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: hasDecimal ? 1 : 0 })} ${unit}`;
+    };
+    if (abs >= 1e9) return fmt(1e9, 'tỷ');
+    if (abs >= 1e6) return fmt(1e6, 'tr');
+    if (abs >= 1e3) return fmt(1e3, 'k');
+    return `${sign}${Math.round(abs).toLocaleString('vi-VN')}`;
+  }
+
+  function computeNiceAxis(values) {
+    const nums = (values || []).map(v => (Number.isFinite(Number(v)) ? Number(v) : 0));
+    const rawMin = Math.min(0, ...nums);
+    const rawMax = Math.max(0, ...nums);
+    if (rawMin === 0 && rawMax === 0) {
+      return { min: 0, max: 1000000, step: 250000, ticks: [0, 250000, 500000, 750000, 1000000] };
+    }
+    const span = rawMax - rawMin || 1;
+    const roughStep = span / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(roughStep)));
+    const norm = roughStep / mag;
+    const niceNorm = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
+    const step = niceNorm * mag;
+    const min = rawMin < 0 ? Math.floor(rawMin / step) * step : 0;
+    const max = rawMax > 0 ? Math.ceil(rawMax / step) * step : 0;
+    const ticks = [];
+    const count = Math.min(8, Math.round((max - min) / step));
+    for (let i = 0; i <= count; i++) {
+      ticks.push(Number((min + i * step).toFixed(6)));
+    }
+    if (!ticks.includes(0)) ticks.push(0);
+    ticks.sort((a, b) => a - b);
+    return { min, max, step, ticks };
+  }
+
+  function buildMonotoneSmoothPath(points) {
+    if (!Array.isArray(points) || !points.length) return '';
+    if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+    const n = points.length;
+    const dx = [];
+    const dy = [];
+    const slopes = [];
+    for (let i = 0; i < n - 1; i++) {
+      const dxi = points[i + 1].x - points[i].x || 1;
+      const dyi = points[i + 1].y - points[i].y;
+      dx.push(dxi);
+      dy.push(dyi);
+      slopes.push(dyi / dxi);
+    }
+    const tangents = [slopes[0]];
+    for (let i = 1; i < n - 1; i++) {
+      if (slopes[i - 1] * slopes[i] <= 0) {
+        tangents.push(0);
+      } else {
+        tangents.push((slopes[i - 1] + slopes[i]) / 2);
+      }
+    }
+    tangents.push(slopes[n - 2]);
+    for (let i = 0; i < n - 1; i++) {
+      if (Math.abs(slopes[i]) < 1e-9) {
+        tangents[i] = 0;
+        tangents[i + 1] = 0;
+      } else {
+        const a = tangents[i] / slopes[i];
+        const b = tangents[i + 1] / slopes[i];
+        const s = a * a + b * b;
+        if (s > 9) {
+          const tau = 3 / Math.sqrt(s);
+          tangents[i] = tau * a * slopes[i];
+          tangents[i + 1] = tau * b * slopes[i];
+        }
+      }
+    }
+    let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+    for (let i = 0; i < n - 1; i++) {
+      const h = dx[i] / 3;
+      const cp1x = points[i].x + h;
+      const cp1y = points[i].y + tangents[i] * h;
+      const cp2x = points[i + 1].x - h;
+      const cp2y = points[i + 1].y - tangents[i + 1] * h;
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${points[i + 1].x.toFixed(1)} ${points[i + 1].y.toFixed(1)}`;
+    }
+    return d;
+  }
+
+  function normalizedMonthlySeries(months) {
+    const map = new Map((Array.isArray(months) ? months : []).map(m => [Number(m?.month), m]));
+    return Array.from({ length: 12 }, (_, idx) => {
+      const m = map.get(idx + 1) || {};
+      return {
+        month: idx + 1,
+        incurred: Number(m.incurred || 0),
+        oldDebt: Number(m.oldDebt || 0),
+        receivable: Number(m.receivable || 0),
+        paid: Number(m.paid || 0),
+        remaining: Number(m.remaining || 0)
+      };
+    });
+  }
+
+  function clearChartHover() {
+    const stage = find('.cd-chart-stage');
+    if (!stage) return;
+    stage.querySelectorAll('.cd-chart-col-bg.is-hovered, .cd-chart-dot.is-hovered, .cd-chart-xlabel.is-hovered').forEach(el => el.classList.remove('is-hovered'));
+    const tooltip = stage.querySelector('#cdChartTooltip');
+    if (tooltip) tooltip.hidden = true;
+  }
+
+  function updateChartHover(index) {
+    const stage = find('.cd-chart-stage');
+    if (!stage || !Number.isInteger(index) || index < 0 || index > 11) return;
+    const series = normalizedMonthlySeries(state.monthly?.months || []);
+    const item = series[index];
+    if (!item) return;
+
+    stage.querySelectorAll('.cd-chart-col-bg').forEach(el => el.classList.toggle('is-hovered', Number(el.dataset.colIdx) === index));
+    stage.querySelectorAll('.cd-chart-dot').forEach(el => el.classList.toggle('is-hovered', Number(el.dataset.dotIdx) === index));
+    stage.querySelectorAll('.cd-chart-xlabel').forEach(el => el.classList.toggle('is-hovered', Number(el.dataset.labelIdx) === index));
+
+    const tooltip = stage.querySelector('#cdChartTooltip');
+    if (!tooltip) return;
+    const rate = item.receivable > 0 ? Math.min(999, Math.round((item.paid / item.receivable) * 100)) : 0;
+    const year = state.monthly?.year || state.year || new Date().getFullYear();
+    tooltip.innerHTML = `
+      <div class="cd-chart-tt-head">
+        <strong>Tháng ${String(item.month).padStart(2, '0')} / ${year}</strong>
+        ${item.receivable > 0 ? `<span class="cd-chart-tt-rate">Thu ${rate}%</span>` : ''}
       </div>
-      <div class="cd-chart-wrap"><svg viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-label="Biểu đồ công nợ theo tháng">
-        <line x1="${left}" x2="${chartWidth - right}" y1="${zeroY}" y2="${zeroY}" class="cd-chart-axis"/>
-        ${bars}
-      </svg></div>
+      <div class="cd-chart-tt-rows">
+        <div><span><i style="background:#6366f1"></i>Phải thu</span><strong>${money(item.receivable)}</strong></div>
+        <div><span><i style="background:#10b981"></i>Đã thanh toán</span><strong class="is-paid">${money(item.paid)}</strong></div>
+        <div><span><i style="background:#f59e0b"></i>Còn lại</span><strong class="${item.remaining > 0 ? 'is-rem' : 'is-paid'}">${money(item.remaining)}</strong></div>
+      </div>
+      ${item.paid > 0 ? '<div class="cd-chart-tt-hint"><i class="fa-regular fa-hand-pointer"></i> Bấm để xem chi tiết thanh toán</div>' : ''}`;
+
+    const pct = ((64 + ((960 - 64 - 24) / 12) * (index + 0.5)) / 960) * 100;
+    tooltip.classList.remove('align-left', 'align-right');
+    if (index <= 1) {
+      tooltip.classList.add('align-left');
+      tooltip.style.left = `${Math.max(2, pct - 1)}%`;
+      tooltip.style.right = 'auto';
+    } else if (index >= 10) {
+      tooltip.classList.add('align-right');
+      tooltip.style.left = 'auto';
+      tooltip.style.right = `${Math.max(2, 100 - pct - 1)}%`;
+    } else {
+      tooltip.style.left = `${pct}%`;
+      tooltip.style.right = 'auto';
+    }
+    tooltip.hidden = false;
+  }
+
+  function renderMonthlyChart(months) {
+    const series = normalizedMonthlySeries(months);
+    const mode = state.chartMode === 'area' ? 'area' : 'combo';
+    const chartWidth = 960;
+    const chartHeight = 290;
+    const left = 64;
+    const right = 24;
+    const top = 28;
+    const bottom = 36;
+    const plotWidth = chartWidth - left - right;
+    const plotHeight = chartHeight - top - bottom;
+    const groupWidth = plotWidth / 12;
+
+    const allValues = series.flatMap(m => [m.receivable, m.paid, m.remaining]);
+    const axis = computeNiceAxis(allValues);
+    const range = axis.max - axis.min || 1;
+    const yOf = val => top + ((axis.max - val) / range) * plotHeight;
+    const zeroY = yOf(0);
+    const xOf = index => left + groupWidth * index + groupWidth / 2;
+
+    const totals = state.monthly?.totals || {};
+    const tongPhaiThu = Number(totals.receivable ?? series.reduce((s, m) => s + m.incurred, 0)) || 0;
+    const tongDaThu = Number(totals.paid ?? series.reduce((s, m) => s + m.paid, 0)) || 0;
+    const collectionRate = tongPhaiThu > 0 ? Math.min(999, Math.round((tongDaThu / tongPhaiThu) * 100)) : null;
+    const peakMonth = series.reduce((best, cur) => (cur.remaining > best.remaining ? cur : best), series[0]);
+
+    const currentDate = new Date();
+    const highlightMonth = Number(state.monthly?.year || state.year) === currentDate.getFullYear()
+      ? currentDate.getMonth() + 1
+      : 0;
+
+    const gridHtml = axis.ticks.map(tick => {
+      const y = yOf(tick);
+      const isZero = Math.abs(tick) < 1e-6;
+      return `
+        <line x1="${left}" x2="${chartWidth - right}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="${isZero ? 'cd-chart-axis' : 'cd-chart-grid'}"/>
+        <text x="${left - 10}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" class="cd-chart-ylabel">${escapeHtml(formatCompactMoney(tick))}</text>`;
+    }).join('');
+
+    const colBandsHtml = series.map((m, index) => {
+      const x = left + groupWidth * index;
+      return `<rect x="${(x + 3).toFixed(1)}" y="${top - 8}" width="${(groupWidth - 6).toFixed(1)}" height="${(plotHeight + 12).toFixed(1)}" rx="8" class="cd-chart-col-bg" data-col-idx="${index}"/>`;
+    }).join('');
+
+    const xLabelsHtml = series.map((m, index) => {
+      const cx = xOf(index);
+      const isCurrent = m.month === highlightMonth;
+      return `<text x="${cx.toFixed(1)}" y="${chartHeight - 10}" text-anchor="middle" class="cd-chart-xlabel${isCurrent ? ' is-current' : ''}" data-label-idx="${index}">T${m.month}</text>`;
+    }).join('');
+
+    const hitTargetsHtml = series.map((m, index) => {
+      const x = left + groupWidth * index;
+      const aria = `Tháng ${String(m.month).padStart(2, '0')}: Phải thu ${money(m.receivable)}, Đã thu ${money(m.paid)}, Còn lại ${money(m.remaining)}`;
+      return `<rect x="${x.toFixed(1)}" y="${top - 8}" width="${groupWidth.toFixed(1)}" height="${(plotHeight + bottom).toFixed(1)}" class="cd-chart-hit" data-month-idx="${index}" data-month-num="${m.month}" tabindex="0" role="button" aria-label="${escapeHtml(aria)}"/>`;
+    }).join('');
+
+    const buildAreaPath = pts => {
+      const line = buildMonotoneSmoothPath(pts);
+      if (!line) return '';
+      const last = pts[pts.length - 1];
+      const first = pts[0];
+      return `${line} L ${last.x.toFixed(1)} ${zeroY.toFixed(1)} L ${first.x.toFixed(1)} ${zeroY.toFixed(1)} Z`;
+    };
+
+    const recPts = series.map((m, i) => ({ x: xOf(i), y: yOf(m.receivable), val: m.receivable, idx: i }));
+    const paidPts = series.map((m, i) => ({ x: xOf(i), y: yOf(m.paid), val: m.paid, idx: i }));
+    const remPts = series.map((m, i) => ({ x: xOf(i), y: yOf(m.remaining), val: m.remaining, idx: i }));
+
+    let seriesHtml = '';
+    if (mode === 'combo') {
+      const barWidth = Math.min(16, Math.max(10, groupWidth * 0.23));
+      const gap = 4;
+      const barsHtml = series.map((m, index) => {
+        const cx = xOf(index);
+        const barSpecs = [
+          { val: m.receivable, x: cx - barWidth - gap / 2, fill: 'url(#cdGradReceivable)' },
+          { val: m.paid, x: cx + gap / 2, fill: 'url(#cdGradPaid)' }
+        ];
+        return barSpecs.map(b => {
+          const valY = yOf(b.val);
+          const y = b.val >= 0 ? valY : zeroY;
+          const h = Math.max(b.val === 0 ? 1.5 : 3, Math.abs(zeroY - valY));
+          return `<rect x="${b.x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${b.fill}" class="cd-chart-bar"/>`;
+        }).join('');
+      }).join('');
+
+      const remArea = buildAreaPath(remPts);
+      const remLine = buildMonotoneSmoothPath(remPts);
+      const remDotsAndLabels = remPts.map((pt, index) => {
+        const label = pt.val !== 0 ? formatCompactMoney(pt.val) : '';
+        const labelY = pt.val >= 0 ? Math.max(top - 6, pt.y - 10) : Math.min(chartHeight - bottom + 14, pt.y + 16);
+        return `
+          <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.5" fill="#f59e0b" class="cd-chart-dot" data-dot-idx="${index}"/>
+          ${label ? `<text x="${pt.x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" class="cd-chart-val-label">${escapeHtml(label)}</text>` : ''}`;
+      }).join('');
+
+      seriesHtml = `
+        ${barsHtml}
+        <path d="${remArea}" fill="url(#cdGradRemainingArea)" class="cd-chart-area"/>
+        <path d="${remLine}" fill="none" stroke="#f59e0b" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" filter="url(#cdLineGlow)" class="cd-chart-line"/>
+        ${remDotsAndLabels}`;
+    } else {
+      const layers = [
+        { pts: recPts, area: 'url(#cdGradReceivableArea)', stroke: '#6366f1', dash: 'stroke-dasharray="5 4"', width: 2.2, r: 3.5 },
+        { pts: paidPts, area: 'url(#cdGradPaidArea)', stroke: '#10b981', dash: '', width: 2.6, r: 4 },
+        { pts: remPts, area: 'url(#cdGradRemainingArea)', stroke: '#f59e0b', dash: '', width: 3, r: 4.5 }
+      ];
+      seriesHtml = layers.map(layer => {
+        const areaPath = buildAreaPath(layer.pts);
+        const linePath = buildMonotoneSmoothPath(layer.pts);
+        const dots = layer.pts.map((pt, index) => `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${layer.r}" fill="${layer.stroke}" class="cd-chart-dot" data-dot-idx="${index}"/>`).join('');
+        return `
+          <path d="${areaPath}" fill="${layer.area}" class="cd-chart-area"/>
+          <path d="${linePath}" fill="none" stroke="${layer.stroke}" stroke-width="${layer.width}" ${layer.dash} stroke-linecap="round" stroke-linejoin="round" class="cd-chart-line"/>
+          ${dots}`;
+      }).join('');
+    }
+
+    const insightHtml = [
+      collectionRate !== null ? `<span class="cd-chart-insight is-rate"><i class="fa-solid fa-circle-check"></i> Tỷ lệ thu năm: <strong>${collectionRate}%</strong></span>` : '',
+      peakMonth && peakMonth.remaining > 0 ? `<span class="cd-chart-insight is-peak"><i class="fa-solid fa-arrow-trend-up"></i> Dư nợ cao nhất T${peakMonth.month}: <strong>${escapeHtml(formatCompactMoney(peakMonth.remaining))}</strong></span>` : ''
+    ].filter(Boolean).join('');
+
+    return `<section class="cd-card cd-chart-card">
+      <div class="cd-section-heading">
+        <div>
+          <h3>Diễn biến công nợ</h3>
+          <p>Phải thu, đã thu và số dư chuyển tháng</p>
+          ${insightHtml ? `<div class="cd-chart-insights">${insightHtml}</div>` : ''}
+        </div>
+        <div class="cd-chart-header-right">
+          <div class="cd-chart-switcher" role="group" aria-label="Kiểu hiển thị biểu đồ">
+            <button type="button" class="cd-chart-mode-btn ${mode === 'combo' ? 'is-active' : ''}" data-chart-mode="combo"><i class="fa-solid fa-chart-column"></i> Cột &amp; Đường</button>
+            <button type="button" class="cd-chart-mode-btn ${mode === 'area' ? 'is-active' : ''}" data-chart-mode="area"><i class="fa-solid fa-chart-area"></i> Xu hướng</button>
+          </div>
+          <div class="cd-legend">
+            <span><i class="legend-total"></i>Phải thu</span>
+            <span><i class="legend-paid"></i>Đã thanh toán</span>
+            <span><i class="legend-left"></i>Còn lại</span>
+          </div>
+        </div>
+      </div>
+      <div class="cd-chart-stage">
+        <div class="cd-chart-wrap">
+          <svg viewBox="0 0 ${chartWidth} ${chartHeight}" role="img" aria-label="Biểu đồ diễn biến công nợ theo tháng">
+            <defs>
+              <linearGradient id="cdGradReceivable" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6366f1"/>
+                <stop offset="100%" stop-color="#818cf8" stop-opacity="0.72"/>
+              </linearGradient>
+              <linearGradient id="cdGradPaid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#10b981"/>
+                <stop offset="100%" stop-color="#059669" stop-opacity="0.82"/>
+              </linearGradient>
+              <linearGradient id="cdGradRemainingArea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.24"/>
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.01"/>
+              </linearGradient>
+              <linearGradient id="cdGradPaidArea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#10b981" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#10b981" stop-opacity="0.01"/>
+              </linearGradient>
+              <linearGradient id="cdGradReceivableArea" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6366f1" stop-opacity="0.16"/>
+                <stop offset="100%" stop-color="#6366f1" stop-opacity="0.01"/>
+              </linearGradient>
+              <filter id="cdLineGlow" x="-10%" y="-20%" width="120%" height="140%">
+                <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#f59e0b" flood-opacity="0.32"/>
+              </filter>
+            </defs>
+            ${gridHtml}
+            ${colBandsHtml}
+            ${seriesHtml}
+            ${xLabelsHtml}
+            ${hitTargetsHtml}
+          </svg>
+        </div>
+        <div class="cd-chart-tooltip" id="cdChartTooltip" hidden></div>
+      </div>
     </section>`;
   }
 
@@ -666,14 +985,14 @@
           <div class="cd-section-actions"><label class="cd-sort">Sắp xếp<select id="cdCustomerSort"><option value="remaining" ${state.sort === 'remaining' ? 'selected' : ''}>Còn nợ cao nhất</option><option value="debt" ${state.sort === 'debt' ? 'selected' : ''}>Công nợ cao nhất</option><option value="sales" ${state.sort === 'sales' ? 'selected' : ''}>Doanh số cao nhất</option><option value="paid" ${state.sort === 'paid' ? 'selected' : ''}>Đã thu cao nhất</option><option value="name" ${state.sort === 'name' ? 'selected' : ''}>Tên khách hàng</option></select></label>${renderTableToggle('customers', customersCollapsed)}</div>
         </div>
         <div id="cd-customers-table-content" data-table-content="customers" ${customersCollapsed ? 'hidden' : ''}><div class="cd-table-scroll"><table class="cd-table">
-          <thead><tr><th>Khách hàng</th><th>MST</th><th>Nhân viên phụ trách</th><th>Số đơn</th><th>Doanh số</th><th>Công nợ</th><th>Đã thu</th><th>Khấu trừ</th><th>Còn nợ</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th>Khách hàng</th><th>Nhân viên phụ trách</th><th>Số đơn</th><th>Doanh số</th><th>Công nợ</th><th>Đã thu</th><th>Khấu trừ</th><th>Còn nợ</th><th>Trạng thái</th></tr></thead>
           <tbody>${summary.customers?.length ? summary.customers.map(customer => `<tr class="cd-customer-row" data-customer="${escapeHtml(customer.name)}">
             <td><button type="button" class="cd-link-button" data-customer-detail="${escapeHtml(customer.name)}">${escapeHtml(customer.name || 'Khách lẻ')}</button></td>
-            <td>${escapeHtml(customer.mst || '—')}</td><td>${escapeHtml(customer.employee || '—')}</td><td>${customer.orderCount || 0}</td>
+            <td>${escapeHtml(customer.employee || '—')}</td><td>${customer.orderCount || 0}</td>
             <td>${money(customer.sales)}</td><td>${money(customer.debt)}</td><td class="cd-positive">${money(customer.paid)}</td>
             <td>${money(customer.deduction || 0)}</td>
             <td class="${customer.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(customer.remaining)}</td><td>${statusBadge(customer)}</td>
-          </tr>`).join('') : '<tr><td colspan="10" class="cd-empty">Không có dữ liệu phù hợp với bộ lọc.</td></tr>'}</tbody>
+          </tr>`).join('') : '<tr><td colspan="9" class="cd-empty">Không có dữ liệu phù hợp với bộ lọc.</td></tr>'}</tbody>
         </table></div>
         ${renderPager(summary.page, summary.totalPages, summary.totalCustomers, 'cd-customer-page')}</div>
       </section>`;
@@ -1156,6 +1475,24 @@
   }
 
   function handleReportClick(event) {
+    const chartModeBtn = event.target.closest('[data-chart-mode]');
+    if (chartModeBtn) {
+      const nextMode = chartModeBtn.dataset.chartMode === 'area' ? 'area' : 'combo';
+      if (state.chartMode !== nextMode) {
+        state.chartMode = nextMode;
+        const card = chartModeBtn.closest('.cd-chart-card');
+        if (card) card.outerHTML = renderMonthlyChart(state.monthly?.months || []);
+      }
+      return;
+    }
+    const chartHit = event.target.closest('.cd-chart-hit');
+    if (chartHit) {
+      const monthNum = Number(chartHit.dataset.monthNum);
+      const series = normalizedMonthlySeries(state.monthly?.months || []);
+      const found = series.find(item => item.month === monthNum);
+      if (found && found.paid > 0) moChiTietThanhToanThang(monthNum);
+      return;
+    }
     const paymentDetail = event.target.closest('[data-payment-detail]');
     if (paymentDetail) {
       moChiTietThanhToanThang(paymentDetail.dataset.paymentDetail);

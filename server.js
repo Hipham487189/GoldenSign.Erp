@@ -2124,9 +2124,10 @@ app.get('/api/orders/ncc-debts', requirePermission('view_debts'), async (req, re
       row.dossierHold = laNccOneCa(row.ncc) ? Math.round(Number(row.count || 0) * donGiaTamGiuHsOne) : 0;
       row.dossierFee = Number(adjustment?.dossierFee || 0);
       row.dsQui = Number(adjustment?.dsQui || 0);
+      row.tienDienThoai = Number(adjustment?.tienDienThoai || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
       row.nccTraPhi = Number(nccTraPhiTheoNcc.get(row.ncc) || 0);
-      row.remaining = Number(row.cost || 0) + Number(row.dossierHold || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid + row.nccTraPhi;
+      row.remaining = Number(row.cost || 0) + Number(row.dossierHold || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui + row.tienDienThoai - row.paid + row.nccTraPhi;
     });
     res.json({ success: true, data: { rows } });
   } catch (error) {
@@ -2140,7 +2141,7 @@ app.patch('/api/orders/ncc-debts/adjustments', requireAuth, requirePermission('m
     const supplier = String(req.body.supplier || '').trim();
     const field = String(req.body.field || '');
     const value = Number(req.body.value);
-    if (!supplier || !['dossierFee', 'dsQui'].includes(field) || !Number.isFinite(value) || value < 0) {
+    if (!supplier || !['dossierFee', 'dsQui', 'tienDienThoai'].includes(field) || !Number.isFinite(value) || value < 0) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập NCC và số tiền hợp lệ.' });
     }
     const periodKey = getNccDebtPeriodKey(req.body);
@@ -2168,6 +2169,7 @@ app.post('/api/orders/ncc-debts/snapshots', requireAuth, requirePermission('mana
         dossierHold: number(item.dossierHold),
         dossierFee: number(item.dossierFee),
         dsQui: number(item.dsQui),
+        tienDienThoai: number(item.tienDienThoai),
         paid: number(item.paid),
         nccTraPhi: number(item.nccTraPhi),
         remaining: number(item.remaining)
@@ -2180,7 +2182,7 @@ app.post('/api/orders/ncc-debts/snapshots', requireAuth, requirePermission('mana
       filters,
       rows,
       totalNcc: rows.length,
-      totalCost: rows.reduce((sum, item) => sum + item.cost, 0),
+      totalCost: rows.reduce((sum, item) => sum + item.cost + item.tienDienThoai, 0),
       savedBy: String(req.auth?.username || 'Hệ thống').trim()
     });
     res.status(201).json({ success: true, data: snapshot });
@@ -2394,9 +2396,10 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
       row.dossierHold = laNccOneCa(row.ncc) ? Math.round(Number(row.count || 0) * donGiaTamGiuHsOne) : 0;
       row.dossierFee = Number(adjustment?.dossierFee || 0);
       row.dsQui = Number(adjustment?.dsQui || 0);
+      row.tienDienThoai = Number(adjustment?.tienDienThoai || 0);
       row.paid = Number(thanhToanTheoNcc.get(row.ncc) || 0);
       row.nccTraPhi = Number(nccTraPhiTheoNcc.get(row.ncc) || 0);
-      row.remaining = Number(row.cost || 0) + Number(row.dossierHold || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui - row.paid + row.nccTraPhi;
+      row.remaining = Number(row.cost || 0) + Number(row.dossierHold || 0) - Number(row.tokenHold || 0) - row.dossierFee - row.dsQui + row.tienDienThoai - row.paid + row.nccTraPhi;
     });
 
     const detailPipeline = [
@@ -2456,6 +2459,7 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
       { header: 'Tạm Giữ Hồ Sơ', key: 'dossierHold', width: 18, style: { numFmt: '#,##0' } },
       { header: 'Phí Hồ Sơ', key: 'dossierFee', width: 18, style: { numFmt: '#,##0' } },
       { header: 'DS Quí', key: 'dsQui', width: 18, style: { numFmt: '#,##0' } },
+      { header: 'Tiền Điện Thoại', key: 'tienDienThoai', width: 18, style: { numFmt: '#,##0' } },
       { header: 'Đã Thanh Toán', key: 'paid', width: 18, style: { numFmt: '#,##0' } },
       { header: 'NCC Trả Phí', key: 'nccTraPhi', width: 18, style: { numFmt: '#,##0' } },
       { header: 'Còn Lại', key: 'remaining', width: 18, style: { numFmt: '#,##0' } }
@@ -2470,6 +2474,7 @@ app.get('/api/orders/ncc-debts/export', requirePermission('view_debts'), async (
         dossierHold: Number(item.dossierHold || 0),
         dossierFee: Number(item.dossierFee || 0),
         dsQui: Number(item.dsQui || 0),
+        tienDienThoai: Number(item.tienDienThoai || 0),
         paid: Number(item.paid || 0),
         nccTraPhi: Number(item.nccTraPhi || 0),
         remaining: Number(item.remaining || 0)

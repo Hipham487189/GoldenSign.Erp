@@ -61,6 +61,9 @@ html[data-theme] body {
   --sidebar-border: var(--border);
   --bg-card: var(--surface);
   --bg-card-solid: var(--surface);
+  --card-bg: var(--surface);
+  --bg-soft: var(--surface-2);
+  --bg-input: var(--input-bg);
   --border-color: var(--border);
   --border-strong: color-mix(in srgb, var(--primary) 35%, var(--border));
   --text-main: var(--text);
