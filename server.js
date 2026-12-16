@@ -50,7 +50,14 @@ const {
   phanTichLenhDayGoku
 } = require('./services/aiTroLyNghiepVu');
 const { normalizeCaseFileMst, getCaseFileMstQueryValues, isValidCaseFileDate, buildCaseFilePreview, buildCaseFileUpdateOperations } = require('./services/orderCaseFileImport');
-const { extractSmartSignInvoice, smartSignStatusLabel } = require('./services/smartSignInvoiceStatus');
+const {
+  extractSmartSignInvoice,
+  smartSignStatusLabel,
+  tinhMaTrangThaiHoaDon,
+  coTheDungPdfDaLuu,
+  canCapNhatPdfKhiDongBo,
+  laBufferPdfHopLe
+} = require('./services/smartSignInvoiceStatus');
 const { buildOrderHistoryChanges, filterMeaningfulOrderHistoryChanges } = require('./services/orderHistoryDiff');
 const { phanNhomLichSuDonHang, chuanHoaLichSuGiaoNhan, chuanHoaLichSuHoSo, locLichSuTheoNhom, NHOM_LICH_SU } = require('./services/phanLoaiLichSuDonHang');
 const { tinhQuyTrinhDonHang } = require('./services/quyTrinhDonHang');
@@ -74,6 +81,7 @@ const { ghiSauCapNhat } = require('./services/nhatKyCongCu');
 const { luuTepNang, docTepNang, laThamChieuTep } = require('./services/fileStorageService');
 const { truTokenChoDon, hoanTokenDon, dongTokenChoDon } = require('./services/tokenKho');
 const { chuanHoaMaGiaoDich, tinhMaBamTepDataUrl, timPhieuUncTrung, kiemTraTrungUncTruocKhiLuu } = require('./services/kiemTraTrungUnc');
+const { tinhPhanBoChuyenNcc, tachMaPhieuGoc, taoDieuKienDaChuyenNcc } = require('./services/chuyenUncNcc');
 
 const TRUONG_TEP_DON_HANG = ['Hợp Đồng / GDK', 'Xác Nhận/ BBBG', 'GPKD', 'CCCD', 'File tong', 'FILE ĐÍNH KÈM'];
 
@@ -2837,6 +2845,7 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
       { $match: { $and: [boLoc, { $or: [{ 'Số Tiền UNC': { $gt: 0 } }, { 'phieuUnc.0': { $exists: true } }] }] } },
       { $project: {
         'Mã Đơn Hàng': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, MST: 1, 'Nhân Viên Đăng Ký': 1, NCC: 1,
+        chiTietNcc: { $map: { input: { $cond: [{ $isArray: '$chiTietSanPham' }, '$chiTietSanPham', []] }, as: 'sp', in: { maDong: '$$sp.maDong', ncc: '$$sp.ncc' } } },
         phieu: { $concatArrays: [
           { $cond: [{ $gt: [{ $ifNull: ['$Số Tiền UNC', 0] }, 0] }, [{
             loai: 'cu', soTien: '$Số Tiền UNC', ngay: '$Ngày Thanh Toán UNC', kyThanhToan: { $ifNull: ['$Kỳ Thanh Toán UNC', { $substrCP: [{ $convert: { input: '$Ngày Thanh Toán UNC', to: 'string', onError: '', onNull: '' } }, 0, 7] }] }, ngayGui: '$Ngày Upload UNC',
@@ -2933,16 +2942,15 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
     ]);
     const cacNcc = [...new Set([...(cacNccDon || []), ...(cacNccChiTiet || [])].map(s => String(s || '').trim()).filter(Boolean))];
     const items = ketQua?.items || [];
-    const maNguon = items.map(item => ({
-      sourceOrderId: String(item._id),
-      sourceUncId: String(item.phieu?.maPhieu || 'cu')
-    }));
-    const daChuyen = maNguon.length ? await SupplierPayment.find({
-      $or: maNguon
+    const orderIds = [...new Set(items.map(item => String(item._id)))];
+    const daChuyen = orderIds.length ? await SupplierPayment.find({
+      sourceOrderId: { $in: orderIds }
     }).select({ sourceOrderId: 1, sourceUncId: 1, _id: 0 }).lean() : [];
-    const khoaDaChuyen = new Set(daChuyen.map(item => `${item.sourceOrderId}|${item.sourceUncId}`));
+    const khoaDaChuyen = new Set(daChuyen.map(item => `${item.sourceOrderId}|${tachMaPhieuGoc(item.sourceUncId)}`));
     items.forEach(item => {
       item.phieu.daChuyenNcc = khoaDaChuyen.has(`${String(item._id)}|${String(item.phieu?.maPhieu || 'cu')}`);
+      item.phieu.chuyenNcc = tinhPhanBoChuyenNcc(item, item.phieu);
+      delete item.chiTietNcc;
     });
     const soPhieu = ketQua?.tong?.[0]?.soPhieu || 0;
     return res.json({ success: true, data: {
@@ -3843,51 +3851,119 @@ app.post('/api/orders/unc/:id/chuyen-ncc', requireAuth, requirePermission('manag
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
     const maPhieu = String(req.body.maPhieu || '').trim();
     const order = await DonHang.findById(req.params.id).select({
-      'Mã Đơn Hàng': 1, NCC: 1, 'Nhân Viên Đăng Ký': 1,
+      'Mã Đơn Hàng': 1, NCC: 1, 'Nhân Viên Đăng Ký': 1, chiTietSanPham: 1,
       'Số Tiền UNC': 1, 'Ngày Thanh Toán UNC': 1, 'Kỳ Thanh Toán UNC': 1, 'Trạng Thái UNC': 1,
       'Tên Ngân Hàng UNC': 1, 'Mã Giao Dịch UNC': 1, 'Nội Dung UNC': 1, phieuUnc: 1
     }).lean();
     if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
     const phieuMoi = maPhieu ? order.phieuUnc?.find(item => item.maPhieu === maPhieu) : null;
     const phieu = phieuMoi
-      ? { soTien: phieuMoi.soTien, ngay: phieuMoi.ngay, kyThanhToan: phieuMoi.kyThanhToan, trangThai: phieuMoi.trangThai, tenNganHang: phieuMoi.tenNganHang, maGiaoDich: phieuMoi.maGiaoDich, ghiChu: phieuMoi.ghiChu }
+      ? {
+          loai: 'moi',
+          maPhieu: phieuMoi.maPhieu,
+          soTien: phieuMoi.soTien,
+          ngay: phieuMoi.ngay,
+          kyThanhToan: phieuMoi.kyThanhToan,
+          trangThai: phieuMoi.trangThai,
+          tenNganHang: phieuMoi.tenNganHang,
+          maGiaoDich: phieuMoi.maGiaoDich,
+          ghiChu: phieuMoi.ghiChu,
+          phanBo: phieuMoi.phanBo || []
+        }
       : maPhieu ? null : {
-          soTien: order['Số Tiền UNC'], ngay: order['Ngày Thanh Toán UNC'], kyThanhToan: order['Kỳ Thanh Toán UNC'], trangThai: order['Trạng Thái UNC'],
-          tenNganHang: order['Tên Ngân Hàng UNC'], maGiaoDich: order['Mã Giao Dịch UNC'], ghiChu: order['Nội Dung UNC']
+          loai: 'cu',
+          soTien: order['Số Tiền UNC'],
+          ngay: order['Ngày Thanh Toán UNC'],
+          kyThanhToan: order['Kỳ Thanh Toán UNC'],
+          trangThai: order['Trạng Thái UNC'],
+          tenNganHang: order['Tên Ngân Hàng UNC'],
+          maGiaoDich: order['Mã Giao Dịch UNC'],
+          ghiChu: order['Nội Dung UNC'],
+          phanBo: []
         };
     if (!phieu) return res.status(404).json({ success: false, message: 'Không tìm thấy phiếu UNC.' });
     if (phieu.trangThai !== 'Đã Duyệt') return res.status(409).json({ success: false, message: 'Chỉ chuyển phiếu UNC đã duyệt sang Thanh Toán NCC.' });
-    const supplier = String(order.NCC || '').trim();
-    const nccChuan = supplier.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const nccDuocChuyen = new Set(['NEX', 'FPT', 'EASYINVOICEHUONG', 'WIN', 'CA2NCM', 'ICA', 'NCCA', 'WINCA', 'VIETTEL']);
-    if (!nccDuocChuyen.has(nccChuan)) return res.status(403).json({ success: false, message: 'NCC này chưa được phép chuyển từ UNC sang Thanh Toán NCC.' });
-    const amount = Number(phieu.soTien);
+
+    const phanTich = tinhPhanBoChuyenNcc(order, phieu);
+    if (phanTich.thieuPhanBoNhieuNcc) {
+      return res.status(400).json({ success: false, message: 'Phiếu UNC có nhiều NCC nhưng thiếu phân bổ chi tiết theo sản phẩm.' });
+    }
+    if (!phanTich.duDieuKien.length) {
+      return res.status(403).json({ success: false, message: 'NCC này chưa được phép chuyển từ UNC sang Thanh Toán NCC.' });
+    }
+
     const paymentDate = String(phieu.ngay || '').trim();
     const paymentPeriod = getPaymentPeriod(paymentDate, req.body.paymentPeriod || phieu.kyThanhToan);
-    if (!supplier || !paymentPeriod || !Number.isFinite(amount) || amount <= 0) {
+    if (!paymentPeriod || phanTich.duDieuKien.some(muc => !Number.isFinite(muc.amount) || muc.amount <= 0)) {
       return res.status(400).json({ success: false, message: 'Phiếu UNC thiếu NCC, ngày thanh toán hoặc số tiền hợp lệ.' });
     }
+
     const sourceOrderId = String(order._id);
-    const sourceUncId = maPhieu || 'cu';
-    const daChuyen = await SupplierPayment.exists({ sourceOrderId, sourceUncId });
+    const baseUncId = maPhieu || 'cu';
+    const daChuyen = await SupplierPayment.exists(taoDieuKienDaChuyenNcc(sourceOrderId, baseUncId));
     if (daChuyen) return res.status(409).json({ success: false, message: 'Phiếu UNC này đã được chuyển sang Thanh Toán NCC.' });
-    const chiTiet = [
-      `Từ UNC đơn ${order['Mã Đơn Hàng'] || sourceOrderId}`,
-      phieu.tenNganHang,
-      phieu.maGiaoDich ? `GD: ${phieu.maGiaoDich}` : '',
-      phieu.ghiChu
-    ].filter(Boolean).join(' • ').slice(0, 2000);
-    const payment = await SupplierPayment.create({
-      supplier, amount, paymentDate, paymentPeriod,
-      employee: String(order['Nhân Viên Đăng Ký'] || '').trim(),
-      enteredBy: String(req.auth?.username || 'Hệ thống'),
-      paymentMethod: 'Chuyển khoản', note: chiTiet,
-      sourceOrderId, sourceUncId, createdBy: String(req.auth?.username || 'Hệ thống')
+
+    const laTachNhieuPhieu = phanTich.duDieuKien.length > 1;
+    const maDonLabel = order['Mã Đơn Hàng'] || sourceOrderId;
+    const employee = String(order['Nhân Viên Đăng Ký'] || '').trim();
+    const enteredBy = String(req.auth?.username || 'Hệ thống');
+    const docs = phanTich.duDieuKien.map(muc => {
+      const chiTiet = [
+        `Từ UNC đơn ${maDonLabel}`,
+        phanTich.nhieuNcc ? `Tách NCC: ${muc.supplier}` : '',
+        phieu.tenNganHang,
+        phieu.maGiaoDich ? `GD: ${phieu.maGiaoDich}` : '',
+        phieu.ghiChu
+      ].filter(Boolean).join(' • ').slice(0, 2000);
+      return {
+        supplier: muc.supplier,
+        amount: muc.amount,
+        paymentDate,
+        paymentPeriod,
+        employee,
+        enteredBy,
+        paymentMethod: 'Chuyển khoản',
+        note: chiTiet,
+        sourceOrderId,
+        sourceUncId: laTachNhieuPhieu ? `${baseUncId}::${muc.nccChuan}` : baseUncId,
+        createdBy: enteredBy
+      };
     });
+
+    let created = [];
+    if (docs.length === 1) {
+      const payment = await SupplierPayment.create(docs[0]);
+      created = [payment];
+    } else {
+      try {
+        created = await SupplierPayment.insertMany(docs, { ordered: true });
+      } catch (insertErr) {
+        const daTaoIds = Array.isArray(insertErr?.insertedDocs)
+          ? insertErr.insertedDocs.map(item => item?._id).filter(Boolean)
+          : [];
+        if (daTaoIds.length) {
+          await SupplierPayment.deleteMany({ _id: { $in: daTaoIds } }).catch(() => {});
+        }
+        throw insertErr;
+      }
+    }
+
+    const tomTatChuyen = phanTich.duDieuKien.map(muc => `${muc.supplier}: ${muc.amount} VNĐ (${paymentPeriod})`).join('; ');
+    const ghiChuThem = [
+      phanTich.khongDuDieuKien.length ? `bỏ qua NCC: ${phanTich.khongDuDieuKien.map(x => `${x.supplier} (${x.amount})`).join(', ')}` : '',
+      phanTich.chuaPhanBo > 0 ? `chưa phân bổ: ${phanTich.chuaPhanBo}` : ''
+    ].filter(Boolean).join('; ');
     await writeOrderAudit(order._id, req, 'UPDATE', [
-      { field: 'UNC->NCC', from: 'Chưa chuyển', to: `${supplier}: ${amount} VNĐ (${paymentPeriod})` }
-    ], `Chuyển phiếu UNC ${sourceUncId === 'cu' ? order['Mã Đơn Hàng'] : sourceUncId} sang Thanh Toán NCC`);
-    return res.status(201).json({ success: true, data: payment });
+      { field: 'UNC->NCC', from: 'Chưa chuyển', to: ghiChuThem ? `${tomTatChuyen} [${ghiChuThem}]` : tomTatChuyen }
+    ], `Chuyển phiếu UNC ${baseUncId === 'cu' ? maDonLabel : baseUncId} sang Thanh Toán NCC`);
+
+    return res.status(201).json({
+      success: true,
+      data: created.length === 1 ? created[0] : created,
+      items: created,
+      skippedSuppliers: phanTich.khongDuDieuKien,
+      unallocatedAmount: phanTich.chuaPhanBo
+    });
   } catch (loi) {
     if (loi?.code === 11000) return res.status(409).json({ success: false, message: 'Phiếu UNC này đã được chuyển sang Thanh Toán NCC.' });
     console.error('Lỗi chuyển UNC sang thanh toán NCC:', loi.message);
@@ -5289,7 +5365,16 @@ app.post('/api/invoice/sync-statuses', requireAuth, requirePermission('view_orde
     if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
     const scopeFilter = buildOrderFilter({}, { scopeUser: accessUser });
     const orders = await DonHang.find({ ...scopeFilter, _id: { $in: orderIds } })
-      .select({ _id: 1, 'Mã Đơn Hàng': 1, 'SmartSign MBMat': 1, 'SmartSign PDF Available': 1 })
+      .select({
+        _id: 1,
+        'Mã Đơn Hàng': 1,
+        'SmartSign MBMat': 1,
+        'SmartSign PDF Available': 1,
+        'SmartSign TTHDon': 1,
+        'SmartSign PDF FileRef': 1,
+        'SmartSign PDF Source': 1,
+        'SmartSign PDF TTHDon': 1
+      })
       .lean();
     const ordersById = new Map(orders.map(order => [String(order._id), order]));
     const checks = orderIds.map(orderId => ({ orderId, order: ordersById.get(orderId) }));
@@ -5314,16 +5399,56 @@ app.post('/api/invoice/sync-statuses', requireAuth, requirePermission('view_orde
           if (!Number.isFinite(statusCode)) return { orderId, status: 'error', message: 'SmartSign chưa trả mã trạng thái hóa đơn.' };
           const label = smartSignStatusLabel(statusCode);
           let pdfAvailable = Boolean(order['SmartSign PDF Available']);
-          if (!pdfAvailable && statusCode >= 1) {
+          let pdfSource = String(order['SmartSign PDF Source'] || '');
+          let pdfTthDon = order['SmartSign PDF TTHDon'] ?? null;
+          let pdfUpdated = false;
+          const extraPdfSet = {};
+          const unsetFields = {};
+          if (canCapNhatPdfKhiDongBo(order, statusCode)) {
             try {
-              await axios.get('https://apiehd.smartsign.com.vn/api/HDon/GetPDF', {
+              const pdfResponse = await axios.get('https://apiehd.smartsign.com.vn/api/HDon/GetPDF', {
                 params: { MBMat: mbMat },
                 headers: { Authorization: `Token ${accessToken}` },
                 responseType: 'arraybuffer',
                 timeout: 20000
               });
-              pdfAvailable = true;
-            } catch (_) { /* The PDF icon stays hidden until SmartSign serves a file. */ }
+              const pdfBuffer = Buffer.from(pdfResponse.data);
+              if (laBufferPdfHopLe(pdfBuffer, pdfResponse.headers?.['content-type'])) {
+                pdfAvailable = true;
+                pdfSource = 'official';
+                pdfTthDon = statusCode;
+                extraPdfSet['SmartSign PDF Source'] = 'official';
+                extraPdfSet['SmartSign PDF TTHDon'] = statusCode;
+                try {
+                  const pdfFileRef = await luuTepNang({
+                    buffer: pdfBuffer,
+                    mimeType: 'application/pdf',
+                    fileName: `${order['Mã Đơn Hàng'] || mbMat}-hoadon.pdf`,
+                    prefix: 'hoadon'
+                  });
+                  if (pdfFileRef) {
+                    extraPdfSet['SmartSign PDF FileRef'] = pdfFileRef;
+                    pdfUpdated = true;
+                  }
+                } catch (err) {
+                  console.warn('Không thể lưu nén PDF hóa đơn khi đồng bộ:', err.message);
+                }
+              } else if (order['SmartSign PDF FileRef'] && pdfSource.toLowerCase() !== 'official') {
+                unsetFields['SmartSign PDF FileRef'] = '';
+                unsetFields['SmartSign PDF Source'] = '';
+                unsetFields['SmartSign PDF TTHDon'] = '';
+                pdfSource = '';
+                pdfTthDon = null;
+              }
+            } catch (_) {
+              if (order['SmartSign PDF FileRef'] && pdfSource.toLowerCase() !== 'official') {
+                unsetFields['SmartSign PDF FileRef'] = '';
+                unsetFields['SmartSign PDF Source'] = '';
+                unsetFields['SmartSign PDF TTHDon'] = '';
+                pdfSource = '';
+                pdfTthDon = null;
+              }
+            }
           }
           const update = {
             'Trạng Thái Hóa Đơn': label,
@@ -5333,10 +5458,13 @@ app.post('/api/invoice/sync-statuses', requireAuth, requirePermission('view_orde
             'SmartSign SHDon': invoice.SHDon ?? '',
             'Xuất Hóa Đơn': true,
             'SmartSign InvoiceCreated': true,
-            ...(pdfAvailable ? { 'SmartSign PDF Available': true } : {})
+            ...(pdfAvailable ? { 'SmartSign PDF Available': true } : {}),
+            ...extraPdfSet
           };
-          await DonHang.updateOne({ _id: new mongoose.Types.ObjectId(orderId) }, { $set: update });
-          return { orderId, status: 'success', statusCode, label, mbMat, pdfAvailable };
+          const updateOp = { $set: update };
+          if (Object.keys(unsetFields).length) updateOp.$unset = unsetFields;
+          await DonHang.updateOne({ _id: new mongoose.Types.ObjectId(orderId) }, updateOp);
+          return { orderId, status: 'success', statusCode, label, mbMat, pdfAvailable, pdfSource, pdfTthDon, pdfUpdated };
         } catch (error) {
           return { orderId, status: 'error', message: `Không kiểm tra được SmartSign${error.response?.status ? ` (HTTP ${error.response.status})` : ''}.` };
         }
@@ -5358,7 +5486,9 @@ app.post('/api/invoice/pdf-draft', requireAuth, requirePermission('view_orders')
     if (!orderId || !mongoose.Types.ObjectId.isValid(orderId)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
     const accessUser = await getAccessUser(req);
     if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
-    const order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }] }).select({ _id: 1, 'SmartSign MBMat': 1 }).lean();
+    const order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }] })
+      .select({ _id: 1, 'SmartSign MBMat': 1, 'SmartSign TTHDon': 1, 'Trạng Thái Hóa Đơn': 1, 'SmartSign PDF Source': 1 })
+      .lean();
     if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
     if (String(order['SmartSign MBMat'] || '') !== String(invoicePayload.TTChung.MBMat)) return res.status(409).json({ success: false, message: 'Mã hóa đơn không khớp với đơn hàng.' });
     const accessToken = await getSmartSignToken();
@@ -5370,25 +5500,34 @@ app.post('/api/invoice/pdf-draft', requireAuth, requirePermission('view_orders')
     });
     const pdfBuffer = Buffer.from(pdfResponse.data);
     if (quyenMa(accessUser.roleId, 'manage_orders')) {
+      const daKyHoacCapMa = tinhMaTrangThaiHoaDon(order) >= 1
+        || String(order['SmartSign PDF Source'] || '').toLowerCase() === 'official';
       let pdfFileRef = '';
-      try {
-        pdfFileRef = await luuTepNang({
-          buffer: pdfBuffer,
-          mimeType: 'application/pdf',
-          fileName: `${invoicePayload.TTChung.MBMat}-draft.pdf`,
-          prefix: 'hoadon'
-        });
-      } catch (err) {
-        console.warn('Không thể lưu nén PDF mẫu SmartSign:', err.message);
+      if (!daKyHoacCapMa) {
+        try {
+          pdfFileRef = await luuTepNang({
+            buffer: pdfBuffer,
+            mimeType: 'application/pdf',
+            fileName: `${invoicePayload.TTChung.MBMat}-draft.pdf`,
+            prefix: 'hoadon'
+          });
+        } catch (err) {
+          console.warn('Không thể lưu nén PDF mẫu SmartSign:', err.message);
+        }
       }
       await DonHang.updateOne({ _id: order._id, 'SmartSign MBMat': invoicePayload.TTChung.MBMat }, {
         $set: {
           'SmartSign PDF Available': true,
           'SmartSign PDF Payload': invoicePayload,
-          ...(pdfFileRef ? { 'SmartSign PDF FileRef': pdfFileRef } : {})
+          ...(!daKyHoacCapMa ? {
+            'SmartSign PDF Source': 'draft',
+            'SmartSign PDF TTHDon': 0,
+            ...(pdfFileRef ? { 'SmartSign PDF FileRef': pdfFileRef } : {})
+          } : {})
         }
       });
     }
+    res.set('Cache-Control', 'no-store');
     res.set('Content-Type', pdfResponse.headers['content-type'] || 'application/pdf');
     res.send(pdfBuffer);
   } catch (error) {
@@ -5405,22 +5544,39 @@ app.get('/api/invoice/pdf', requireAuth, requirePermission('view_orders'), async
     if (!mbMat && !orderId) return res.status(400).json({ success: false, message: 'Thiếu mã đơn hàng hoặc MBMat để tải PDF.' });
     const accessUser = await getAccessUser(req);
     if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
+    const pdfProjection = {
+      _id: 1,
+      'Mã Đơn Hàng': 1,
+      'SmartSign MBMat': 1,
+      'SmartSign TTHDon': 1,
+      'Trạng Thái Hóa Đơn': 1,
+      'SmartSign PDF Available': 1,
+      'SmartSign PDF Payload': 1,
+      'SmartSign PDF FileRef': 1,
+      'SmartSign PDF Source': 1,
+      'SmartSign PDF TTHDon': 1
+    };
     let order = null;
     if (orderId) {
       if (!mongoose.Types.ObjectId.isValid(orderId)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
-      order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }] }).select({ _id: 1, 'Mã Đơn Hàng': 1, 'SmartSign MBMat': 1, 'SmartSign PDF Available': 1, 'SmartSign PDF Payload': 1, 'SmartSign PDF FileRef': 1 }).lean();
+      order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }] }).select(pdfProjection).lean();
       if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
       if (mbMat && String(order['SmartSign MBMat'] || '') !== mbMat) return res.status(409).json({ success: false, message: 'MBMat không khớp với đơn hàng.' });
     } else {
-      order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { 'SmartSign MBMat': mbMat }] }).select({ _id: 1, 'Mã Đơn Hàng': 1, 'SmartSign MBMat': 1, 'SmartSign PDF Available': 1, 'SmartSign PDF Payload': 1, 'SmartSign PDF FileRef': 1 }).lean();
+      order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { 'SmartSign MBMat': mbMat }] }).select(pdfProjection).lean();
       if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
     }
-    if (order?.['SmartSign PDF FileRef'] && req.query.refresh !== '1') {
+    res.set('Cache-Control', 'no-store');
+    const currentTthDon = tinhMaTrangThaiHoaDon(order);
+    const forceRefresh = req.query.refresh === '1';
+    const cachedIsOfficial = String(order?.['SmartSign PDF Source'] || '').toLowerCase() === 'official';
+    if (coTheDungPdfDaLuu(order, forceRefresh)) {
       try {
         const cachedPdf = await docTepNang(order['SmartSign PDF FileRef']);
         if (cachedPdf?.buffer?.length) {
           res.set('Content-Type', 'application/pdf');
-          res.set('X-SmartSign-PDF-Source', 'cached');
+          res.set('X-SmartSign-PDF-Source', 'official');
+          res.set('X-SmartSign-PDF-TTHDon', String(order['SmartSign PDF TTHDon']));
           return res.send(cachedPdf.buffer);
         }
       } catch (err) {
@@ -5433,37 +5589,84 @@ app.get('/api/invoice/pdf', requireAuth, requirePermission('view_orders'), async
     let pdfResponse;
     let pdfSource = 'official';
     try {
-      pdfResponse = await axios.get('https://apiehd.smartsign.com.vn/api/HDon/GetPDF', { params: { MBMat: resolvedMbMat }, headers: { Authorization: `Token ${accessToken}` }, responseType: 'arraybuffer', timeout: 20000 });
+      pdfResponse = await axios.get('https://apiehd.smartsign.com.vn/api/HDon/GetPDF', {
+        params: { MBMat: resolvedMbMat },
+        headers: { Authorization: `Token ${accessToken}` },
+        responseType: 'arraybuffer',
+        timeout: 20000
+      });
+      if (!laBufferPdfHopLe(Buffer.from(pdfResponse.data), pdfResponse.headers?.['content-type'])) {
+        const invalidErr = new Error('SmartSign chưa trả về tệp PDF hợp lệ.');
+        invalidErr.statusCode = 502;
+        throw invalidErr;
+      }
     } catch (officialError) {
-      if (!order?.['SmartSign PDF Payload'] || [401, 403].includes(Number(officialError.response?.status))) throw officialError;
+      if ([401, 403].includes(Number(officialError.response?.status))) throw officialError;
+      if (currentTthDon >= 1) {
+        if (!forceRefresh && cachedIsOfficial && order?.['SmartSign PDF FileRef']) {
+          try {
+            const staleOfficial = await docTepNang(order['SmartSign PDF FileRef']);
+            if (staleOfficial?.buffer?.length) {
+              res.set('Content-Type', 'application/pdf');
+              res.set('X-SmartSign-PDF-Source', 'official');
+              res.set('X-SmartSign-PDF-TTHDon', String(order['SmartSign PDF TTHDon'] ?? currentTthDon));
+              return res.send(staleOfficial.buffer);
+            }
+          } catch (_) { /* Fallback to error below when cached official PDF is unavailable. */ }
+        }
+        return res.status(502).json({
+          success: false,
+          message: 'SmartSign chưa trả được file PDF hóa đơn đã ký/cấp mã. Vui lòng thử tải lại sau.'
+        });
+      }
+      if (!order?.['SmartSign PDF Payload']) throw officialError;
       pdfSource = 'draft';
       pdfResponse = await axios.post('https://apiehd.smartsign.com.vn/api/HDon/GetPDFDraft', order['SmartSign PDF Payload'], {
         headers: { Authorization: `Token ${accessToken}`, 'Content-Type': 'application/json' },
         responseType: 'arraybuffer',
         timeout: 20000
       });
+      if (!laBufferPdfHopLe(Buffer.from(pdfResponse.data), pdfResponse.headers?.['content-type'])) {
+        const invalidDraftErr = new Error('SmartSign chưa trả về tệp PDF mẫu hợp lệ.');
+        invalidDraftErr.statusCode = 502;
+        throw invalidDraftErr;
+      }
     }
     const pdfBuffer = Buffer.from(pdfResponse.data);
     if (order) {
+      const pdfTthDonValue = pdfSource === 'official' ? currentTthDon : 0;
+      const shouldSavePdf = pdfSource === 'official' || !cachedIsOfficial;
       let pdfFileRef = '';
-      try {
-        pdfFileRef = await luuTepNang({
-          buffer: pdfBuffer,
-          mimeType: 'application/pdf',
-          fileName: `${order['Mã Đơn Hàng'] || resolvedMbMat}-hoadon.pdf`,
-          prefix: 'hoadon'
-        });
-      } catch (err) {
-        console.warn('Không thể lưu nén PDF hóa đơn:', err.message);
+      if (shouldSavePdf) {
+        try {
+          pdfFileRef = await luuTepNang({
+            buffer: pdfBuffer,
+            mimeType: 'application/pdf',
+            fileName: `${order['Mã Đơn Hàng'] || resolvedMbMat}-${pdfSource === 'official' ? 'hoadon' : 'draft'}.pdf`,
+            prefix: 'hoadon'
+          });
+        } catch (err) {
+          console.warn('Không thể lưu nén PDF hóa đơn:', err.message);
+        }
       }
-      await DonHang.updateOne({ _id: order._id }, { $set: { 'SmartSign PDF Available': true, ...(pdfFileRef ? { 'SmartSign PDF FileRef': pdfFileRef } : {}) } });
+      await DonHang.updateOne({ _id: order._id }, {
+        $set: {
+          'SmartSign PDF Available': true,
+          ...(shouldSavePdf ? {
+            'SmartSign PDF Source': pdfSource,
+            'SmartSign PDF TTHDon': pdfTthDonValue,
+            ...(pdfFileRef ? { 'SmartSign PDF FileRef': pdfFileRef } : {})
+          } : {})
+        }
+      });
     }
     res.set('Content-Type', pdfResponse.headers['content-type'] || 'application/pdf');
     res.set('X-SmartSign-PDF-Source', pdfSource);
+    res.set('X-SmartSign-PDF-TTHDon', String(pdfSource === 'official' ? currentTthDon : 0));
     res.send(pdfBuffer);
   } catch (error) {
     console.error('Lỗi tải PDF SmartSign:', error.response?.data || error.message);
-    res.status(error.response?.status || 500).json({ success: false, message: error.response?.data?.error || error.message });
+    res.status(error.statusCode || error.response?.status || 500).json({ success: false, message: error.response?.data?.error || error.message });
   }
 });
 

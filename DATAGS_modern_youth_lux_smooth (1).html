@@ -4736,9 +4736,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
   <div class="modal invoice-pdf-modal" id="invoicePdfModal">
     <div class="modal-content">
-      <div class="modal-header"><h3><i class="fa-solid fa-file-pdf"></i> PDF Mẫu Hóa Đơn SmartSign</h3><button onclick="closeInvoicePdf()" style="background:none;border:none;color:var(--text-muted);font-size:1.3rem;cursor:pointer;"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="modal-header"><h3 id="invoicePdfModalTitle"><i class="fa-solid fa-file-pdf"></i> PDF Mẫu Hóa Đơn SmartSign</h3><button onclick="closeInvoicePdf()" style="background:none;border:none;color:var(--text-muted);font-size:1.3rem;cursor:pointer;"><i class="fa-solid fa-xmark"></i></button></div>
       <div id="invoicePdfViewer" class="invoice-pdf-viewer" title="PDF mẫu hóa đơn"></div>
-      <div class="modal-footer"><a id="invoicePdfDownload" class="btn btn-secondary" download="hoa-don-mau-smartsign.pdf"><i class="fa-solid fa-download"></i> Tải PDF</a><button class="btn btn-primary" onclick="closeInvoicePdf()">Đóng</button></div>
+      <div class="modal-footer"><button type="button" id="invoicePdfRefreshBtn" class="btn btn-secondary" hidden onclick="reloadCurrentInvoicePdf()"><i class="fa-solid fa-rotate"></i> Tải lại PDF mới nhất</button><a id="invoicePdfDownload" class="btn btn-secondary" download="hoa-don-mau-smartsign.pdf"><i class="fa-solid fa-download"></i> Tải PDF</a><button class="btn btn-primary" onclick="closeInvoicePdf()">Đóng</button></div>
     </div>
   </div>
 
@@ -5522,6 +5522,42 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     let currentUser = null;
     let lastInvoicePreviewOrderId = '';
     let lastInvoicePreviewUrl = '';
+    let lastInvoicePreviewKey = '';
+
+    function isSmartSignInvoiceSigned(order) {
+      const code = order?.['SmartSign TTHDon'];
+      if (code !== undefined && code !== null && String(code).trim() !== '' && Number.isFinite(Number(code))) {
+        return Number(code) >= 1;
+      }
+      const status = String(order?.['Trạng Thái Hóa Đơn'] || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'd')
+        .toLowerCase();
+      return ['da ky', 'da gui', 'da cap ma', 'da xuat'].some(label => status.includes(label));
+    }
+
+    function getInvoicePreviewCacheKey(order) {
+      if (!order) return '';
+      return [
+        order._id || '',
+        order['SmartSign MBMat'] || '',
+        order['SmartSign TTHDon'] ?? '',
+        order['Trạng Thái Hóa Đơn'] || '',
+        order['SmartSign PDF Source'] || '',
+        order['SmartSign PDF TTHDon'] ?? ''
+      ].join('|');
+    }
+
+    function clearInvoicePdfPreviewCache(targetOrderId = '') {
+      if (targetOrderId && String(lastInvoicePreviewOrderId) !== String(targetOrderId)) return;
+      if (lastInvoicePreviewUrl && String(lastInvoicePreviewUrl).startsWith('blob:')) {
+        try { URL.revokeObjectURL(lastInvoicePreviewUrl); } catch (_) {}
+      }
+      lastInvoicePreviewOrderId = '';
+      lastInvoicePreviewUrl = '';
+      lastInvoicePreviewKey = '';
+    }
     let chatLoaded = false;
     let chatLoading = false;
     let chatRefreshTimer = null;
@@ -16370,7 +16406,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       if (!result.success) return alert(result.message || 'Không thể cập nhật đơn hàng.');
       closeDetail();
       await refreshData();
-      if (savedOrder['SmartSign InvoiceCreated'] === true || savedOrder['Xuất Hóa Đơn'] === true || savedOrder['Trạng Thái Hóa Đơn']) {
+      if ((savedOrder['SmartSign InvoiceCreated'] === true || savedOrder['Xuất Hóa Đơn'] === true || savedOrder['Trạng Thái Hóa Đơn']) && !isSmartSignInvoiceSigned(savedOrder)) {
         await showUpdatedOrderPdf(savedOrder);
       } else {
         alert('Đã cập nhật thông tin đơn hàng.');
@@ -16408,19 +16444,41 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       try {
         const response = await fetch(API_BASE_URL + '/api/invoice/pdf-draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order._id, invoicePayload }) });
         if (!response.ok) throw new Error('Không thể tạo lại PDF theo thông tin mới.');
+        clearInvoicePdfPreviewCache();
+        order['SmartSign PDF Source'] = 'draft';
+        order['SmartSign PDF TTHDon'] = 0;
         lastInvoicePreviewOrderId = order._id;
         lastInvoicePreviewUrl = URL.createObjectURL(await response.blob());
-        await showInvoicePdf(lastInvoicePreviewUrl);
+        lastInvoicePreviewKey = getInvoicePreviewCacheKey(order);
+        await showInvoicePdf(lastInvoicePreviewUrl, { isInvoice: true, orderId: order._id, order, pdfSource: 'draft', pdfTthDon: 0 });
       } catch (error) {
         alert(`Đã lưu đơn hàng nhưng không thể cập nhật PDF: ${error.message}`);
       }
     }
 
-    async function showInvoicePdf(pdfUrl) {
+    async function showInvoicePdf(pdfUrl, options = {}) {
       const viewer = document.getElementById('invoicePdfViewer');
-      document.getElementById('invoicePdfDownload').href = pdfUrl;
-      const pdfOrderId = lastInvoicePreviewOrderId || currentOrder?._id;
-      document.getElementById('invoicePdfDownload').onclick = () => recordOrderAction(pdfOrderId, 'Xuất PDF hóa đơn');
+      const downloadEl = document.getElementById('invoicePdfDownload');
+      const titleEl = document.getElementById('invoicePdfModalTitle');
+      const refreshBtn = document.getElementById('invoicePdfRefreshBtn');
+      downloadEl.href = pdfUrl;
+      const pdfOrderId = options.orderId || lastInvoicePreviewOrderId || currentOrder?._id;
+      if (options.isInvoice && options.orderId) {
+        const order = options.order || allOrders.find(item => String(item._id) === String(options.orderId));
+        const maDon = String(order?.['Mã Đơn Hàng'] || order?.['SmartSign MBMat'] || options.orderId).replace(/[^a-zA-Z0-9._-]+/g, '-');
+        const laBanChinhThuc = options.pdfSource === 'official' || isSmartSignInvoiceSigned(order);
+        if (titleEl) {
+          titleEl.innerHTML = laBanChinhThuc
+            ? `<i class="fa-solid fa-file-pdf"></i> PDF Hóa Đơn SmartSign${order?.['Trạng Thái Hóa Đơn'] ? ` (${escapeHtml(order['Trạng Thái Hóa Đơn'])})` : ''}`
+            : '<i class="fa-solid fa-file-pdf"></i> PDF Mẫu Hóa Đơn SmartSign';
+        }
+        downloadEl.download = laBanChinhThuc ? `hoa-don-${maDon}.pdf` : `hoa-don-mau-${maDon}.pdf`;
+        if (refreshBtn) refreshBtn.hidden = false;
+      } else {
+        if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF Mẫu Hóa Đơn SmartSign';
+        if (refreshBtn) refreshBtn.hidden = true;
+      }
+      downloadEl.onclick = () => recordOrderAction(pdfOrderId, 'Xuất PDF hóa đơn');
       document.getElementById('invoicePdfModal').classList.add('active');
       viewer.innerHTML = '<div class="invoice-pdf-loading">Đang tải nội dung PDF...</div>';
       try {
@@ -16449,8 +16507,11 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     function closeInvoicePdf() {
       const viewer = document.getElementById('invoicePdfViewer');
-      const url = document.getElementById('invoicePdfDownload')?.href;
+      const refreshBtn = document.getElementById('invoicePdfRefreshBtn');
+      const titleEl = document.getElementById('invoicePdfModalTitle');
       if (viewer) viewer.innerHTML = '';
+      if (refreshBtn) refreshBtn.hidden = true;
+      if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF Mẫu Hóa Đơn SmartSign';
       document.getElementById('invoicePdfModal').classList.remove('active');
     }
 
@@ -16525,21 +16586,68 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       }
     }
 
-    async function reopenInvoicePdfPreview(event, orderId) {
+    async function reopenInvoicePdfPreview(event, orderId, forceRefresh = false) {
       event?.stopPropagation();
       closeAllMenus();
-      if (orderId === lastInvoicePreviewOrderId && lastInvoicePreviewUrl) return showInvoicePdf(lastInvoicePreviewUrl);
-      const order = allOrders.find(item => item._id === orderId);
+      const order = allOrders.find(item => String(item._id) === String(orderId))
+        || (currentOrder && String(currentOrder._id) === String(orderId) ? currentOrder : null);
       if (!order) return;
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/invoice/pdf?orderId=${encodeURIComponent(orderId)}&MBMat=${encodeURIComponent(order['SmartSign MBMat'] || '')}`);
-        if (!response.ok) throw new Error('Không thể tạo PDF mẫu.');
-        lastInvoicePreviewOrderId = orderId;
-        lastInvoicePreviewUrl = URL.createObjectURL(await response.blob());
-        showInvoicePdf(lastInvoicePreviewUrl);
-      } catch (error) {
-        alert(`Không thể mở PDF mẫu: ${error.message}`);
+      const cacheKey = getInvoicePreviewCacheKey(order);
+      if (
+        !forceRefresh
+        && String(orderId) === String(lastInvoicePreviewOrderId)
+        && lastInvoicePreviewUrl
+        && lastInvoicePreviewKey === cacheKey
+        && order['SmartSign PDF Source'] === 'official'
+        && Number(order['SmartSign PDF TTHDon']) >= 3
+      ) {
+        return showInvoicePdf(lastInvoicePreviewUrl, {
+          isInvoice: true,
+          orderId,
+          order,
+          pdfSource: order['SmartSign PDF Source'],
+          pdfTthDon: order['SmartSign PDF TTHDon']
+        });
       }
+      const refreshBtn = document.getElementById('invoicePdfRefreshBtn');
+      if (refreshBtn) refreshBtn.disabled = true;
+      try {
+        const refreshQuery = forceRefresh ? '&refresh=1' : '';
+        const response = await fetch(
+          `${API_BASE_URL}/api/invoice/pdf?orderId=${encodeURIComponent(orderId)}&MBMat=${encodeURIComponent(order['SmartSign MBMat'] || '')}${refreshQuery}`,
+          { cache: 'no-store' }
+        );
+        if (!response.ok) {
+          let errMsg = 'Không thể tải PDF hóa đơn.';
+          try {
+            const errJson = await response.json();
+            if (errJson?.message) errMsg = errJson.message;
+          } catch (_) {}
+          throw new Error(errMsg);
+        }
+        const pdfSource = String(response.headers.get('X-SmartSign-PDF-Source') || '');
+        const rawTthDon = response.headers.get('X-SmartSign-PDF-TTHDon');
+        const pdfTthDon = rawTthDon !== null && rawTthDon !== '' && Number.isFinite(Number(rawTthDon))
+          ? Number(rawTthDon)
+          : order['SmartSign PDF TTHDon'];
+        if (pdfSource) order['SmartSign PDF Source'] = pdfSource;
+        if (pdfTthDon !== undefined && pdfTthDon !== null) order['SmartSign PDF TTHDon'] = pdfTthDon;
+        clearInvoicePdfPreviewCache();
+        lastInvoicePreviewOrderId = String(orderId);
+        lastInvoicePreviewUrl = URL.createObjectURL(await response.blob());
+        lastInvoicePreviewKey = getInvoicePreviewCacheKey(order);
+        await showInvoicePdf(lastInvoicePreviewUrl, { isInvoice: true, orderId, order, pdfSource, pdfTthDon });
+      } catch (error) {
+        alert(`Không thể mở PDF hóa đơn: ${error.message}`);
+      } finally {
+        if (refreshBtn) refreshBtn.disabled = false;
+      }
+    }
+
+    async function reloadCurrentInvoicePdf() {
+      const targetOrderId = lastInvoicePreviewOrderId || currentOrder?._id;
+      if (!targetOrderId) return;
+      await reopenInvoicePdfPreview(null, targetOrderId, true);
     }
 
     function toggleOrderCustomerHistory() {
@@ -17239,14 +17347,20 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         if (item.status !== 'success') return;
         const order = allOrders.find(row => String(row._id) === String(item.orderId));
         if (!order) return;
+        const prevStatusCode = order['SmartSign TTHDon'];
         Object.assign(order, {
           'Trạng Thái Hóa Đơn': item.label,
           'SmartSign TTHDon': item.statusCode,
           'SmartSign MBMat': item.mbMat,
           'SmartSign InvoiceCreated': true,
           'Xuất Hóa Đơn': true,
-          'SmartSign PDF Available': item.pdfAvailable === true
+          'SmartSign PDF Available': item.pdfAvailable === true,
+          ...(item.pdfSource !== undefined ? { 'SmartSign PDF Source': item.pdfSource } : {}),
+          ...(item.pdfTthDon !== undefined ? { 'SmartSign PDF TTHDon': item.pdfTthDon } : {})
         });
+        if (prevStatusCode !== item.statusCode || item.pdfUpdated) {
+          clearInvoicePdfPreviewCache(item.orderId);
+        }
         changed = true;
       });
       if (changed && currentTab === 'orders') renderPagedTable();
@@ -17366,9 +17480,13 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           const pdfResponse = await fetch(API_BASE_URL + '/api/invoice/pdf-draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order._id, invoicePayload }) });
           if (!pdfResponse.ok) throw new Error('Xuất hóa đơn thành công nhưng không tạo được PDF mẫu.');
           const pdfUrl = URL.createObjectURL(await pdfResponse.blob());
+          clearInvoicePdfPreviewCache();
+          order['SmartSign PDF Source'] = 'draft';
+          order['SmartSign PDF TTHDon'] = 0;
           lastInvoicePreviewOrderId = order._id;
           lastInvoicePreviewUrl = pdfUrl;
-          showInvoicePdf(pdfUrl);
+          lastInvoicePreviewKey = getInvoicePreviewCacheKey(order);
+          showInvoicePdf(pdfUrl, { isInvoice: true, orderId: order._id, order, pdfSource: 'draft', pdfTthDon: 0 });
           refreshData();
         } else {
           if (result.alreadyCreated && result.mbMat) {

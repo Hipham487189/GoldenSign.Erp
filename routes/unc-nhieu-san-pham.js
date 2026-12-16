@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { luuPhieuUnc, suaPhieuUnc, luuKetQuaDuyetUnc } = require('../services/luuPhieuUncNhieuSanPham');
 const { docTepUnc } = require('../services/tepUncMongo');
+const { taoDieuKienDaChuyenNcc } = require('../services/chuyenUncNcc');
 
 module.exports = function taoRouterUncNhieuSanPham(h) {
   const router = express.Router();
@@ -108,10 +109,9 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
     try {
       const filter = await layQuyen(req, res, 'duyet');
       if (!filter) return;
-      const daChuyenNcc = await h.SupplierPayment?.exists({
-        sourceOrderId: String(req.params.id),
-        sourceUncId: req.params.maPhieu
-      });
+      const daChuyenNcc = await h.SupplierPayment?.exists(
+        taoDieuKienDaChuyenNcc(req.params.id, req.params.maPhieu)
+      );
       if (daChuyenNcc) return res.status(409).json({ success: false, message: 'Phiếu UNC đã chuyển sang Thanh Toán NCC, không thể chỉnh sửa.' });
       const ketQua = await suaPhieuUnc(h.Order, filter, req.params.maPhieu, req.body, req.auth?.username);
       const { before, daHoanTac, ...phieu } = ketQua;

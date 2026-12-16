@@ -34,6 +34,7 @@
       'Tên Ngân Hàng UNC': don.phieu.tenNganHang || '',
       'Mã Giao Dịch UNC': don.phieu.maGiaoDich || '',
       phanBo: don.phieu.phanBo || [],
+      chuyenNcc: don.phieu.chuyenNcc || null,
       daChuyenNcc: don.phieu.daChuyenNcc === true,
       hasUncImage: don.phieu.coTep,
       canhBaoTrungUnc: don.phieu.canhBaoTrungUnc || null,
@@ -88,7 +89,15 @@
     const viewBtn = order.hasUncImage ? `<button class="btn btn-secondary unc-action-btn" type="button" title="Xem UNC" aria-label="Xem UNC" onclick="${moi ? `viewUncMoi(decodeURIComponent('${id}'), decodeURIComponent('${maPhieu}'))` : `viewUncFile(decodeURIComponent('${id}'))`}"><i class="fa-solid fa-eye"></i></button>` : '';
     const historyBtn = `<button class="btn btn-secondary unc-action-btn" type="button" title="Lịch sử" aria-label="Xem lịch sử phiếu UNC" onclick="xemLichSuUnc(decodeURIComponent('${id}'), decodeURIComponent('${maPhieu}'))"><i class="fa-solid fa-clock-rotate-left"></i></button>`;
     const canReview = isAdmin() && (moi ? status === 'Chờ Duyệt' : status !== 'Đã Duyệt');
-    const canTransfer = (isAdmin() || currentUser?.role?.permissions?.includes('manage_internal_finance')) && status === 'Đã Duyệt' && NCC_DUOC_CHUYEN_UNC.has(chuanHoaNcc(order.NCC));
+    const coTheChuyenNcc = order.chuyenNcc
+      ? Boolean(order.chuyenNcc.coTheChuyen)
+      : (() => {
+          const nccs = Array.isArray(order.phieu?.nccList) && order.phieu.nccList.length
+            ? order.phieu.nccList
+            : [order.NCC];
+          return nccs.some(ncc => NCC_DUOC_CHUYEN_UNC.has(chuanHoaNcc(ncc)));
+        })();
+    const canTransfer = (isAdmin() || currentUser?.role?.permissions?.includes('manage_internal_finance')) && status === 'Đã Duyệt' && coTheChuyenNcc;
     const transferBtn = canTransfer ? `<button class="btn btn-success unc-action-btn unc-transfer-btn" type="button" title="${order.daChuyenNcc ? 'Đã chuyển NCC' : 'Chuyển NCC'}" aria-label="${order.daChuyenNcc ? 'Đã chuyển NCC' : 'Chuyển sang Thanh Toán NCC'}" ${order.daChuyenNcc ? 'disabled' : `onclick="chuyenUncSangNcc(decodeURIComponent('${id}'), decodeURIComponent('${maPhieu}'))"`}><i class="fa-solid fa-${order.daChuyenNcc ? 'check-double' : 'money-bill-transfer'}"></i></button>` : '';
     const xuLy = moi ? `updateUncMoi(decodeURIComponent('${id}'), decodeURIComponent('${maPhieu}'), ` : `updateUncStatus(decodeURIComponent('${id}'), `;
     const reviewBtns = canReview ? `<button class="btn btn-success unc-action-btn" type="button" title="Duyệt" aria-label="Duyệt phiếu UNC" onclick="${xuLy}'Đã Duyệt')"><i class="fa-solid fa-check"></i></button><button class="btn btn-danger unc-action-btn" type="button" title="Từ chối" aria-label="Từ chối phiếu UNC" onclick="${xuLy}'Từ Chối')"><i class="fa-solid fa-xmark"></i></button>` : '';
@@ -203,10 +212,33 @@
     const order = uncOrders.find(item => String(item._id) === String(orderId) && String(item.maPhieu || '') === String(maPhieu || ''));
     if (!order) return alert('Không tìm thấy phiếu UNC.');
     document.getElementById('uncTransferModal')?.remove();
-    const money = Number(order['Số Tiền UNC'] || 0).toLocaleString('vi-VN');
+    const ttChuyen = order.chuyenNcc;
+    const duDieuKien = Array.isArray(ttChuyen?.duDieuKien) ? ttChuyen.duDieuKien : [];
+    const khongDuDieuKien = Array.isArray(ttChuyen?.khongDuDieuKien) ? ttChuyen.khongDuDieuKien : [];
+    const chuaPhanBo = Number(ttChuyen?.chuaPhanBo || 0);
+    const tongPhieu = Number(order['Số Tiền UNC'] || 0);
+    const soTienChuyen = duDieuKien.length ? Number(ttChuyen.tongChuyen || 0) : tongPhieu;
+    const money = soTienChuyen.toLocaleString('vi-VN');
+    const nccLabel = duDieuKien.length
+      ? duDieuKien.map(item => item.supplier).join(', ')
+      : (order.nccHienThi || order.NCC || '--');
+    const soTienSub = duDieuKien.length && soTienChuyen !== tongPhieu
+      ? `<small class="cell-sub">Tổng phiếu UNC: ${tongPhieu.toLocaleString('vi-VN')} đ</small>`
+      : '';
+    const canHienChiTiet = duDieuKien.length > 1 || khongDuDieuKien.length > 0 || chuaPhanBo > 0;
+    const tachPhieuHtml = duDieuKien.length > 1
+      ? `<div class="unc-transfer-split-list"><div class="unc-transfer-section-title">Sẽ tách thành ${duDieuKien.length} phiếu Thanh Toán NCC:</div>${duDieuKien.map(item => `<div class="unc-transfer-split-item"><span>${escapeHtml(item.supplier)}</span><strong>${Number(item.amount || 0).toLocaleString('vi-VN')} đ</strong></div>`).join('')}</div>`
+      : '';
+    const boQuaHtml = khongDuDieuKien.length
+      ? `<div class="unc-transfer-skip-note"><i class="fa-solid fa-circle-info"></i> Bỏ qua NCC chưa cho phép chuyển: ${khongDuDieuKien.map(item => `${escapeHtml(item.supplier)} (${Number(item.amount || 0).toLocaleString('vi-VN')} đ)`).join(', ')}.</div>`
+      : '';
+    const chuaPhanBoHtml = chuaPhanBo > 0
+      ? `<div class="unc-transfer-warn"><i class="fa-solid fa-triangle-exclamation"></i> Phiếu còn <strong>${chuaPhanBo.toLocaleString('vi-VN')} đ</strong> chưa phân bổ vào sản phẩm nên phần này không chuyển sang Thanh Toán NCC.</div>`
+      : '';
+    const breakdownHtml = canHienChiTiet ? `<div class="unc-transfer-breakdown">${tachPhieuHtml}${boQuaHtml}${chuaPhanBoHtml}</div>` : '';
     const paymentDate = order['Ngày Thanh Toán UNC'] ? new Date(order['Ngày Thanh Toán UNC']).toLocaleDateString('vi-VN') : '--';
     const note = order['Nội Dung UNC'] || '';
-    document.body.insertAdjacentHTML('beforeend', `<div class="modal payment-upload-modal active" id="uncTransferModal" onclick="if(event.target === this) closeUncTransferModal()"><div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="uncTransferTitle"><div class="modal-header"><h3 id="uncTransferTitle"><i class="fa-solid fa-money-bill-transfer"></i> Chuyển UNC sang Thanh Toán NCC</h3><button type="button" class="modal-close-btn" onclick="closeUncTransferModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="payment-upload-order">Vui lòng kiểm tra thông tin trước khi xác nhận.</div><div class="payment-upload-form"><div class="payment-upload-row"><div class="form-group"><label class="form-label">Mã đơn</label><div class="form-input">${escapeHtml(order['Mã Đơn Hàng'] || '--')}</div></div><div class="form-group"><label class="form-label">Nhà cung cấp</label><div class="form-input">${escapeHtml(order.NCC || '--')}</div></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Số tiền</label><div class="form-input"><strong>${money} đ</strong></div></div><div class="form-group"><label class="form-label">Ngày Thanh Toán</label><div class="form-input">${escapeHtml(paymentDate)}</div></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Nhân viên đăng ký</label><div class="form-input">${escapeHtml(order['Nhân Viên Đăng Ký'] || '--')}</div></div><div class="form-group"><label class="form-label" for="uncTransferPeriod">Kỳ Thanh Toán</label><input id="uncTransferPeriod" class="form-input" type="month" value="${escapeHtml(order['Kỳ Thanh Toán UNC'] || String(order['Ngày Thanh Toán UNC'] || '').slice(0, 7))}" required></div></div><div class="form-group"><label class="form-label">Ghi chú chuyển</label><div class="form-input" style="min-height:38px;white-space:normal;">${escapeHtml(note || 'Sao chép từ phiếu UNC')}</div></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closeUncTransferModal()">Hủy</button><button type="button" class="btn btn-success" onclick="xacNhanChuyenUncSangNcc(decodeURIComponent('${encodeURIComponent(orderId)}'), decodeURIComponent('${encodeURIComponent(maPhieu || '')}'))"><i class="fa-solid fa-money-bill-transfer"></i> Xác nhận chuyển NCC</button></div></div></div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div class="modal payment-upload-modal active" id="uncTransferModal" onclick="if(event.target === this) closeUncTransferModal()"><div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="uncTransferTitle"><div class="modal-header"><h3 id="uncTransferTitle"><i class="fa-solid fa-money-bill-transfer"></i> Chuyển UNC sang Thanh Toán NCC</h3><button type="button" class="modal-close-btn" onclick="closeUncTransferModal()"><i class="fa-solid fa-xmark"></i></button></div><div class="payment-upload-order">Vui lòng kiểm tra thông tin trước khi xác nhận.</div><div class="payment-upload-form"><div class="payment-upload-row"><div class="form-group"><label class="form-label">Mã đơn</label><div class="form-input">${escapeHtml(order['Mã Đơn Hàng'] || '--')}</div></div><div class="form-group"><label class="form-label">Nhà cung cấp</label><div class="form-input">${escapeHtml(nccLabel)}</div></div></div><div class="payment-upload-row"><div class="form-group"><label class="form-label">Số tiền chuyển</label><div class="form-input"><strong>${money} đ</strong>${soTienSub}</div></div><div class="form-group"><label class="form-label">Ngày Thanh Toán</label><div class="form-input">${escapeHtml(paymentDate)}</div></div></div>${breakdownHtml}<div class="payment-upload-row"><div class="form-group"><label class="form-label">Nhân viên đăng ký</label><div class="form-input">${escapeHtml(order['Nhân Viên Đăng Ký'] || '--')}</div></div><div class="form-group"><label class="form-label" for="uncTransferPeriod">Kỳ Thanh Toán</label><input id="uncTransferPeriod" class="form-input" type="month" value="${escapeHtml(order['Kỳ Thanh Toán UNC'] || String(order['Ngày Thanh Toán UNC'] || '').slice(0, 7))}" required></div></div><div class="form-group"><label class="form-label">Ghi chú chuyển</label><div class="form-input" style="min-height:38px;white-space:normal;">${escapeHtml(note || 'Sao chép từ phiếu UNC')}</div></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closeUncTransferModal()">Hủy</button><button type="button" id="uncTransferConfirmBtn" class="btn btn-success" onclick="xacNhanChuyenUncSangNcc(decodeURIComponent('${encodeURIComponent(orderId)}'), decodeURIComponent('${encodeURIComponent(maPhieu || '')}'))"><i class="fa-solid fa-money-bill-transfer"></i> Xác nhận chuyển NCC</button></div></div></div>`);
   };
 
   window.closeUncTransferModal = function () {
@@ -214,9 +246,11 @@
   };
 
   window.xacNhanChuyenUncSangNcc = async function (orderId, maPhieu) {
+    const submitBtn = document.getElementById('uncTransferConfirmBtn');
     try {
       const paymentPeriod = document.getElementById('uncTransferPeriod')?.value || '';
       if (!paymentPeriod) return alert('Vui lòng chọn Kỳ Thanh Toán.');
+      if (submitBtn) submitBtn.disabled = true;
       const response = await fetch(`${API_URL}/unc/${encodeURIComponent(orderId)}/chuyen-ncc`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ maPhieu, paymentPeriod })
       });
@@ -225,9 +259,14 @@
       closeUncTransferModal();
       await loadUncOrders();
       paintUncManagement();
-      showAppToast('Đã chuyển phiếu UNC sang Thanh Toán NCC.');
+      const soPhieuTao = Array.isArray(result.items) ? result.items.length : 1;
+      showAppToast(soPhieuTao > 1
+        ? `Đã chuyển phiếu UNC sang Thanh Toán NCC (${soPhieuTao} phiếu NCC).`
+        : 'Đã chuyển phiếu UNC sang Thanh Toán NCC.');
     } catch (error) {
       alert(error.message);
+    } finally {
+      if (submitBtn && submitBtn.isConnected) submitBtn.disabled = false;
     }
   };
 
