@@ -30,9 +30,13 @@ module.exports = function taoRouterUncNhieuSanPham(h) {
     }
     const role = user.roleId;
     const admin = role?.name === 'Admin' || req.auth?.isSuperAdmin;
-    const soHuu = h.orderScope(user) === 'own';
-    const duocXem = admin || role?.permissions?.includes('view_debts') || (soHuu && role?.permissions?.includes('view_orders'));
-    const duocGhi = admin || (soHuu && role?.permissions?.includes('manage_orders'));
+    const phamVi = h.orderScope(user);
+    const soHuu = phamVi === 'own';
+    const coQuyenXemDon = Boolean(role?.permissions?.includes('view_orders') || (typeof h.quyenMa === 'function' && h.quyenMa(role, 'view_orders')));
+    const coQuyenQuanLyDon = Boolean(role?.permissions?.includes('manage_orders') || (typeof h.quyenMa === 'function' && h.quyenMa(role, 'manage_orders')));
+    const laNhapLieu = role?.name === 'Nhập Liệu' && phamVi !== 'none';
+    const duocXem = admin || role?.permissions?.includes('view_debts') || ((soHuu || laNhapLieu) && coQuyenXemDon);
+    const duocGhi = admin || ((soHuu || laNhapLieu) && coQuyenQuanLyDon);
     if ((thaoTac === 'xem' && !duocXem) || (thaoTac === 'gui' && !duocGhi) || (thaoTac === 'duyet' && !admin)) {
       res.status(403).json({ success: false, message: 'Bạn không có quyền thực hiện thao tác UNC này.' });
       return null;

@@ -2735,13 +2735,13 @@ app.post('/api/orders/case-files/confirm', requirePermission('manage_orders'), y
 });
 
 app.use('/api/orders/unc-nhieu-san-pham', require('./routes/unc-nhieu-san-pham')({
-  Order: DonHang, SupplierPayment, requireAuth, getAccessUser, orderScope, buildOrderFilter,
+  Order: DonHang, SupplierPayment, requireAuth, getAccessUser, orderScope, buildOrderFilter, quyenMa,
   daBat: () => hoTroNhieuSanPham && daBatTinhNang(process.env.UNC_NHIEU_SAN_PHAM_ENABLED),
   ghiLichSu: writeOrderAudit
 }));
 app.use('/api/unc-gop-khach', require('./routes/unc-gop-khach')({
   Order: DonHang, Customer, Employee, User, PhieuUncGop, KhauTruCongNoKhach,
-  requireAuth, getAccessUser, orderScope, buildOrderFilter, ghiLichSu: writeOrderAudit
+  requireAuth, getAccessUser, orderScope, buildOrderFilter, quyenMa, ghiLichSu: writeOrderAudit
 }));
 app.use('/api/doi-soat-ncc', requireAuth, requireAdmin, yeuCauCongCu('doi-soat-ncc'), require('./routes/doi-soat-ncc')({
   DonHang, SupplierPayment, buildOrderFilter, hoTroNhieuSanPham,
@@ -2772,7 +2772,7 @@ app.post('/api/orders/unc/kiem-tra-trung', requireAuth, async (req, res) => {
     const accessUser = await getAccessUser(req);
     const role = accessUser?.roleId;
     const isAdmin = Boolean(accessUser?.isActive && (role?.name === 'Admin' || req.auth?.isSuperAdmin));
-    const canManage = isAdmin || (accessUser?.isActive && role?.permissions?.includes('manage_orders'));
+    const canManage = isAdmin || (accessUser?.isActive && (role?.permissions?.includes('manage_orders') || (typeof quyenMa === 'function' && quyenMa(role, 'manage_orders'))));
     if (!canManage) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền kiểm tra phiếu UNC.' });
     }
@@ -2810,8 +2810,11 @@ app.get('/api/orders/unc/danh-sach', requireAuth, async (req, res) => {
     const nguoiDung = await getAccessUser(req);
     const vaiTro = nguoiDung?.roleId;
     const admin = vaiTro?.name === 'Admin' || req.auth?.isSuperAdmin;
-    const xemDonMinh = orderScope(nguoiDung) === 'own' && vaiTro?.permissions?.includes('view_orders');
-    if (!nguoiDung?.isActive || (!admin && !vaiTro?.permissions?.includes('view_debts') && !xemDonMinh)) {
+    const phamVi = orderScope(nguoiDung);
+    const coQuyenXemDon = Boolean(vaiTro?.permissions?.includes('view_orders') || (typeof quyenMa === 'function' && quyenMa(vaiTro, 'view_orders')));
+    const xemDonMinh = phamVi === 'own' && coQuyenXemDon;
+    const laNhapLieu = vaiTro?.name === 'Nhập Liệu' && phamVi !== 'none' && coQuyenXemDon;
+    if (!nguoiDung?.isActive || (!admin && !vaiTro?.permissions?.includes('view_debts') && !xemDonMinh && !laNhapLieu)) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền xem danh sách UNC.' });
     }
     const trang = Math.max(1, Math.min(10000, Number.parseInt(req.query.page, 10) || 1));
@@ -2958,8 +2961,11 @@ app.get('/api/orders/unc', requireAuth, async (req, res) => {
     const accessUser = await getAccessUser(req);
     const role = accessUser?.roleId;
     const isAdmin = role?.name === 'Admin' || req.auth?.isSuperAdmin;
-    const canViewOwnOrders = orderScope(accessUser) === 'own' && role?.permissions?.includes('view_orders');
-    if (!isAdmin && !role?.permissions?.includes('view_debts') && !canViewOwnOrders) {
+    const phamVi = orderScope(accessUser);
+    const coQuyenXemDon = Boolean(role?.permissions?.includes('view_orders') || (typeof quyenMa === 'function' && quyenMa(role, 'view_orders')));
+    const canViewOwnOrders = phamVi === 'own' && coQuyenXemDon;
+    const laNhapLieu = role?.name === 'Nhập Liệu' && phamVi !== 'none' && coQuyenXemDon;
+    if (!accessUser?.isActive || (!isAdmin && !role?.permissions?.includes('view_debts') && !canViewOwnOrders && !laNhapLieu)) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền xem danh sách UNC.' });
     }
     const filter = { ...buildOrderFilter({}, { scopeUser: accessUser }), 'Số Tiền UNC': { $gt: 0 } };
@@ -3591,8 +3597,11 @@ app.get('/api/orders/unc/:id/file', requireAuth, async (req, res) => {
   try {
     const accessUser = await getAccessUser(req);
     const role = accessUser?.roleId;
-    const canViewOwnOrders = orderScope(accessUser) === 'own' && role?.permissions?.includes('view_orders');
-    if (role?.name !== 'Admin' && !req.auth?.isSuperAdmin && !role?.permissions?.includes('view_debts') && !canViewOwnOrders) {
+    const phamVi = orderScope(accessUser);
+    const coQuyenXemDon = Boolean(role?.permissions?.includes('view_orders') || (typeof quyenMa === 'function' && quyenMa(role, 'view_orders')));
+    const canViewOwnOrders = phamVi === 'own' && coQuyenXemDon;
+    const laNhapLieu = role?.name === 'Nhập Liệu' && phamVi !== 'none' && coQuyenXemDon;
+    if (!accessUser?.isActive || (role?.name !== 'Admin' && !req.auth?.isSuperAdmin && !role?.permissions?.includes('view_debts') && !canViewOwnOrders && !laNhapLieu)) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền xem tệp UNC.' });
     }
 
@@ -3611,7 +3620,11 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
     const accessUser = await getAccessUser(req);
     const role = accessUser?.roleId;
     const isAdmin = Boolean(accessUser?.isActive && (role?.name === 'Admin' || req.auth?.isSuperAdmin));
-    if (!isAdmin && (!accessUser?.isActive || orderScope(accessUser) !== 'own' || !role?.permissions?.includes('manage_orders'))) {
+    const phamVi = orderScope(accessUser);
+    const coQuyenQuanLyDon = Boolean(role?.permissions?.includes('manage_orders') || (typeof quyenMa === 'function' && quyenMa(role, 'manage_orders')));
+    const laNhapLieu = Boolean(accessUser?.isActive && role?.name === 'Nhập Liệu' && phamVi !== 'none' && coQuyenQuanLyDon);
+    const laNhanVienGui = Boolean(accessUser?.isActive && phamVi === 'own' && coQuyenQuanLyDon);
+    if (!isAdmin && !laNhapLieu && !laNhanVienGui) {
       return res.status(403).json({ success: false, message: 'Bạn chỉ được cập nhật phiếu UNC của mình.' });
     }
 
@@ -3717,7 +3730,7 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
     }
 
     const updatedOrder = await DonHang.findOneAndUpdate(filter, { $set: update }, { new: true });
-    const lyDoGoc = daDuyet ? 'Admin sửa phiếu UNC đã duyệt và hoàn tác khoản thanh toán cũ' : isAdmin ? 'Admin gửi/cập nhật phiếu UNC' : 'Nhân viên cập nhật phiếu UNC';
+    const lyDoGoc = daDuyet ? 'Admin sửa phiếu UNC đã duyệt và hoàn tác khoản thanh toán cũ' : isAdmin ? 'Admin gửi/cập nhật phiếu UNC' : laNhapLieu ? 'Nhập liệu gửi/cập nhật phiếu UNC' : 'Nhân viên cập nhật phiếu UNC';
     const lyDoLichSu = canhBaoTrungUnc?.coTrung ? `${lyDoGoc} (Xác nhận trùng: ${canhBaoTrungUnc.lyDoXacNhan})` : lyDoGoc;
     await writeOrderAudit(order._id, req, 'UPDATE', [
       { field: 'Trạng Thái UNC', from: order['Trạng Thái UNC'] || 'Chờ Duyệt', to: 'Chờ Duyệt' },
@@ -3737,7 +3750,11 @@ app.delete('/api/orders/unc/:id', requireAuth, async (req, res) => {
   try {
     const accessUser = await getAccessUser(req);
     const role = accessUser?.roleId;
-    if (orderScope(accessUser) !== 'own' || !role?.permissions?.includes('manage_orders')) {
+    const phamVi = orderScope(accessUser);
+    const coQuyenQuanLyDon = Boolean(role?.permissions?.includes('manage_orders') || (typeof quyenMa === 'function' && quyenMa(role, 'manage_orders')));
+    const laNhapLieu = Boolean(accessUser?.isActive && role?.name === 'Nhập Liệu' && phamVi !== 'none' && coQuyenQuanLyDon);
+    const laNhanVienXoa = Boolean(accessUser?.isActive && phamVi === 'own' && coQuyenQuanLyDon);
+    if (!laNhapLieu && !laNhanVienXoa) {
       return res.status(403).json({ success: false, message: 'Bạn chỉ được xóa phiếu UNC của mình.' });
     }
 
@@ -3766,7 +3783,7 @@ app.delete('/api/orders/unc/:id', requireAuth, async (req, res) => {
         'Ghi Chú Từ Chối UNC': ''
       }
     });
-    await writeOrderAudit(order._id, req, 'UPDATE', [{ field: 'UNC', from: 'Có phiếu UNC', to: 'Đã xóa phiếu UNC' }], 'Nhân viên xóa phiếu UNC');
+    await writeOrderAudit(order._id, req, 'UPDATE', [{ field: 'UNC', from: 'Có phiếu UNC', to: 'Đã xóa phiếu UNC' }], laNhapLieu ? 'Nhập liệu xóa phiếu UNC' : 'Nhân viên xóa phiếu UNC');
     res.json({ success: true, message: 'Đã xóa phiếu UNC.' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -3883,8 +3900,11 @@ app.get('/api/orders/unc/:id/history', requireAuth, async (req, res) => {
     const accessUser = await getAccessUser(req);
     const role = accessUser?.roleId;
     const admin = role?.name === 'Admin' || req.auth?.isSuperAdmin;
-    const xemDonMinh = orderScope(accessUser) === 'own' && role?.permissions?.includes('view_orders');
-    if (!accessUser?.isActive || (!admin && !role?.permissions?.includes('view_debts') && !xemDonMinh)) {
+    const phamVi = orderScope(accessUser);
+    const coQuyenXemDon = Boolean(role?.permissions?.includes('view_orders') || (typeof quyenMa === 'function' && quyenMa(role, 'view_orders')));
+    const xemDonMinh = phamVi === 'own' && coQuyenXemDon;
+    const laNhapLieu = role?.name === 'Nhập Liệu' && phamVi !== 'none' && coQuyenXemDon;
+    if (!accessUser?.isActive || (!admin && !role?.permissions?.includes('view_debts') && !xemDonMinh && !laNhapLieu)) {
       return res.status(403).json({ success: false, message: 'Bạn không có quyền xem lịch sử UNC.' });
     }
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });

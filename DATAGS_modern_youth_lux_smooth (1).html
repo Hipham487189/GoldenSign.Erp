@@ -4246,7 +4246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.91</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.94</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4301,7 +4301,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.91</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.94</span></div>
     </div>
   </div>
 
@@ -6104,7 +6104,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       const permissions = role.permissions || [];
       return permissions.includes('view_company_profit') || permissions.includes('manage_company_profit');
     }
-    function applyMenuPermissions() { const permissions = currentUser?.role?.permissions || []; const menuRules = { 'menu-orders': 'view_orders', 'menu-giao-nhan': 'view_orders', 'menu-contracts': 'view_orders', 'menu-quotes': 'view_orders', 'menu-debts': 'view_debts', 'menu-ncc-debts': 'view_debts', 'menu-tokens': 'view_internal_finance', 'menu-unc-management': 'view_debts', 'menu-employees': 'view_employees', 'menu-customers': 'view_customers', 'menu-notifications': 'view_notifications', 'menu-access': 'manage_users' }; Object.entries(menuRules).forEach(([menuId, permission]) => { const menu = document.getElementById(menuId); if (menu) menu.style.display = permissions.includes(permission) ? '' : 'none'; }); const menuCongCu = document.getElementById('menu-tools'); if (menuCongCu) menuCongCu.style.display = duocXemMenuCongCu() ? '' : 'none'; const customerDebtMenu = document.getElementById('menu-customer-debts'); const role = currentUser?.role; const tokenActions = role?.accessControl?.resources?.internalFinance?.actions || []; const tokenMenu = document.getElementById('menu-tokens'); if (tokenMenu) tokenMenu.style.display = role?.name === 'Admin' || permissions.includes('view_internal_finance') || permissions.includes('manage_internal_finance') || tokenActions.includes('view') || tokenActions.includes('edit') ? '' : 'none'; const loiNhuanMenu = document.getElementById('menu-loi-nhuan'); if (loiNhuanMenu) loiNhuanMenu.style.display = coQuyenXemLoiNhuan() ? '' : 'none'; const lichAdminMenu = document.getElementById('menu-lich-admin'); if (lichAdminMenu) lichAdminMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; const gokuLichChip = document.getElementById('aiQuickChipLichAdmin'); if (gokuLichChip) gokuLichChip.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; const canViewOwnDebt = Boolean(currentUser?.employee?.name && (role?.dataScopes?.orders === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(role?.name))); const uncMenu = document.getElementById('menu-unc-management'); if (uncMenu && canViewOwnDebt && permissions.includes('view_orders')) uncMenu.style.display = ''; if (customerDebtMenu) customerDebtMenu.style.display = permissions.includes('view_debts') || canViewOwnDebt ? '' : 'none'; const nccMenu = document.getElementById('menu-ncc-debts'); if (nccMenu && role?.name !== 'Admin') nccMenu.style.display = 'none'; const sysCfgMenu = document.getElementById('menu-system-config'); if (sysCfgMenu) sysCfgMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; capNhatSidebarAccordion(); }
+    function applyMenuPermissions() { const permissions = currentUser?.role?.permissions || []; const menuRules = { 'menu-orders': 'view_orders', 'menu-giao-nhan': 'view_orders', 'menu-contracts': 'view_orders', 'menu-quotes': 'view_orders', 'menu-debts': 'view_debts', 'menu-ncc-debts': 'view_debts', 'menu-tokens': 'view_internal_finance', 'menu-unc-management': 'view_debts', 'menu-employees': 'view_employees', 'menu-customers': 'view_customers', 'menu-notifications': 'view_notifications', 'menu-access': 'manage_users' }; Object.entries(menuRules).forEach(([menuId, permission]) => { const menu = document.getElementById(menuId); if (menu) menu.style.display = permissions.includes(permission) ? '' : 'none'; }); const menuCongCu = document.getElementById('menu-tools'); if (menuCongCu) menuCongCu.style.display = duocXemMenuCongCu() ? '' : 'none'; const customerDebtMenu = document.getElementById('menu-customer-debts'); const role = currentUser?.role; const tokenActions = role?.accessControl?.resources?.internalFinance?.actions || []; const tokenMenu = document.getElementById('menu-tokens'); if (tokenMenu) tokenMenu.style.display = role?.name === 'Admin' || permissions.includes('view_internal_finance') || permissions.includes('manage_internal_finance') || tokenActions.includes('view') || tokenActions.includes('edit') ? '' : 'none'; const loiNhuanMenu = document.getElementById('menu-loi-nhuan'); if (loiNhuanMenu) loiNhuanMenu.style.display = coQuyenXemLoiNhuan() ? '' : 'none'; const lichAdminMenu = document.getElementById('menu-lich-admin'); if (lichAdminMenu) lichAdminMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; const gokuLichChip = document.getElementById('aiQuickChipLichAdmin'); if (gokuLichChip) gokuLichChip.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; const canViewOwnDebt = Boolean(currentUser?.employee?.name && (role?.dataScopes?.orders === 'own' || ['Nhân Viên', 'Chỉ Xem'].includes(role?.name))); const uncMenu = document.getElementById('menu-unc-management'); const coQuyenXemDonUnc = permissions.includes('view_orders') || role?.accessControl?.resources?.orders?.actions?.includes('view') || role?.accessControl?.resources?.orders?.actions?.includes('full'); if (uncMenu && (canViewOwnDebt || role?.name === 'Nhập Liệu') && coQuyenXemDonUnc) uncMenu.style.display = ''; if (customerDebtMenu) customerDebtMenu.style.display = permissions.includes('view_debts') || canViewOwnDebt ? '' : 'none'; const nccMenu = document.getElementById('menu-ncc-debts'); if (nccMenu && role?.name !== 'Admin') nccMenu.style.display = 'none'; const sysCfgMenu = document.getElementById('menu-system-config'); if (sysCfgMenu) sysCfgMenu.style.display = (role?.name === 'Admin' || currentUser?.isSuperAdmin) ? '' : 'none'; capNhatSidebarAccordion(); }
     function canViewColumn(table, column) { if (currentUser?.role?.name === 'Admin') return true; const roleHidden = currentUser?.role?.hiddenColumns?.[table] || []; const userHidden = currentUser?.hiddenColumns?.[table] || []; return ![...roleHidden, ...userHidden].includes(column); }
     const columnPermissionOptions = { orders: [['order','Mã đơn / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['company','Công ty / MST'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['finalCost','THỰC CÔNG NỢ CÔNG TY'],['status','Trạng thái'],['unc','UNC'],['invoice','Hóa đơn'],['qr','QR'],['actions','Hành động']], debts: [['order','Đơn hàng / Ngày ĐK'],['employee','Nhân viên ĐK'],['customer','Khách hàng / SĐT'],['mst','MST'],['company','Tên công ty'],['product','Sản phẩm / NCC'],['amount','Thành tiền'],['paid','Đã thanh toán'],['debt','Còn nợ'],['status','Trạng thái']] };
 
@@ -16088,7 +16088,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
 
     function taoQuyTrinhTamTuDon(order = {}) {
-      const chuanHoa = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase().trim();
+      const chuanHoa = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
       const laKichHoat = s => { const t = chuanHoa(s); return Boolean(t) && !t.includes('chua kich hoat') && (t.includes('kich hoat') || t.includes('hoan tat') || t.includes('da thanh toan')); };
       const chiTiet = Array.isArray(order.chiTietSanPham) ? order.chiTietSanPham : [];
       const ttDon = String(order['TÌNH TRẠNG'] || 'Soạn Hồ Sơ').trim();
@@ -16108,9 +16108,29 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         khStatus = 'dang_xu_ly'; khMoTa = ttDon;
       }
 
-      const hdRaw = String(order['Xuất Hóa Đơn'] || '').trim();
-      const hdNorm = chuanHoa(hdRaw);
-      const hdStatus = /(da xuat|da phat hanh|hoan thanh|co hoa don)/.test(hdNorm) ? 'hoan_thanh' : (/(cho xuat|dang xuat|yeu cau)/.test(hdNorm) ? 'dang_xu_ly' : 'chua_bat_dau');
+      const hdInfo = (() => {
+        const trangThaiHdRaw = String(order['Trạng Thái Hóa Đơn'] || '').trim();
+        const trangThaiHdNorm = chuanHoa(trangThaiHdRaw);
+        const xuatHdVal = order['Xuất Hóa Đơn'];
+        const xuatHdText = typeof xuatHdVal === 'string' ? xuatHdVal.trim() : '';
+        const xuatHdNorm = chuanHoa(xuatHdText);
+        const tthDonRaw = order['SmartSign TTHDon'];
+        const tthDon = tthDonRaw !== undefined && tthDonRaw !== null && tthDonRaw !== '' ? Number(tthDonRaw) : NaN;
+        const coHoaDonBool = xuatHdVal === true || order['DaXuatHoaDon'] === true;
+        const coSmartSign = order['SmartSign InvoiceCreated'] === true || Boolean(String(order['SmartSign MBMat'] || '').trim());
+        const daXuatRegex = /(da xuat|da cap ma|da ky|da gui|da tao tren smartsign|da phat hanh|hoan thanh|co hoa don)/;
+        const dangXuLyRegex = /(chua ky|cho xuat|dang xuat|yeu cau)/;
+        if (trangThaiHdNorm === 'chua xuat' || trangThaiHdNorm === 'khong hop le') return { trangThai: 'chua_bat_dau', moTa: trangThaiHdRaw };
+        if (dangXuLyRegex.test(trangThaiHdNorm)) return { trangThai: 'dang_xu_ly', moTa: trangThaiHdRaw };
+        if (daXuatRegex.test(trangThaiHdNorm)) return { trangThai: 'hoan_thanh', moTa: trangThaiHdRaw };
+        if ([1, 2, 3].includes(tthDon)) return { trangThai: 'hoan_thanh', moTa: trangThaiHdRaw || ({ 1: 'Đã ký', 2: 'Đã gửi', 3: 'Đã cấp mã' }[tthDon]) };
+        if (tthDon === 0) return { trangThai: 'dang_xu_ly', moTa: trangThaiHdRaw || 'Chưa ký' };
+        if (tthDon === 4) return { trangThai: 'chua_bat_dau', moTa: trangThaiHdRaw || 'Không hợp lệ' };
+        if (coHoaDonBool || daXuatRegex.test(xuatHdNorm)) return { trangThai: 'hoan_thanh', moTa: trangThaiHdRaw || xuatHdText || 'Đã xuất hóa đơn' };
+        if (dangXuLyRegex.test(xuatHdNorm)) return { trangThai: 'dang_xu_ly', moTa: trangThaiHdRaw || xuatHdText };
+        if (coSmartSign) return { trangThai: 'hoan_thanh', moTa: trangThaiHdRaw || 'Đã tạo trên SmartSign' };
+        return { trangThai: 'chua_bat_dau', moTa: trangThaiHdRaw || xuatHdText || 'Chưa xuất hóa đơn' };
+      })();
 
       const thucThu = parseMoneyValue(order['Thực Thu']) || parseMoneyValue(order['Thành Tiền']);
       const daTra = parseMoneyValue(order['KH Thanh Toán']);
@@ -16127,7 +16147,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       return [
         { ma: 'soan_ho_so', nhan: 'Soạn Hồ Sơ', trangThai: daQuaSoan ? 'hoan_thanh' : 'dang_xu_ly', moTa: daQuaSoan ? 'Đã hoàn tất soạn hồ sơ' : ttDon, nhomLichSu: 'tong' },
         { ma: 'kich_hoat', nhan: 'Kích Hoạt', trangThai: khStatus, moTa: khMoTa, nhomLichSu: 'kich_hoat' },
-        { ma: 'xuat_hoa_don', nhan: 'Xuất Hóa Đơn', trangThai: hdStatus, moTa: hdRaw || 'Chưa xuất hóa đơn', nhomLichSu: 'kich_hoat' },
+        { ma: 'xuat_hoa_don', nhan: 'Xuất Hóa Đơn', trangThai: hdInfo.trangThai, moTa: hdInfo.moTa, nhomLichSu: 'kich_hoat' },
         { ma: 'thanh_toan', nhan: 'Thanh Toán', trangThai: ttStatus, moTa: ttStatus === 'hoan_thanh' ? 'Đã thanh toán đủ' : (ttStatus === 'dang_xu_ly' ? 'Đang thanh toán' : 'Chưa thanh toán'), nhomLichSu: 'thanh_toan' },
         { ma: 'giao_nhan', nhan: 'Giao Nhận', trangThai: gnStatus, moTa: order['Tình  Trạng Giao Nhận'] || 'Chưa giao nhận', nhomLichSu: 'giao_nhan' },
         { ma: 'ho_so', nhan: 'Hồ Sơ', trangThai: coTep ? 'dang_xu_ly' : 'chua_bat_dau', moTa: coTep ? 'Đã đính kèm chứng từ' : 'Chưa có hồ sơ', nhomLichSu: 'ho_so' }
@@ -17537,10 +17557,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     };
   </script>
   <script src="public/js/file-compressor.js"></script>
-  <script src="public/js/unc-management.js?v=ugk-1"></script>
+  <script src="public/js/unc-management.js?v=ugk-2"></script>
   <script src="public/js/unc-ncc-tra-phi.js?v=ugk-1"></script>
   <script src="public/js/unc-tam-ung-nhan-vien.js?v=ugk-1"></script>
-  <script src="public/js/unc-gop-khach.js?v=ugk-3"></script>
+  <script src="public/js/unc-gop-khach.js?v=ugk-4"></script>
   <script src="public/js/token-management.js?v=token-8"></script>
   <script src="public/js/contracts.js?v=contract-16"></script>
   <script src="public/js/unc-upload.js?v=unc-dup-1"></script>

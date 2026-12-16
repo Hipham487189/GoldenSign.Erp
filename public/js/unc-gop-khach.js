@@ -289,6 +289,60 @@
         gap: 8px;
         margin-left: auto;
       }
+      .ugk-muted { color: #64748b; }
+      .ugk-date-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: #475569;
+        margin: 0;
+      }
+      .ugk-drop-icon { font-size: 20px; color: #0f766e; }
+      .ugk-drop-title { font-size: 13px; font-weight: 600; margin-top: 4px; color: #334155; }
+      .ugk-drop-sub { color: #64748b; }
+      .ugk-drop-change-hint { color: #0f766e; }
+      .ugk-pdf-badge {
+        width: 52px;
+        height: 52px;
+        border-radius: 6px;
+        background: #fee2e2;
+        color: #dc2626;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+      }
+      .ugk-dup-box {
+        display: none;
+        padding: 10px 12px;
+        background: #fff7ed;
+        border: 1px solid #fdba74;
+        border-radius: 10px;
+      }
+      .ugk-dup-title { color: #c2410c; }
+      .ugk-dup-text { font-size: 12px; margin: 4px 0 8px; color: #7c2d12; }
+      .ugk-sum-label { color: #475569; }
+      .ugk-num-ok { color: #15803d; }
+      .ugk-num-info { color: #0369a1; }
+      .ugk-num-warn { color: #d97706; }
+      .ugk-num-danger { color: #dc2626; }
+      .ugk-error-msg { color: #dc2626; font-size: 13px; }
+      .ugk-summary-inline.is-over {
+        background: #fef2f2;
+        border-color: #fecaca;
+      }
+      .ugk-sp-cell { background: #f8fafc; padding: 8px 14px; }
+      .ugk-sp-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #334155; }
+      .ugk-order-chip {
+        display: inline-block;
+        background: #f1f5f9;
+        color: #0f172a;
+        padding: 2px 6px;
+        border-radius: 4px;
+        margin: 1px 2px;
+        font-size: 11px;
+      }
       @media (max-width: 960px) {
         .ugk-workspace {
           grid-template-columns: 1fr;
@@ -311,6 +365,132 @@
         .ugk-meta-row {
           grid-template-columns: 1fr;
         }
+      }
+      html[data-theme="dark"] body .ugk-close-circle,
+      body:not(.light-mode) .ugk-close-circle {
+        background: rgba(148, 163, 184, 0.16);
+        border-color: rgba(148, 163, 184, 0.28);
+        color: #cbd5e1;
+      }
+      html[data-theme="dark"] body .ugk-close-circle:hover,
+      body:not(.light-mode) .ugk-close-circle:hover {
+        background: rgba(239, 68, 68, 0.22);
+        border-color: rgba(248, 113, 113, 0.5);
+        color: #fca5a5;
+      }
+      html[data-theme="dark"] body .ugk-dropzone,
+      body:not(.light-mode) .ugk-dropzone {
+        background: rgba(15, 23, 42, 0.72);
+        border-color: rgba(148, 163, 184, 0.35);
+        color: #f1f5f9;
+      }
+      html[data-theme="dark"] body .ugk-dropzone:hover,
+      html[data-theme="dark"] body .ugk-dropzone.is-dragover,
+      body:not(.light-mode) .ugk-dropzone:hover,
+      body:not(.light-mode) .ugk-dropzone.is-dragover {
+        border-color: #34d399;
+        background: rgba(16, 185, 129, 0.12);
+      }
+      html[data-theme="dark"] body .ugk-dropzone-preview img,
+      body:not(.light-mode) .ugk-dropzone-preview img {
+        border-color: rgba(148, 163, 184, 0.3);
+      }
+      html[data-theme="dark"] body #ugkBatchModal .modal-header,
+      body:not(.light-mode) #ugkBatchModal .modal-header {
+        border-bottom-color: rgba(148, 163, 184, 0.2);
+      }
+      html[data-theme="dark"] body #ugkOrdersBox,
+      body:not(.light-mode) #ugkOrdersBox {
+        background: #0b1324;
+        border-color: rgba(148, 163, 184, 0.22);
+        color: #f1f5f9;
+      }
+      html[data-theme="dark"] body #ugkOrdersBox .empty-state,
+      body:not(.light-mode) #ugkOrdersBox .empty-state {
+        border: 0;
+        background: transparent;
+        color: #94a3b8;
+      }
+      html[data-theme="dark"] body #ugkOrdersBox thead th,
+      body:not(.light-mode) #ugkOrdersBox thead th {
+        background: #0d1628;
+        color: #cbd5e1;
+        box-shadow: inset 0 -1px 0 rgba(148, 163, 184, 0.22);
+      }
+      html[data-theme="dark"] body .ugk-ded-card,
+      body:not(.light-mode) .ugk-ded-card {
+        background: #121a2d;
+        border-color: rgba(148, 163, 184, 0.22);
+        color: #f8fafc;
+      }
+      html[data-theme="dark"] body .ugk-ded-item,
+      body:not(.light-mode) .ugk-ded-item {
+        background: #0f172a;
+        border-color: rgba(148, 163, 184, 0.22);
+      }
+      html[data-theme="dark"] body .ugk-footer-wrap,
+      body:not(.light-mode) .ugk-footer-wrap {
+        background: #0d1628;
+        border-top-color: rgba(148, 163, 184, 0.2);
+      }
+      html[data-theme="dark"] body .ugk-summary-inline,
+      body:not(.light-mode) .ugk-summary-inline {
+        background: rgba(16, 185, 129, 0.12);
+        border-color: rgba(52, 211, 153, 0.3);
+        color: #f8fafc;
+      }
+      html[data-theme="dark"] body .ugk-summary-inline.is-over,
+      body:not(.light-mode) .ugk-summary-inline.is-over {
+        background: rgba(239, 68, 68, 0.16);
+        border-color: rgba(248, 113, 113, 0.45);
+      }
+      html[data-theme="dark"] body .ugk-muted,
+      html[data-theme="dark"] body .ugk-drop-sub,
+      html[data-theme="dark"] body .ugk-sum-label,
+      body:not(.light-mode) .ugk-muted,
+      body:not(.light-mode) .ugk-drop-sub,
+      body:not(.light-mode) .ugk-sum-label { color: #94a3b8; }
+      html[data-theme="dark"] body .ugk-date-label,
+      body:not(.light-mode) .ugk-date-label { color: #cbd5e1; }
+      html[data-theme="dark"] body .ugk-drop-icon,
+      html[data-theme="dark"] body .ugk-drop-change-hint,
+      body:not(.light-mode) .ugk-drop-icon,
+      body:not(.light-mode) .ugk-drop-change-hint { color: #34d399; }
+      html[data-theme="dark"] body .ugk-drop-title,
+      body:not(.light-mode) .ugk-drop-title { color: #f1f5f9; }
+      html[data-theme="dark"] body .ugk-pdf-badge,
+      body:not(.light-mode) .ugk-pdf-badge {
+        background: rgba(239, 68, 68, 0.2);
+        color: #f87171;
+      }
+      html[data-theme="dark"] body .ugk-dup-box,
+      body:not(.light-mode) .ugk-dup-box {
+        background: rgba(249, 115, 22, 0.14);
+        border-color: rgba(251, 146, 60, 0.45);
+      }
+      html[data-theme="dark"] body .ugk-dup-title,
+      body:not(.light-mode) .ugk-dup-title { color: #fdba74; }
+      html[data-theme="dark"] body .ugk-dup-text,
+      body:not(.light-mode) .ugk-dup-text { color: #fed7aa; }
+      html[data-theme="dark"] body .ugk-num-ok,
+      body:not(.light-mode) .ugk-num-ok { color: #34d399; }
+      html[data-theme="dark"] body .ugk-num-info,
+      body:not(.light-mode) .ugk-num-info { color: #38bdf8; }
+      html[data-theme="dark"] body .ugk-num-warn,
+      body:not(.light-mode) .ugk-num-warn { color: #fbbf24; }
+      html[data-theme="dark"] body .ugk-num-danger,
+      html[data-theme="dark"] body .ugk-error-msg,
+      body:not(.light-mode) .ugk-num-danger,
+      body:not(.light-mode) .ugk-error-msg { color: #f87171; }
+      html[data-theme="dark"] body .ugk-sp-cell,
+      body:not(.light-mode) .ugk-sp-cell { background: #121a2d; }
+      html[data-theme="dark"] body .ugk-sp-title,
+      body:not(.light-mode) .ugk-sp-title { color: #e2e8f0; }
+      html[data-theme="dark"] body .ugk-order-chip,
+      body:not(.light-mode) .ugk-order-chip {
+        background: rgba(148, 163, 184, 0.16);
+        color: #e2e8f0;
+        border: 1px solid rgba(148, 163, 184, 0.25);
       }
     `;
     document.head.appendChild(style);
@@ -413,14 +593,14 @@
                 <label class="form-label">Tệp ảnh / PDF UNC (tối đa 3MB)</label>
                 <div id="ugkDropzone" class="ugk-dropzone" tabindex="0">
                   <div id="ugkDropPlaceholder">
-                    <i class="fa-solid fa-cloud-arrow-up" style="font-size:20px;color:#0f766e;"></i>
-                    <div style="font-size:13px;font-weight:600;margin-top:4px;color:#334155;">Kéo thả, dán ảnh (Ctrl+V) hoặc bấm chọn</div>
-                    <small style="color:#64748b;">PNG, JPG, PDF ≤ 3MB • AI tự đọc thông tin</small>
+                    <i class="fa-solid fa-cloud-arrow-up ugk-drop-icon"></i>
+                    <div class="ugk-drop-title">Kéo thả, dán ảnh (Ctrl+V) hoặc bấm chọn</div>
+                    <small class="ugk-drop-sub">PNG, JPG, PDF ≤ 3MB • AI tự đọc thông tin</small>
                   </div>
                   <div id="ugkDropPreview" class="ugk-dropzone-preview" style="display:none;"></div>
                   <input id="ugkFileInput" type="file" accept="image/*,.pdf" hidden>
                 </div>
-                <small id="ugkAiStatus" style="display:block;margin-top:4px;color:#64748b;"></small>
+                <small id="ugkAiStatus" class="ugk-muted" style="display:block;margin-top:4px;"></small>
               </div>
 
               <div class="form-group">
@@ -463,9 +643,9 @@
                 <div id="ugkDedList" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;"></div>
               </div>
 
-              <div id="ugkDuplicateBox" style="display:none;padding:10px 12px;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;">
-                <strong style="color:#c2410c;"><i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo nghi ngờ trùng UNC</strong>
-                <div id="ugkDuplicateText" style="font-size:12px;margin:4px 0 8px;color:#7c2d12;"></div>
+              <div id="ugkDuplicateBox" class="ugk-dup-box">
+                <strong class="ugk-dup-title"><i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo nghi ngờ trùng UNC</strong>
+                <div id="ugkDuplicateText" class="ugk-dup-text"></div>
                 <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin-bottom:6px;">
                   <input type="checkbox" id="ugkConfirmDupCheck"> Xác nhận vẫn gửi phiếu UNC gộp này lên Admin duyệt
                 </label>
@@ -477,15 +657,15 @@
               <div class="ugk-orders-head">
                 <div>
                   <strong style="font-size:14px;">Danh sách đơn còn nợ của khách</strong>
-                  <span id="ugkOrderCountHint" style="margin-left:8px;font-size:12px;color:#64748b;">Đang tải...</span>
+                  <span id="ugkOrderCountHint" class="ugk-muted" style="margin-left:8px;font-size:12px;">Đang tải...</span>
                 </div>
               </div>
               <div class="ugk-orders-toolbar">
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;margin:0;">
+                <label class="ugk-date-label">
                   <span>Từ ngày:</span>
                   <input id="ugkFromDateInput" class="form-input" type="date" value="${defaultFromDate}" style="width:138px;padding:4px 8px;font-size:12px;">
                 </label>
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;margin:0;">
+                <label class="ugk-date-label">
                   <span>Đến ngày:</span>
                   <input id="ugkToDateInput" class="form-input" type="date" value="${today}" style="width:138px;padding:4px 8px;font-size:12px;">
                 </label>
@@ -499,13 +679,13 @@
           </div>
 
           <div class="ugk-footer-wrap">
-            <div id="ugkErrorMsg" style="color:#dc2626;font-size:13px;display:none;"></div>
+            <div id="ugkErrorMsg" class="ugk-error-msg" style="display:none;"></div>
             <div class="ugk-footer-bar">
               <div id="ugkSummaryBar" class="ugk-summary-inline">
-                <div><small style="color:#475569;">Tổng UNC:</small> <strong id="ugkSumTotal">0 đ</strong></div>
-                <div><small style="color:#475569;">Đã phân bổ:</small> <strong id="ugkSumAlloc" style="color:#15803d;">0 đ</strong></div>
-                <div><small style="color:#475569;">Khấu trừ kèm:</small> <strong id="ugkSumDed" style="color:#0369a1;">0 đ</strong></div>
-                <div><small style="color:#475569;">Chưa phân bổ:</small> <strong id="ugkSumRemain">0 đ</strong></div>
+                <div><small class="ugk-sum-label">Tổng UNC:</small> <strong id="ugkSumTotal">0 đ</strong></div>
+                <div><small class="ugk-sum-label">Đã phân bổ:</small> <strong id="ugkSumAlloc" class="ugk-num-ok">0 đ</strong></div>
+                <div><small class="ugk-sum-label">Khấu trừ kèm:</small> <strong id="ugkSumDed" class="ugk-num-info">0 đ</strong></div>
+                <div><small class="ugk-sum-label">Chưa phân bổ:</small> <strong id="ugkSumRemain">0 đ</strong></div>
               </div>
               <div class="ugk-footer-actions">
                 <button type="button" class="btn btn-secondary" id="ugkCancelBtn">Hủy</button>
@@ -546,11 +726,10 @@
       modal.querySelector('#ugkSumDed').textContent = money(tongKhauTru);
       const remainEl = modal.querySelector('#ugkSumRemain');
       remainEl.textContent = money(chuaPhanBo);
-      remainEl.style.color = chuaPhanBo < 0 ? '#dc2626' : (chuaPhanBo > 0 ? '#d97706' : '#15803d');
+      remainEl.className = chuaPhanBo < 0 ? 'ugk-num-danger' : (chuaPhanBo > 0 ? 'ugk-num-warn' : 'ugk-num-ok');
 
       const bar = modal.querySelector('#ugkSummaryBar');
-      bar.style.background = chuaPhanBo < 0 ? '#fef2f2' : '#f0fdf4';
-      bar.style.borderColor = chuaPhanBo < 0 ? '#fecaca' : '#bbf7d0';
+      bar.classList.toggle('is-over', chuaPhanBo < 0);
     }
 
     function veBangDon() {
@@ -572,12 +751,12 @@
       const rows = modalState.orders.map(ord => {
         const sel = modalState.selected[ord.orderId] || { checked: false, soTien: 0, expandSp: false, spMap: {} };
         const spRows = ord.laDonNhieuSanPham && sel.checked && sel.expandSp
-          ? `<tr class="ugk-sp-row"><td colspan="6" style="background:#f8fafc;padding:8px 14px;">
-              <div style="font-size:12px;font-weight:600;margin-bottom:6px;color:#334155;">Phân bổ chi tiết từng sản phẩm (để trống hoặc tự chia):</div>
+          ? `<tr class="ugk-sp-row"><td colspan="6" class="ugk-sp-cell">
+              <div class="ugk-sp-title">Phân bổ chi tiết từng sản phẩm (để trống hoặc tự chia):</div>
               <div style="display:grid;grid-template-columns:1fr 110px 140px;gap:6px;align-items:center;font-size:12px;">
                 ${ord.dongConNo.map(d => `
                   <div>${esc(d.tenSanPham || d.maDong)}</div>
-                  <div style="color:#64748b;">Nợ: ${money(d.conNo)}</div>
+                  <div class="ugk-muted">Nợ: ${money(d.conNo)}</div>
                   <div><input type="text" inputmode="numeric" class="form-input ugk-sp-input" data-order-id="${esc(ord.orderId)}" data-ma-dong="${esc(d.maDong)}" value="${formatMoneyInput(Number(sel.spMap?.[d.maDong]) || 0) || '0'}" style="padding:4px 6px;font-size:12px;text-align:right;"></div>
                 `).join('')}
               </div>
@@ -586,10 +765,10 @@
         return `
           <tr data-ugk-order="${esc(ord.orderId)}">
             <td style="text-align:center;"><input type="checkbox" class="ugk-order-check" data-order-id="${esc(ord.orderId)}" ${sel.checked ? 'checked' : ''}></td>
-            <td><strong>${esc(ord.maDon || '—')}</strong><br><small style="color:#64748b;">${esc(ord.ngayDangKy || '')}</small></td>
-            <td><div style="font-size:12px;">${esc(ord.sanPham || '—')}</div><small style="color:#64748b;">${esc(ord.tenCongTy || '')}</small></td>
+            <td><strong>${esc(ord.maDon || '—')}</strong><br><small class="ugk-muted">${esc(ord.ngayDangKy || '')}</small></td>
+            <td><div style="font-size:12px;">${esc(ord.sanPham || '—')}</div><small class="ugk-muted">${esc(ord.tenCongTy || '')}</small></td>
             <td style="text-align:right;">${money(ord.phaiThu)}</td>
-            <td style="text-align:right;color:#dc2626;font-weight:600;">${money(ord.conNo)}</td>
+            <td class="ugk-num-danger" style="text-align:right;font-weight:600;">${money(ord.conNo)}</td>
             <td style="width:170px;">
               <div style="display:flex;gap:4px;align-items:center;">
                 <input type="text" inputmode="numeric" class="form-input ugk-order-amount" data-order-id="${esc(ord.orderId)}" value="${sel.checked ? (formatMoneyInput(Number(sel.soTien) || 0) || '0') : ''}" placeholder="0" ${sel.checked ? '' : 'disabled'} style="padding:4px 8px;text-align:right;">
@@ -678,7 +857,7 @@
     function veDanhSachKhauTru() {
       const wrap = modal.querySelector('#ugkDedList');
       if (!modalState.deductions.length) {
-        wrap.innerHTML = '<small style="color:#64748b;">Chưa có khoản khấu trừ nào kèm đợt này.</small>';
+        wrap.innerHTML = '<small class="ugk-muted">Chưa có khoản khấu trừ nào kèm đợt này.</small>';
         capNhatTongKet();
         return;
       }
@@ -763,11 +942,11 @@
         preview.style.display = 'flex';
         preview.innerHTML = `
           ${isPdf
-            ? '<div style="width:52px;height:52px;border-radius:6px;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:22px;"><i class="fa-solid fa-file-pdf"></i></div>'
+            ? '<div class="ugk-pdf-badge"><i class="fa-solid fa-file-pdf"></i></div>'
             : `<img src="${esc(tep.duLieu)}" alt="${esc(tep.ten)}">`}
           <div style="flex:1;min-width:0;">
             <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(tep.ten)}</div>
-            <small style="color:#0f766e;">Bấm vào khung để đổi tệp khác</small>
+            <small class="ugk-drop-change-hint">Bấm vào khung để đổi tệp khác</small>
           </div>
           <button type="button" class="btn btn-secondary" id="ugkClearFileBtn" style="padding:4px 8px;font-size:12px;">Bỏ tệp</button>
         `;
@@ -797,13 +976,13 @@
           if (d.tenNganHang) modal.querySelector('#ugkBankInput').value = d.tenNganHang;
           if (d.maGiaoDich) modal.querySelector('#ugkTxInput').value = d.maGiaoDich;
           if (d.noiDung) modal.querySelector('#ugkNoteInput').value = d.noiDung;
-          aiStatus.innerHTML = '<span style="color:#15803d;"><i class="fa-solid fa-check"></i> Đã đọc xong thông tin UNC. Anh kiểm tra lại rồi bấm "Tự phân bổ".</span>';
+          aiStatus.innerHTML = '<span class="ugk-num-ok"><i class="fa-solid fa-check"></i> Đã đọc xong thông tin UNC. Anh kiểm tra lại rồi bấm "Tự phân bổ".</span>';
           capNhatTongKet();
         } else {
-          aiStatus.innerHTML = '<span style="color:#d97706;">Đã đính kèm tệp. AI chưa đọc được tự động, vui lòng nhập tay số tiền.</span>';
+          aiStatus.innerHTML = '<span class="ugk-num-warn">Đã đính kèm tệp. AI chưa đọc được tự động, vui lòng nhập tay số tiền.</span>';
         }
       } catch (err) {
-        aiStatus.innerHTML = `<span style="color:#dc2626;">Lỗi đọc tệp: ${esc(err.message)}</span>`;
+        aiStatus.innerHTML = `<span class="ugk-num-danger">Lỗi đọc tệp: ${esc(err.message)}</span>`;
       }
     }
 
@@ -1026,7 +1205,7 @@
               <label class="form-label" for="ugkDedNote">Ghi chú</label>
               <input id="ugkDedNote" class="form-input" type="text" placeholder="Ví dụ: Trừ tiền hồ sơ tháng 12">
             </div>
-            <div id="ugkDedError" style="color:#dc2626;font-size:13px;display:none;"></div>
+            <div id="ugkDedError" class="ugk-error-msg" style="display:none;"></div>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" id="ugkDedCancelBtn">Hủy</button>
@@ -1131,6 +1310,7 @@
   }
 
   function veBangTab(container, onSwitchOrderUnc) {
+    damBaoStyleModal();
     const subTabsHtml = window.UncNccTraPhi?.renderSubTabs ? window.UncNccTraPhi.renderSubTabs('unc-gop-khach') : '';
     const revEl = document.getElementById('currentMonthRevenue');
     const cntEl = document.getElementById('totalOrdersCount');
@@ -1141,10 +1321,10 @@
       ? tabState.items.map(item => {
         const cls = item.trangThai === 'Đã Duyệt' ? 'status-yes' : item.trangThai === 'Từ Chối' ? 'status-no' : 'status-pending';
         const donSummary = (item.danhSachPhanBo || [])
-          .map(d => `<span style="display:inline-block;background:#f1f5f9;padding:2px 6px;border-radius:4px;margin:1px 2px;font-size:11px;">${esc(d.maDon || d.orderId)}: ${money(d.soTien)}</span>`)
+          .map(d => `<span class="ugk-order-chip">${esc(d.maDon || d.orderId)}: ${money(d.soTien)}</span>`)
           .join('');
         const ktSummary = (item.khauTruKemTheo || []).length
-          ? `<div style="margin-top:4px;font-size:11px;color:#0369a1;">Khấu trừ kèm: ${item.khauTruKemTheo.map(k => `${esc(k.loai)} (${money(k.soTien)})`).join(', ')}</div>`
+          ? `<div class="ugk-num-info" style="margin-top:4px;font-size:11px;">Khấu trừ kèm: ${item.khauTruKemTheo.map(k => `${esc(k.loai)} (${money(k.soTien)})`).join(', ')}</div>`
           : '';
         const viewBtn = item.coTep
           ? `<button type="button" class="btn btn-secondary unc-action-btn ugk-view-file" data-id="${esc(item._id)}" title="Xem ảnh UNC"><i class="fa-solid fa-eye"></i></button>`
@@ -1154,13 +1334,13 @@
              <button type="button" class="btn btn-danger unc-action-btn ugk-reject" data-id="${esc(item._id)}" title="Từ chối cả đợt"><i class="fa-solid fa-xmark"></i></button>`
           : '';
         return `<tr>
-          <td><strong>${esc(item.maPhieuGop)}</strong><br><small style="color:#64748b;">${esc(item.ngayThanhToan || '')}</small></td>
-          <td><strong>${esc(item.tenKhachHang)}</strong><br><small style="color:#64748b;">NV: ${esc(item.nhanVienPhuTrach || '—')}</small></td>
+          <td><strong>${esc(item.maPhieuGop)}</strong><br><small class="ugk-muted">${esc(item.ngayThanhToan || '')}</small></td>
+          <td><strong>${esc(item.tenKhachHang)}</strong><br><small class="ugk-muted">NV: ${esc(item.nhanVienPhuTrach || '—')}</small></td>
           <td>${donSummary}${ktSummary}</td>
-          <td style="text-align:right;"><strong>${money(item.tongSoTien)}</strong><br><small style="color:#64748b;">Phân bổ: ${money(item.tongPhanBo)}</small></td>
+          <td style="text-align:right;"><strong>${money(item.tongSoTien)}</strong><br><small class="ugk-muted">Phân bổ: ${money(item.tongPhanBo)}</small></td>
           <td>${esc(item.tenNganHang || '—')}<br><small>${esc(item.maGiaoDich || '')}</small></td>
           <td>${esc(item.nguoiGui || '—')}<br><small>${item.ngayGui ? new Date(item.ngayGui).toLocaleDateString('vi-VN') : ''}</small></td>
-          <td><span class="status-badge ${cls}">${esc(item.trangThai)}</span>${item.lyDoTuChoi ? `<div style="font-size:11px;color:#dc2626;">${esc(item.lyDoTuChoi)}</div>` : ''}</td>
+          <td><span class="status-badge ${cls}">${esc(item.trangThai)}</span>${item.lyDoTuChoi ? `<div class="ugk-num-danger" style="font-size:11px;">${esc(item.lyDoTuChoi)}</div>` : ''}</td>
           <td style="white-space:nowrap;">${viewBtn} ${approveBtns}</td>
         </tr>`;
       }).join('')
@@ -1182,7 +1362,7 @@
           <td><strong>${esc(kt.tenKhachHang)}</strong></td>
           <td>${esc(kt.loai)}</td>
           <td style="text-align:right;"><strong>${money(kt.soTien)}</strong></td>
-          <td>${esc(kt.ghiChu || '—')}${kt.maPhieuGop ? ` <small style="color:#0369a1;">(${esc(kt.maPhieuGop)})</small>` : ''}</td>
+          <td>${esc(kt.ghiChu || '—')}${kt.maPhieuGop ? ` <small class="ugk-num-info">(${esc(kt.maPhieuGop)})</small>` : ''}</td>
           <td><span class="status-badge ${cls}">${esc(kt.trangThai)}</span></td>
           <td style="white-space:nowrap;">${ktView} ${ktReview} ${ktDel}</td>
         </tr>`;

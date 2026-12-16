@@ -23,6 +23,51 @@ function soTien(val) {
   return Number.isFinite(n) ? n : 0;
 }
 
+function tinhTrangThaiHoaDon(order = {}) {
+  const trangThaiHdRaw = String(order['Trạng Thái Hóa Đơn'] || '').trim();
+  const trangThaiHdNorm = chuanHoa(trangThaiHdRaw);
+  const xuatHdVal = order['Xuất Hóa Đơn'];
+  const xuatHdText = typeof xuatHdVal === 'string' ? xuatHdVal.trim() : '';
+  const xuatHdNorm = chuanHoa(xuatHdText);
+  const tthDonRaw = order['SmartSign TTHDon'];
+  const tthDon = tthDonRaw !== undefined && tthDonRaw !== null && tthDonRaw !== '' ? Number(tthDonRaw) : NaN;
+  const coHoaDonBool = xuatHdVal === true || order['DaXuatHoaDon'] === true;
+  const coSmartSign = order['SmartSign InvoiceCreated'] === true || Boolean(String(order['SmartSign MBMat'] || '').trim());
+
+  const daXuatRegex = /(da xuat|da cap ma|da ky|da gui|da tao tren smartsign|da phat hanh|hoan thanh|co hoa don)/;
+  const dangXuLyRegex = /(chua ky|cho xuat|dang xuat|yeu cau)/;
+
+  if (trangThaiHdNorm === 'chua xuat' || trangThaiHdNorm === 'khong hop le') {
+    return { trangThai: 'chua_bat_dau', moTa: trangThaiHdRaw };
+  }
+  if (dangXuLyRegex.test(trangThaiHdNorm)) {
+    return { trangThai: 'dang_xu_ly', moTa: trangThaiHdRaw };
+  }
+  if (daXuatRegex.test(trangThaiHdNorm)) {
+    return { trangThai: 'hoan_thanh', moTa: trangThaiHdRaw };
+  }
+  if ([1, 2, 3].includes(tthDon)) {
+    const nhanMa = { 1: 'Đã ký', 2: 'Đã gửi', 3: 'Đã cấp mã' }[tthDon];
+    return { trangThai: 'hoan_thanh', moTa: trangThaiHdRaw || nhanMa };
+  }
+  if (tthDon === 0) {
+    return { trangThai: 'dang_xu_ly', moTa: trangThaiHdRaw || 'Chưa ký' };
+  }
+  if (tthDon === 4) {
+    return { trangThai: 'chua_bat_dau', moTa: trangThaiHdRaw || 'Không hợp lệ' };
+  }
+  if (coHoaDonBool || daXuatRegex.test(xuatHdNorm)) {
+    return { trangThai: 'hoan_thanh', moTa: trangThaiHdRaw || xuatHdText || 'Đã xuất hóa đơn' };
+  }
+  if (dangXuLyRegex.test(xuatHdNorm)) {
+    return { trangThai: 'dang_xu_ly', moTa: trangThaiHdRaw || xuatHdText };
+  }
+  if (coSmartSign) {
+    return { trangThai: 'hoan_thanh', moTa: trangThaiHdRaw || 'Đã tạo trên SmartSign' };
+  }
+  return { trangThai: 'chua_bat_dau', moTa: trangThaiHdRaw || xuatHdText || 'Chưa xuất hóa đơn' };
+}
+
 function tinhQuyTrinhDonHang(order = {}, phieuGiaoNhan = null, hoSo = null) {
   const chiTiet = Array.isArray(order.chiTietSanPham) ? order.chiTietSanPham : [];
   const tinhTrangDon = String(order['TÌNH TRẠNG'] || 'Soạn Hồ Sơ').trim();
@@ -74,20 +119,12 @@ function tinhQuyTrinhDonHang(order = {}, phieuGiaoNhan = null, hoSo = null) {
   };
 
   // 3. Xuất Hóa Đơn
-  const hoaDonRaw = String(order['Xuất Hóa Đơn'] || '').trim();
-  const hoaDonNorm = chuanHoa(hoaDonRaw);
-  let hoaDonStatus = 'chua_bat_dau';
-  let hoaDonMoTa = hoaDonRaw || 'Chưa xuất hóa đơn';
-  if (/(da xuat|da phat hanh|hoan thanh|co hoa don)/.test(hoaDonNorm)) {
-    hoaDonStatus = 'hoan_thanh';
-  } else if (/(cho xuat|dang xuat|yeu cau)/.test(hoaDonNorm)) {
-    hoaDonStatus = 'dang_xu_ly';
-  }
+  const thongTinHoaDon = tinhTrangThaiHoaDon(order);
   const nodeHoaDon = {
     ma: 'xuat_hoa_don',
     nhan: 'Xuất Hóa Đơn',
-    trangThai: hoaDonStatus,
-    moTa: hoaDonMoTa,
+    trangThai: thongTinHoaDon.trangThai,
+    moTa: thongTinHoaDon.moTa,
     nhomLichSu: 'kich_hoat'
   };
 

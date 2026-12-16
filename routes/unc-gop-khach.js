@@ -107,8 +107,11 @@ module.exports = function taoRouterUncGopKhach(h) {
     const scope = h.orderScope(user);
     const isOwn = scope === 'own';
     const permissions = Array.isArray(role?.permissions) ? role.permissions : [];
-    const canView = isAdmin || permissions.includes('view_debts') || (isOwn && permissions.includes('view_orders'));
-    const canSubmit = isAdmin || permissions.includes('manage_orders');
+    const hasViewOrders = permissions.includes('view_orders') || (typeof h.quyenMa === 'function' && h.quyenMa(role, 'view_orders'));
+    const hasManageOrders = permissions.includes('manage_orders') || (typeof h.quyenMa === 'function' && h.quyenMa(role, 'manage_orders'));
+    const isNhapLieu = role?.name === 'Nhập Liệu' && scope !== 'none';
+    const canView = isAdmin || permissions.includes('view_debts') || ((isOwn || isNhapLieu) && hasViewOrders);
+    const canSubmit = isAdmin || hasManageOrders;
     if (
       (thaoTac === 'xem' && !canView)
       || (thaoTac === 'gui' && !canSubmit)

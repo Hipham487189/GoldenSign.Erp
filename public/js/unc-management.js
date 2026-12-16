@@ -49,7 +49,10 @@
   function canManageOwnUnc() {
     const role = currentUser?.role;
     const hasOwnScope = role?.dataScopes?.orders === 'own' || (!role?.dataScopes?.orders && ['Nhân Viên', 'Chỉ Xem'].includes(role?.name));
-    return !isAdmin() && hasOwnScope && role?.permissions?.includes('manage_orders');
+    const isNhapLieu = role?.name === 'Nhập Liệu';
+    const actions = role?.accessControl?.resources?.orders?.actions || [];
+    const hasManageOrders = Boolean(role?.permissions?.includes('manage_orders') || actions.includes('edit') || actions.includes('full'));
+    return !isAdmin() && (hasOwnScope || isNhapLieu) && hasManageOrders;
   }
 
   function mauNguoiDangKy(ten) {

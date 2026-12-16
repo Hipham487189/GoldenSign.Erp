@@ -186,10 +186,21 @@
     return trangThai.nguoiDung?.role?.name === 'Admin';
   }
 
+  function laNhapLieu() {
+    return trangThai.nguoiDung?.role?.name === 'Nhập Liệu';
+  }
+
   function coQuyen(maQuyen) {
     if (laAdmin()) return true;
-    const ds = trangThai.nguoiDung?.role?.permissions || [];
-    return Array.isArray(ds) && ds.includes(maQuyen);
+    const role = trangThai.nguoiDung?.role;
+    const ds = role?.permissions || [];
+    if (Array.isArray(ds) && ds.includes(maQuyen)) return true;
+    if (role?.accessControl?.version === 1) {
+      const actions = role.accessControl.resources?.orders?.actions || [];
+      if (maQuyen === 'view_orders') return actions.includes('view') || actions.includes('full');
+      if (maQuyen === 'manage_orders') return actions.includes('create') || actions.includes('edit') || actions.includes('full');
+    }
+    return false;
   }
 
   function phamViDon() {
@@ -198,12 +209,12 @@
 
   function duocXemUnc() {
     if (laAdmin() || coQuyen('view_debts')) return true;
-    return phamViDon() === 'own' && coQuyen('view_orders');
+    return (phamViDon() === 'own' || laNhapLieu()) && coQuyen('view_orders');
   }
 
   function duocGuiUnc() {
     if (laAdmin()) return true;
-    return phamViDon() === 'own' && coQuyen('manage_orders');
+    return (phamViDon() === 'own' || laNhapLieu()) && coQuyen('manage_orders');
   }
 
   function duocXemCongNoNv() {
