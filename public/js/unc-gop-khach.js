@@ -75,9 +75,9 @@
         width: 34px;
         height: 34px;
         border-radius: 50%;
-        border: 1px solid #cbd5e1;
-        background: #f1f5f9;
-        color: #475569;
+        border: 1px solid var(--border, #cbd5e1);
+        background: var(--surface-2, #f1f5f9);
+        color: var(--text-secondary, #475569);
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -95,7 +95,8 @@
       .ugk-dropzone {
         border: 1.5px dashed #94a3b8;
         border-radius: 10px;
-        background: #f8fafc;
+        background: var(--surface-2, #f8fafc);
+        color: var(--text, #0f172a);
         padding: 12px 14px;
         text-align: center;
         cursor: pointer;
@@ -117,7 +118,15 @@
         height: 52px;
         object-fit: cover;
         border-radius: 6px;
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--border, #cbd5e1);
+      }
+      .ugk-drop-filename {
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--text, #0f172a);
       }
       .ugk-top-grid {
         display: grid;
@@ -170,12 +179,26 @@
         flex-direction: column;
         padding: 0;
         overflow: hidden;
+        background: var(--surface, #ffffff);
+        color: var(--text, #0f172a);
+        border: 1px solid var(--border, #e2e8f0);
       }
       #ugkBatchModal .modal-header {
         flex-shrink: 0;
         padding: 14px 20px;
         margin: 0;
-        border-bottom: 1px solid #e2e8f0;
+        background: var(--surface-2, #f8fafc);
+        border-bottom: 1px solid var(--border, #e2e8f0);
+      }
+      #ugkBatchModal .modal-header h3,
+      #ugkDedModal .modal-header h3,
+      #ugkPreviewModal .modal-header h3 {
+        color: var(--text, #0f172a);
+      }
+      #ugkBatchModal .modal-header h3 i,
+      #ugkDedModal .modal-header h3 i,
+      #ugkPreviewModal .modal-header h3 i {
+        color: var(--primary, #059669);
       }
       .ugk-workspace {
         flex: 1 1 auto;
@@ -212,6 +235,10 @@
         gap: 8px;
         flex-shrink: 0;
       }
+      .ugk-orders-title {
+        font-size: 14px;
+        color: var(--text, #0f172a);
+      }
       .ugk-orders-toolbar {
         display: flex;
         align-items: center;
@@ -222,32 +249,121 @@
       #ugkOrdersBox {
         flex: 1 1 auto;
         min-height: 280px;
-        border: 1px solid #e2e8f0;
+        border: 1px solid var(--border, #e2e8f0);
         border-radius: 10px;
         overflow: auto;
-        background: #ffffff;
+        background: var(--surface, #ffffff);
+        color: var(--text, #0f172a);
       }
-      #ugkOrdersBox thead th {
+      #ugkOrdersBox table.ugk-orders-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        margin: 0;
+        font-size: 13px;
+      }
+      #ugkOrdersBox table.ugk-orders-table th,
+      #ugkOrdersBox table.ugk-orders-table td {
+        padding: 9px 10px;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--border, #e2e8f0);
+        color: var(--text, #0f172a);
+      }
+      #ugkOrdersBox table.ugk-orders-table thead th {
         position: sticky;
         top: 0;
         z-index: 2;
-        background: #f8fafc;
-        box-shadow: inset 0 -1px 0 #e2e8f0;
+        background: var(--table-header, #f1f5f9);
+        color: var(--text-secondary, #475569);
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        box-shadow: inset 0 -1px 0 var(--border, #e2e8f0);
+        white-space: nowrap;
+      }
+      #ugkOrdersBox table.ugk-orders-table .ugk-col-check {
+        width: 44px;
+        text-align: center;
+      }
+      #ugkOrdersBox table.ugk-orders-table .ugk-col-order {
+        text-align: left;
+        white-space: nowrap;
+      }
+      #ugkOrdersBox table.ugk-orders-table .ugk-col-product {
+        text-align: left;
+        white-space: normal;
+        word-break: break-word;
+        min-width: 190px;
+        line-height: 1.35;
+      }
+      #ugkOrdersBox table.ugk-orders-table .ugk-col-num {
+        text-align: right;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      #ugkOrdersBox table.ugk-orders-table .ugk-col-alloc {
+        width: 158px;
+        text-align: right;
+        white-space: nowrap;
+      }
+      #ugkOrdersBox table.ugk-orders-table tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      #ugkOrdersBox table.ugk-orders-table tbody tr:nth-child(even) td {
+        background: var(--table-zebra, #fafcfd);
+      }
+      #ugkOrdersBox table.ugk-orders-table tbody tr:hover td {
+        background: var(--table-row-hover, #ecfdf5);
+      }
+      #ugkOrdersBox table.ugk-orders-table tbody tr.is-selected td {
+        background: #ecfdf5;
+      }
+      #ugkOrdersBox .ugk-order-check,
+      #ugkConfirmDupCheck {
+        width: 16px;
+        height: 16px;
+        accent-color: #059669;
+        cursor: pointer;
+        vertical-align: middle;
+      }
+      #ugkOrdersBox .ugk-order-amount {
+        width: 100%;
+        min-width: 110px;
+        padding: 5px 8px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
+      #ugkOrdersBox .ugk-order-amount:disabled {
+        background: #f1f5f9;
+        color: #94a3b8;
+        border-color: #e2e8f0;
+        opacity: 0.7;
+        cursor: not-allowed;
       }
       .ugk-ded-card {
         padding: 10px 12px;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
+        background: var(--surface-2, #f8fafc);
+        border: 1px solid var(--border, #e2e8f0);
         border-radius: 10px;
         flex-shrink: 0;
+        color: var(--text, #0f172a);
+      }
+      .ugk-ded-title {
+        font-size: 12.5px;
+        color: var(--text, #0f172a);
+      }
+      .ugk-ded-title i {
+        color: var(--primary, #059669);
       }
       .ugk-ded-item {
         display: flex;
         flex-direction: column;
         gap: 6px;
         padding: 8px;
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
+        background: var(--surface, #ffffff);
+        border: 1px solid var(--border, #e2e8f0);
         border-radius: 8px;
       }
       .ugk-ded-item-top {
@@ -259,8 +375,8 @@
       .ugk-footer-wrap {
         flex-shrink: 0;
         padding: 12px 20px;
-        border-top: 1px solid #e2e8f0;
-        background: #f8fafc;
+        border-top: 1px solid var(--border, #e2e8f0);
+        background: var(--surface-2, #f8fafc);
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -282,6 +398,7 @@
         gap: 14px;
         align-items: center;
         font-size: 13px;
+        color: var(--text, #0f172a);
       }
       .ugk-footer-actions {
         display: flex;
@@ -289,18 +406,18 @@
         gap: 8px;
         margin-left: auto;
       }
-      .ugk-muted { color: #64748b; }
+      .ugk-muted { color: var(--text-secondary, #64748b); }
       .ugk-date-label {
         display: inline-flex;
         align-items: center;
         gap: 6px;
         font-size: 12px;
-        color: #475569;
+        color: var(--text-secondary, #475569);
         margin: 0;
       }
       .ugk-drop-icon { font-size: 20px; color: #0f766e; }
-      .ugk-drop-title { font-size: 13px; font-weight: 600; margin-top: 4px; color: #334155; }
-      .ugk-drop-sub { color: #64748b; }
+      .ugk-drop-title { font-size: 13px; font-weight: 600; margin-top: 4px; color: var(--text, #334155); }
+      .ugk-drop-sub { color: var(--text-secondary, #64748b); }
       .ugk-drop-change-hint { color: #0f766e; }
       .ugk-pdf-badge {
         width: 52px;
@@ -319,10 +436,12 @@
         background: #fff7ed;
         border: 1px solid #fdba74;
         border-radius: 10px;
+        color: #7c2d12;
       }
       .ugk-dup-title { color: #c2410c; }
       .ugk-dup-text { font-size: 12px; margin: 4px 0 8px; color: #7c2d12; }
-      .ugk-sum-label { color: #475569; }
+      .ugk-sum-label { color: var(--text-secondary, #475569); }
+      .ugk-sum-total { color: var(--text, #0f172a); }
       .ugk-num-ok { color: #15803d; }
       .ugk-num-info { color: #0369a1; }
       .ugk-num-warn { color: #d97706; }
@@ -332,8 +451,8 @@
         background: #fef2f2;
         border-color: #fecaca;
       }
-      .ugk-sp-cell { background: #f8fafc; padding: 8px 14px; }
-      .ugk-sp-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #334155; }
+      .ugk-sp-cell { background: var(--surface-2, #f8fafc); padding: 8px 14px; }
+      .ugk-sp-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; color: var(--text, #334155); }
       .ugk-order-chip {
         display: inline-block;
         background: #f1f5f9;
@@ -366,11 +485,46 @@
           grid-template-columns: 1fr;
         }
       }
+      html[data-theme="dark"] #ugkBatchModal,
+      html[data-theme="dark"] #ugkDedModal,
+      html[data-theme="dark"] #ugkPreviewModal,
+      body:not(.light-mode) #ugkBatchModal,
+      body:not(.light-mode) #ugkDedModal,
+      body:not(.light-mode) #ugkPreviewModal {
+        color-scheme: dark;
+      }
+      html[data-theme="dark"] body #ugkBatchModal .ugk-modal-box,
+      body:not(.light-mode) #ugkBatchModal .ugk-modal-box {
+        background: #0f172a;
+        color: #f8fafc;
+        border-color: rgba(148, 163, 184, 0.22);
+      }
+      html[data-theme="dark"] body #ugkBatchModal .modal-header,
+      body:not(.light-mode) #ugkBatchModal .modal-header {
+        background: #121a2d;
+        border-bottom-color: rgba(148, 163, 184, 0.18);
+      }
+      html[data-theme="dark"] body #ugkBatchModal .modal-header h3,
+      html[data-theme="dark"] body #ugkDedModal .modal-header h3,
+      html[data-theme="dark"] body #ugkPreviewModal .modal-header h3,
+      body:not(.light-mode) #ugkBatchModal .modal-header h3,
+      body:not(.light-mode) #ugkDedModal .modal-header h3,
+      body:not(.light-mode) #ugkPreviewModal .modal-header h3 {
+        color: #f8fafc;
+      }
+      html[data-theme="dark"] body #ugkBatchModal .modal-header h3 i,
+      html[data-theme="dark"] body #ugkDedModal .modal-header h3 i,
+      html[data-theme="dark"] body #ugkPreviewModal .modal-header h3 i,
+      body:not(.light-mode) #ugkBatchModal .modal-header h3 i,
+      body:not(.light-mode) #ugkDedModal .modal-header h3 i,
+      body:not(.light-mode) #ugkPreviewModal .modal-header h3 i {
+        color: #34d399;
+      }
       html[data-theme="dark"] body .ugk-close-circle,
       body:not(.light-mode) .ugk-close-circle {
-        background: rgba(148, 163, 184, 0.16);
+        background: rgba(148, 163, 184, 0.14);
         border-color: rgba(148, 163, 184, 0.28);
-        color: #cbd5e1;
+        color: #e2e8f0;
       }
       html[data-theme="dark"] body .ugk-close-circle:hover,
       body:not(.light-mode) .ugk-close-circle:hover {
@@ -380,7 +534,7 @@
       }
       html[data-theme="dark"] body .ugk-dropzone,
       body:not(.light-mode) .ugk-dropzone {
-        background: rgba(15, 23, 42, 0.72);
+        background: #0b1324;
         border-color: rgba(148, 163, 184, 0.35);
         color: #f1f5f9;
       }
@@ -395,14 +549,18 @@
       body:not(.light-mode) .ugk-dropzone-preview img {
         border-color: rgba(148, 163, 184, 0.3);
       }
-      html[data-theme="dark"] body #ugkBatchModal .modal-header,
-      body:not(.light-mode) #ugkBatchModal .modal-header {
-        border-bottom-color: rgba(148, 163, 184, 0.2);
+      html[data-theme="dark"] body .ugk-drop-filename,
+      body:not(.light-mode) .ugk-drop-filename {
+        color: #f1f5f9;
+      }
+      html[data-theme="dark"] body .ugk-orders-title,
+      body:not(.light-mode) .ugk-orders-title {
+        color: #f8fafc;
       }
       html[data-theme="dark"] body #ugkOrdersBox,
       body:not(.light-mode) #ugkOrdersBox {
         background: #0b1324;
-        border-color: rgba(148, 163, 184, 0.22);
+        border-color: rgba(148, 163, 184, 0.2);
         color: #f1f5f9;
       }
       html[data-theme="dark"] body #ugkOrdersBox .empty-state,
@@ -411,38 +569,92 @@
         background: transparent;
         color: #94a3b8;
       }
-      html[data-theme="dark"] body #ugkOrdersBox thead th,
-      body:not(.light-mode) #ugkOrdersBox thead th {
+      html[data-theme="dark"] body #ugkOrdersBox table.ugk-orders-table thead th,
+      body:not(.light-mode) #ugkOrdersBox table.ugk-orders-table thead th {
         background: #0d1628;
         color: #cbd5e1;
-        box-shadow: inset 0 -1px 0 rgba(148, 163, 184, 0.22);
+        border-bottom-color: rgba(148, 163, 184, 0.2);
+        box-shadow: inset 0 -1px 0 rgba(148, 163, 184, 0.2);
+      }
+      html[data-theme="dark"] body #ugkOrdersBox table.ugk-orders-table tbody td,
+      body:not(.light-mode) #ugkOrdersBox table.ugk-orders-table tbody td {
+        background: transparent;
+        color: #f1f5f9;
+        border-bottom-color: rgba(148, 163, 184, 0.14);
+      }
+      html[data-theme="dark"] body #ugkOrdersBox table.ugk-orders-table tbody td strong,
+      body:not(.light-mode) #ugkOrdersBox table.ugk-orders-table tbody td strong {
+        color: #f8fafc;
+      }
+      html[data-theme="dark"] body #ugkOrdersBox table.ugk-orders-table tbody tr:nth-child(even) td,
+      body:not(.light-mode) #ugkOrdersBox table.ugk-orders-table tbody tr:nth-child(even) td {
+        background: rgba(148, 163, 184, 0.035);
+      }
+      html[data-theme="dark"] body #ugkOrdersBox table.ugk-orders-table tbody tr:hover td,
+      body:not(.light-mode) #ugkOrdersBox table.ugk-orders-table tbody tr:hover td {
+        background: rgba(16, 185, 129, 0.10);
+      }
+      html[data-theme="dark"] body #ugkOrdersBox table.ugk-orders-table tbody tr.is-selected td,
+      body:not(.light-mode) #ugkOrdersBox table.ugk-orders-table tbody tr.is-selected td {
+        background: rgba(16, 185, 129, 0.14);
+      }
+      html[data-theme="dark"] body #ugkOrdersBox .ugk-order-check,
+      html[data-theme="dark"] body #ugkConfirmDupCheck,
+      body:not(.light-mode) #ugkOrdersBox .ugk-order-check,
+      body:not(.light-mode) #ugkConfirmDupCheck {
+        accent-color: #10b981;
+      }
+      html[data-theme="dark"] body #ugkOrdersBox .ugk-order-amount,
+      body:not(.light-mode) #ugkOrdersBox .ugk-order-amount {
+        background: #0f172a;
+        color: #f8fafc;
+        border-color: rgba(52, 211, 153, 0.45);
+      }
+      html[data-theme="dark"] body #ugkOrdersBox .ugk-order-amount:disabled,
+      body:not(.light-mode) #ugkOrdersBox .ugk-order-amount:disabled {
+        background: rgba(15, 23, 42, 0.55);
+        color: #64748b;
+        border-color: rgba(148, 163, 184, 0.16);
+        opacity: 0.72;
       }
       html[data-theme="dark"] body .ugk-ded-card,
       body:not(.light-mode) .ugk-ded-card {
         background: #121a2d;
-        border-color: rgba(148, 163, 184, 0.22);
+        border-color: rgba(148, 163, 184, 0.2);
         color: #f8fafc;
+      }
+      html[data-theme="dark"] body .ugk-ded-title,
+      body:not(.light-mode) .ugk-ded-title {
+        color: #f1f5f9;
+      }
+      html[data-theme="dark"] body .ugk-ded-title i,
+      body:not(.light-mode) .ugk-ded-title i {
+        color: #34d399;
       }
       html[data-theme="dark"] body .ugk-ded-item,
       body:not(.light-mode) .ugk-ded-item {
-        background: #0f172a;
-        border-color: rgba(148, 163, 184, 0.22);
+        background: #0b1324;
+        border-color: rgba(148, 163, 184, 0.2);
       }
       html[data-theme="dark"] body .ugk-footer-wrap,
       body:not(.light-mode) .ugk-footer-wrap {
         background: #0d1628;
-        border-top-color: rgba(148, 163, 184, 0.2);
+        border-top-color: rgba(148, 163, 184, 0.18);
       }
       html[data-theme="dark"] body .ugk-summary-inline,
       body:not(.light-mode) .ugk-summary-inline {
         background: rgba(16, 185, 129, 0.12);
-        border-color: rgba(52, 211, 153, 0.3);
+        border-color: rgba(52, 211, 153, 0.32);
         color: #f8fafc;
       }
       html[data-theme="dark"] body .ugk-summary-inline.is-over,
       body:not(.light-mode) .ugk-summary-inline.is-over {
         background: rgba(239, 68, 68, 0.16);
         border-color: rgba(248, 113, 113, 0.45);
+      }
+      html[data-theme="dark"] body .ugk-sum-total,
+      body:not(.light-mode) .ugk-sum-total {
+        color: #f8fafc;
       }
       html[data-theme="dark"] body .ugk-muted,
       html[data-theme="dark"] body .ugk-drop-sub,
@@ -467,11 +679,14 @@
       body:not(.light-mode) .ugk-dup-box {
         background: rgba(249, 115, 22, 0.14);
         border-color: rgba(251, 146, 60, 0.45);
+        color: #fed7aa;
       }
       html[data-theme="dark"] body .ugk-dup-title,
       body:not(.light-mode) .ugk-dup-title { color: #fdba74; }
       html[data-theme="dark"] body .ugk-dup-text,
-      body:not(.light-mode) .ugk-dup-text { color: #fed7aa; }
+      html[data-theme="dark"] body .ugk-dup-box label,
+      body:not(.light-mode) .ugk-dup-text,
+      body:not(.light-mode) .ugk-dup-box label { color: #fed7aa; }
       html[data-theme="dark"] body .ugk-num-ok,
       body:not(.light-mode) .ugk-num-ok { color: #34d399; }
       html[data-theme="dark"] body .ugk-num-info,
@@ -481,10 +696,18 @@
       html[data-theme="dark"] body .ugk-num-danger,
       html[data-theme="dark"] body .ugk-error-msg,
       body:not(.light-mode) .ugk-num-danger,
-      body:not(.light-mode) .ugk-error-msg { color: #f87171; }
+      body:not(.light-mode) .ugk-error-msg { color: #fb7185; }
+      html[data-theme="dark"] body #ugkOrdersBox .ugk-sp-cell,
       html[data-theme="dark"] body .ugk-sp-cell,
-      body:not(.light-mode) .ugk-sp-cell { background: #121a2d; }
+      body:not(.light-mode) #ugkOrdersBox .ugk-sp-cell,
+      body:not(.light-mode) .ugk-sp-cell {
+        background: #111c32;
+        color: #e2e8f0;
+        border-top: 1px solid rgba(148, 163, 184, 0.16);
+      }
+      html[data-theme="dark"] body #ugkOrdersBox .ugk-sp-title,
       html[data-theme="dark"] body .ugk-sp-title,
+      body:not(.light-mode) #ugkOrdersBox .ugk-sp-title,
       body:not(.light-mode) .ugk-sp-title { color: #e2e8f0; }
       html[data-theme="dark"] body .ugk-order-chip,
       body:not(.light-mode) .ugk-order-chip {
@@ -637,7 +860,7 @@
 
               <div class="ugk-ded-card">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-                  <strong style="font-size:12.5px;"><i class="fa-solid fa-tags"></i> Khấu trừ / Phí khác (tùy chọn)</strong>
+                  <strong class="ugk-ded-title"><i class="fa-solid fa-tags"></i> Khấu trừ / Phí khác (tùy chọn)</strong>
                   <button type="button" class="btn btn-secondary" id="ugkAddDedBtn" style="padding:4px 9px;font-size:12px;"><i class="fa-solid fa-plus"></i> Thêm</button>
                 </div>
                 <div id="ugkDedList" style="margin-top:8px;display:flex;flex-direction:column;gap:8px;"></div>
@@ -656,7 +879,7 @@
             <div class="ugk-right-pane">
               <div class="ugk-orders-head">
                 <div>
-                  <strong style="font-size:14px;">Danh sách đơn còn nợ của khách</strong>
+                  <strong class="ugk-orders-title">Danh sách đơn còn nợ của khách</strong>
                   <span id="ugkOrderCountHint" class="ugk-muted" style="margin-left:8px;font-size:12px;">Đang tải...</span>
                 </div>
               </div>
@@ -682,7 +905,7 @@
             <div id="ugkErrorMsg" class="ugk-error-msg" style="display:none;"></div>
             <div class="ugk-footer-bar">
               <div id="ugkSummaryBar" class="ugk-summary-inline">
-                <div><small class="ugk-sum-label">Tổng UNC:</small> <strong id="ugkSumTotal">0 đ</strong></div>
+                <div><small class="ugk-sum-label">Tổng UNC:</small> <strong id="ugkSumTotal" class="ugk-sum-total">0 đ</strong></div>
                 <div><small class="ugk-sum-label">Đã phân bổ:</small> <strong id="ugkSumAlloc" class="ugk-num-ok">0 đ</strong></div>
                 <div><small class="ugk-sum-label">Khấu trừ kèm:</small> <strong id="ugkSumDed" class="ugk-num-info">0 đ</strong></div>
                 <div><small class="ugk-sum-label">Chưa phân bổ:</small> <strong id="ugkSumRemain">0 đ</strong></div>
@@ -763,22 +986,22 @@
             </td></tr>`
           : '';
         return `
-          <tr data-ugk-order="${esc(ord.orderId)}">
-            <td style="text-align:center;"><input type="checkbox" class="ugk-order-check" data-order-id="${esc(ord.orderId)}" ${sel.checked ? 'checked' : ''}></td>
-            <td><strong>${esc(ord.maDon || '—')}</strong><br><small class="ugk-muted">${esc(ord.ngayDangKy || '')}</small></td>
-            <td><div style="font-size:12px;">${esc(ord.sanPham || '—')}</div><small class="ugk-muted">${esc(ord.tenCongTy || '')}</small></td>
-            <td style="text-align:right;">${money(ord.phaiThu)}</td>
-            <td class="ugk-num-danger" style="text-align:right;font-weight:600;">${money(ord.conNo)}</td>
-            <td style="width:170px;">
+          <tr data-ugk-order="${esc(ord.orderId)}" class="${sel.checked ? 'is-selected' : ''}">
+            <td class="ugk-col-check"><input type="checkbox" class="ugk-order-check" data-order-id="${esc(ord.orderId)}" ${sel.checked ? 'checked' : ''}></td>
+            <td class="ugk-col-order"><strong>${esc(ord.maDon || '—')}</strong><br><small class="ugk-muted">${esc(ord.ngayDangKy || '')}</small></td>
+            <td class="ugk-col-product"><div style="font-size:12px;">${esc(ord.sanPham || '—')}</div><small class="ugk-muted">${esc(ord.tenCongTy || '')}</small></td>
+            <td class="ugk-col-num">${money(ord.phaiThu)}</td>
+            <td class="ugk-col-num ugk-num-danger" style="font-weight:600;">${money(ord.conNo)}</td>
+            <td class="ugk-col-alloc">
               <div style="display:flex;gap:4px;align-items:center;">
-                <input type="text" inputmode="numeric" class="form-input ugk-order-amount" data-order-id="${esc(ord.orderId)}" value="${sel.checked ? (formatMoneyInput(Number(sel.soTien) || 0) || '0') : ''}" placeholder="0" ${sel.checked ? '' : 'disabled'} style="padding:4px 8px;text-align:right;">
-                ${ord.laDonNhieuSanPham && sel.checked ? `<button type="button" class="btn btn-secondary ugk-expand-sp" data-order-id="${esc(ord.orderId)}" title="Chi tiết sản phẩm" style="padding:4px 7px;font-size:11px;"><i class="fa-solid fa-sliders"></i></button>` : ''}
+                <input type="text" inputmode="numeric" class="form-input ugk-order-amount" data-order-id="${esc(ord.orderId)}" value="${sel.checked ? (formatMoneyInput(Number(sel.soTien) || 0) || '0') : ''}" placeholder="0" ${sel.checked ? '' : 'disabled'}>
+                ${ord.laDonNhieuSanPham && sel.checked ? `<button type="button" class="btn btn-secondary ugk-expand-sp" data-order-id="${esc(ord.orderId)}" title="Chi tiết sản phẩm" style="padding:4px 7px;font-size:11px;flex-shrink:0;"><i class="fa-solid fa-sliders"></i></button>` : ''}
               </div>
             </td>
           </tr>${spRows}`;
       }).join('');
-      box.innerHTML = `<table class="cd-table" style="margin:0;font-size:13px;">
-        <thead><tr><th style="width:36px;">Chọn</th><th>Mã đơn / Ngày</th><th>Sản phẩm / Công ty</th><th style="text-align:right;">Phải thu</th><th style="text-align:right;">Còn nợ</th><th style="text-align:right;">Số tiền phân bổ</th></tr></thead>
+      box.innerHTML = `<table class="ugk-orders-table">
+        <thead><tr><th class="ugk-col-check">Chọn</th><th class="ugk-col-order">Mã đơn / Ngày</th><th class="ugk-col-product">Sản phẩm / Công ty</th><th class="ugk-col-num">Phải thu</th><th class="ugk-col-num">Còn nợ</th><th class="ugk-col-alloc">Số tiền phân bổ</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>`;
 
@@ -945,7 +1168,7 @@
             ? '<div class="ugk-pdf-badge"><i class="fa-solid fa-file-pdf"></i></div>'
             : `<img src="${esc(tep.duLieu)}" alt="${esc(tep.ten)}">`}
           <div style="flex:1;min-width:0;">
-            <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(tep.ten)}</div>
+            <div class="ugk-drop-filename">${esc(tep.ten)}</div>
             <small class="ugk-drop-change-hint">Bấm vào khung để đổi tệp khác</small>
           </div>
           <button type="button" class="btn btn-secondary" id="ugkClearFileBtn" style="padding:4px 8px;font-size:12px;">Bỏ tệp</button>

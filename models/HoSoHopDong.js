@@ -65,8 +65,10 @@ const hoSoHopDongSchema = new mongoose.Schema({
   nguoiTaoId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   hetHanLuc: {
     type: Date,
-    required: true,
-    default: () => new Date(Date.now() + BAY_NGAY_MS)
+    required: false,
+    default: function () {
+      return this.loai === 'PHIEU_HAI_QUAN' ? null : new Date(Date.now() + BAY_NGAY_MS);
+    }
   }
 }, { collection: 'HO_SO_HOP_DONG', timestamps: true });
 

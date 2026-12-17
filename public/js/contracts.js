@@ -99,9 +99,9 @@
         isCustoms: true,
         kicker: 'Trung tâm xuất phiếu Hải Quan điện tử',
         title: 'Hợp Đồng · Phiếu Hải Quan',
-        desc: 'Chọn loại Phiếu Hải Quan, nhập thông tin công ty và tài khoản VNACCS/CKS, lưu 7 ngày để sửa & xuất PDF/Word.',
+        desc: 'Chọn loại Phiếu Hải Quan, nhập thông tin công ty và tài khoản VNACCS/CKS, lưu trữ vĩnh viễn (không xóa) để tra cứu, sửa & xuất PDF/Word.',
         tabBuilder: 'Soạn & Xuất Phiếu HQ',
-        tabArchive: 'Kho Phiếu HQ 7 Ngày',
+        tabArchive: 'Kho Phiếu HQ',
         btnManage: 'Quản lý mẫu Phiếu HQ',
         step1Title: 'Chọn Loại & Mẫu phiếu',
         step1Sub: 'Chọn thẳng mẫu Phiếu Hải Quan dùng chung',
@@ -203,15 +203,18 @@
     reader.readAsDataURL(file);
   });
 
-  function tinhThoiGianConLai(hetHanLuc) {
+  function tinhThoiGianConLai(hetHanLuc, loai = '') {
+    if (loai === 'PHIEU_HAI_QUAN' || !hetHanLuc) {
+      return { text: 'Lưu vĩnh viễn', urgent: false, permanent: true };
+    }
     const diffMs = new Date(hetHanLuc).getTime() - Date.now();
-    if (!Number.isFinite(diffMs) || diffMs <= 0) return { text: 'Hết hạn', urgent: true };
+    if (!Number.isFinite(diffMs) || diffMs <= 0) return { text: 'Hết hạn', urgent: true, permanent: false };
     const totalHours = Math.floor(diffMs / 3600000);
     const days = Math.floor(totalHours / 24);
     const hours = totalHours % 24;
-    if (days >= 2) return { text: `Còn ${days} ngày ${hours}g`, urgent: false };
-    if (days === 1) return { text: `Còn 1 ngày ${hours}g`, urgent: true };
-    return { text: `Còn ${Math.max(1, totalHours)} giờ`, urgent: true };
+    if (days >= 2) return { text: `Còn ${days} ngày ${hours}g`, urgent: false, permanent: false };
+    if (days === 1) return { text: `Còn 1 ngày ${hours}g`, urgent: true, permanent: false };
+    return { text: `Còn ${Math.max(1, totalHours)} giờ`, urgent: true, permanent: false };
   }
 
   function safeFileName(prefix = 'HoSo') {
@@ -404,7 +407,7 @@
         </div>
         <div class="contract-step-pill ${state.editingArchiveId ? 'is-done' : ''}">
           <span>4</span>
-          <div><b>Lưu 7 ngày & Xuất bộ</b><small>${state.editingArchiveId ? `Đã lưu ${esc(state.editingArchiveMeta?.maHoSo || '')}` : 'PDF / Word'}</small></div>
+          <div><b>${cfg.isCustoms ? 'Lưu vĩnh viễn & Xuất bộ' : 'Lưu 7 ngày & Xuất bộ'}</b><small>${state.editingArchiveId ? `Đã lưu ${esc(state.editingArchiveMeta?.maHoSo || '')}` : 'PDF / Word'}</small></div>
         </div>
       </div>`;
   }
@@ -432,7 +435,7 @@
               <button type="button" class="${isArchiveTab ? 'active' : ''}" onclick="chuyenTabHopDong('archives')"><i class="fa-solid fa-box-archive"></i> ${esc(cfg.tabArchive)} <em>${state.archives.total}</em></button>
             </div>
             ${state.activeTab === 'builder' ? `
-              ${canManage() ? `<button type="button" class="contract-btn contract-btn-glass" onclick="luuHoSoBayNgay(true)"><i class="fa-solid fa-cloud-arrow-up"></i> ${state.editingArchiveId ? 'Cập nhật lưu' : 'Lưu 7 ngày'}</button>` : ''}
+              ${canManage() ? `<button type="button" class="contract-btn contract-btn-glass" onclick="luuHoSoBayNgay(true)"><i class="fa-solid fa-floppy-disk"></i> ${state.editingArchiveId ? (cfg.isCustoms ? 'Cập nhật phiếu' : 'Cập nhật lưu') : (cfg.isCustoms ? 'Lưu vĩnh viễn' : 'Lưu 7 ngày')}</button>` : ''}
               <button type="button" class="contract-btn contract-btn-white" onclick="xuatWordBoHoSo()"><i class="fa-solid fa-file-word"></i> Xuất Word</button>
               <button type="button" class="contract-btn contract-btn-primary" onclick="xuatPdfBoHoSo()"><i class="fa-solid fa-file-pdf"></i> Xuất PDF</button>
             ` : ''}
@@ -445,7 +448,7 @@
             <div class="contract-archive-banner">
               <div>
                 <i class="fa-solid fa-clock-rotate-left"></i>
-                <span>Đang mở chỉnh sửa ${esc(cfg.archiveNoun)} <b>${esc(state.editingArchiveMeta?.maHoSo || '')}</b> (${esc(tinhThoiGianConLai(state.editingArchiveMeta?.hetHanLuc).text)})</span>
+                <span>Đang mở chỉnh sửa ${esc(cfg.archiveNoun)} <b>${esc(state.editingArchiveMeta?.maHoSo || '')}</b> (${esc(tinhThoiGianConLai(state.editingArchiveMeta?.hetHanLuc, state.editingArchiveMeta?.loai || state.pageMode).text)})</span>
               </div>
               <button type="button" class="contract-btn contract-btn-white" onclick="taoHoSoMoi()"><i class="fa-solid fa-plus"></i> Tạo ${esc(cfg.archiveNoun)} mới</button>
             </div>` : ''}
@@ -549,6 +552,11 @@
                   <label class="contract-field">Ghi chú / Điều khoản<textarea rows="3" oninput="capNhatTaiLieu('noiDung',this.value)">${esc(state.fields.noiDung)}</textarea></label>
                 </div>
               </details>
+
+              <div class="contract-config-actions">
+                ${canManage() ? `<button type="button" class="contract-btn contract-btn-primary" onclick="luuHoSoBayNgay(true)"><i class="fa-solid fa-floppy-disk"></i> ${state.editingArchiveId ? (cfg.isCustoms ? 'Cập nhật phiếu' : 'Cập nhật lưu') : (cfg.isCustoms ? 'Lưu phiếu Hải Quan' : 'Lưu 7 ngày')}</button>` : ''}
+                <button type="button" class="contract-btn contract-btn-white" onclick="xuatWordBoHoSo()"><i class="fa-solid fa-file-word"></i> Xuất Word</button>
+              </div>
             </aside>
 
             <main class="contract-main">
@@ -595,8 +603,11 @@
                   <div class="contract-preview-tools">
                     <label class="contract-autosave-toggle">
                       <input type="checkbox" ${state.autoSaveOnExport ? 'checked' : ''} onchange="stateAutoSaveToggle(this.checked)">
-                      <span>Tự lưu Kho 7 ngày khi xuất</span>
+                      <span>Tự lưu ${cfg.isCustoms ? 'Kho vĩnh viễn' : 'Kho 7 ngày'} khi xuất</span>
                     </label>
+                    ${canManage() ? `<button type="button" class="contract-btn contract-btn-primary contract-btn-sm" onclick="luuHoSoBayNgay(true)"><i class="fa-solid fa-floppy-disk"></i> ${state.editingArchiveId ? 'Cập nhật lưu' : (cfg.isCustoms ? 'Lưu phiếu' : 'Lưu 7 ngày')}</button>` : ''}
+                    <button type="button" class="contract-btn contract-btn-white contract-btn-sm" onclick="xuatWordBoHoSo()"><i class="fa-solid fa-file-word"></i> Xuất Word</button>
+                    <button type="button" class="contract-btn contract-btn-white contract-btn-sm" onclick="xuatPdfBoHoSo()"><i class="fa-solid fa-file-pdf"></i> Xuất PDF</button>
                     <button type="button" class="contract-btn contract-btn-white contract-btn-sm" onclick="inBoHoSoSắcNet()"><i class="fa-solid fa-print"></i> In / PDF trình duyệt</button>
                   </div>
                 </div>
@@ -1077,7 +1088,13 @@
       state.editingArchiveMeta = result.data;
       if (!isUpdate) state.archives.total += 1;
       if (showMessage) {
-        notify(`Đã lưu hồ sơ ${result.data.maHoSo} vào Kho 7 ngày.`, 'Lưu thành công');
+        const laHaiQuan = result.data?.loai === 'PHIEU_HAI_QUAN' || state.pageMode === 'PHIEU_HAI_QUAN';
+        notify(
+          laHaiQuan
+            ? `Đã lưu phiếu Hải Quan ${result.data.maHoSo} vào Kho lưu trữ vĩnh viễn.`
+            : `Đã lưu hồ sơ ${result.data.maHoSo} vào Kho 7 ngày.`,
+          'Lưu thành công'
+        );
         veTrang();
       }
       return result.data;
@@ -1101,12 +1118,225 @@
     return `<!doctype html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="vi"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${window.CONTRACT_EXPORT_CSS || ''}</style></head><body>${pages}</body></html>`;
   }
 
+  function chuanHoaHtmlChoWord(rawHtml) {
+    const root = document.createElement('div');
+    root.innerHTML = String(rawHtml || '');
+
+    root.querySelectorAll('.hd-head').forEach(head => {
+      const children = [...head.children];
+      const brandEl = head.querySelector('.hd-brand');
+      const isQuoteHead = head.classList.contains('quote');
+      const bgCss = isQuoteHead ? 'background-color:#f2f8f7;' : '';
+      const table = document.createElement('table');
+      table.setAttribute('width', '100%');
+      table.setAttribute('border', '0');
+      table.setAttribute('cellspacing', '0');
+      table.setAttribute('cellpadding', '6');
+      table.setAttribute('style', `width:100%;border-collapse:collapse;border:0;border-bottom:2pt solid #0f766e;mso-border-bottom-alt:solid #0f766e 1.5pt;margin:0 0 10pt 0;${bgCss}`);
+      const tr = document.createElement('tr');
+
+      if (brandEl && children.length >= 2) {
+        const rightWrap = document.createElement('div');
+        children.filter(el => el !== brandEl).forEach(el => rightWrap.appendChild(el.cloneNode(true)));
+        rightWrap.querySelectorAll('h1').forEach(h1 => {
+          h1.setAttribute('style', "font-family:'Times New Roman',Times,serif;font-size:15pt;font-weight:bold;color:#0f172a;margin:0;text-align:center;");
+        });
+        rightWrap.querySelectorAll('p').forEach(p => {
+          p.setAttribute('style', "font-family:'Times New Roman',Times,serif;font-size:11pt;color:#475569;margin:3pt 0 0 0;text-align:center;");
+        });
+
+        const tdLeft = document.createElement('td');
+        tdLeft.setAttribute('width', '24%');
+        tdLeft.setAttribute('valign', 'middle');
+        tdLeft.setAttribute('align', 'left');
+        tdLeft.setAttribute('style', "width:24%;border:0;border-bottom:2pt solid #0f766e;mso-border-bottom-alt:solid #0f766e 1.5pt;padding:6pt 6pt 8pt 0;vertical-align:middle;text-align:left;font-family:'Times New Roman',Times,serif;font-size:12.5pt;font-weight:bold;color:#0f766e;");
+        tdLeft.innerHTML = brandEl.innerHTML;
+
+        const tdRight = document.createElement('td');
+        tdRight.setAttribute('width', '76%');
+        tdRight.setAttribute('valign', 'middle');
+        tdRight.setAttribute('align', 'center');
+        tdRight.setAttribute('style', "width:76%;border:0;border-bottom:2pt solid #0f766e;mso-border-bottom-alt:solid #0f766e 1.5pt;padding:6pt 0 8pt 6pt;vertical-align:middle;text-align:center;");
+        tdRight.innerHTML = rightWrap.innerHTML;
+
+        tr.appendChild(tdLeft);
+        tr.appendChild(tdRight);
+      } else {
+        const clone = head.cloneNode(true);
+        clone.querySelectorAll('h1').forEach(h1 => {
+          h1.setAttribute('style', "font-family:'Times New Roman',Times,serif;font-size:15pt;font-weight:bold;color:#0f172a;margin:0;text-align:center;");
+        });
+        clone.querySelectorAll('p').forEach(p => {
+          p.setAttribute('style', "font-family:'Times New Roman',Times,serif;font-size:11pt;color:#475569;margin:3pt 0 0 0;text-align:center;");
+        });
+        const td = document.createElement('td');
+        td.setAttribute('width', '100%');
+        td.setAttribute('align', 'center');
+        td.setAttribute('style', "width:100%;border:0;border-bottom:2pt solid #0f766e;mso-border-bottom-alt:solid #0f766e 1.5pt;padding:6pt 0 8pt 0;text-align:center;");
+        td.innerHTML = clone.innerHTML;
+        tr.appendChild(td);
+      }
+
+      table.appendChild(tr);
+      head.replaceWith(table);
+    });
+
+    root.querySelectorAll('.hd-box').forEach(box => {
+      const boxClone = box.cloneNode(true);
+      boxClone.querySelectorAll('h2').forEach(h2 => {
+        h2.setAttribute('style', "font-family:'Times New Roman',Times,serif;font-size:12pt;font-weight:bold;color:#0f766e;margin:0 0 5pt 0;");
+      });
+      boxClone.querySelectorAll('p').forEach(p => {
+        p.setAttribute('style', "font-family:'Times New Roman',Times,serif;font-size:11.5pt;line-height:1.45;color:#172033;margin:2.5pt 0;");
+      });
+      const table = document.createElement('table');
+      table.setAttribute('width', '100%');
+      table.setAttribute('border', '1');
+      table.setAttribute('cellspacing', '0');
+      table.setAttribute('cellpadding', '8');
+      table.setAttribute('style', 'width:100%;border-collapse:collapse;border:1pt solid #cbd5e1;mso-border-alt:solid #cbd5e1 .75pt;margin:8pt 0;background-color:#ffffff;');
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.setAttribute('style', "border:1pt solid #cbd5e1;mso-border-alt:solid #cbd5e1 .75pt;padding:8pt 10pt;background-color:#ffffff;font-family:'Times New Roman',Times,serif;font-size:11.5pt;line-height:1.45;color:#172033;");
+      td.innerHTML = boxClone.innerHTML;
+      tr.appendChild(td);
+      table.appendChild(tr);
+      box.replaceWith(table);
+    });
+
+    root.querySelectorAll('table.hd-customs-table').forEach(table => {
+      table.setAttribute('width', '100%');
+      table.setAttribute('border', '1');
+      table.setAttribute('cellspacing', '0');
+      table.setAttribute('cellpadding', '6');
+      table.setAttribute('style', 'width:100%;border-collapse:collapse;border:1pt solid #1e293b;mso-border-alt:solid #1e293b .75pt;margin:8pt 0;table-layout:fixed;');
+      const colWidths = ['19%', '16%', '16%', '18%', '31%'];
+      table.querySelectorAll('tr').forEach((tr, rowIdx) => {
+        const cells = [...tr.children].filter(el => el.tagName === 'TH' || el.tagName === 'TD');
+        cells.forEach((cell, colIdx) => {
+          const isTh = cell.tagName === 'TH';
+          const isLabel = cell.classList.contains('hd-customs-label');
+          const colspan = Number(cell.getAttribute('colspan') || 1);
+          cell.setAttribute('align', 'center');
+          cell.setAttribute('valign', 'middle');
+          let widthCss = '';
+          if (colspan === 1 && cells.length === 5 && colWidths[colIdx]) {
+            cell.setAttribute('width', colWidths[colIdx]);
+            widthCss = `width:${colWidths[colIdx]};`;
+          } else if (colspan > 1) {
+            cell.setAttribute('width', '81%');
+            widthCss = 'width:81%;';
+          }
+          const bgCss = isTh ? 'background-color:#f1f5f9;' : 'background-color:#ffffff;';
+          const weightCss = isTh ? 'font-weight:bold;' : (isLabel ? 'font-weight:normal;' : (rowIdx > 0 && colspan > 1 ? 'font-weight:bold;word-break:break-all;' : ''));
+          cell.setAttribute(
+            'style',
+            `${widthCss}${bgCss}${weightCss}border:1pt solid #1e293b;mso-border-alt:solid #1e293b .75pt;padding:6pt 5pt;text-align:center;vertical-align:middle;font-family:'Times New Roman',Times,serif;font-size:10.5pt;line-height:1.35;color:#0f172a;`
+          );
+          cell.querySelectorAll('p').forEach(p => {
+            p.setAttribute('style', "margin:0;text-align:center;font-family:'Times New Roman',Times,serif;font-size:10.5pt;line-height:1.35;");
+          });
+        });
+      });
+    });
+
+    root.querySelectorAll('table.hd-table:not(.hd-customs-table)').forEach(table => {
+      table.setAttribute('width', '100%');
+      table.setAttribute('border', '1');
+      table.setAttribute('cellspacing', '0');
+      table.setAttribute('cellpadding', '5');
+      table.setAttribute('style', 'width:100%;border-collapse:collapse;border:1pt solid #94a3b8;mso-border-alt:solid #94a3b8 .5pt;margin:8pt 0;');
+      table.querySelectorAll('th, td').forEach(cell => {
+        const isTh = cell.tagName === 'TH';
+        cell.setAttribute(
+          'style',
+          `${isTh ? 'background-color:#edf5f4;font-weight:bold;' : 'background-color:#ffffff;'}border:1pt solid #94a3b8;mso-border-alt:solid #94a3b8 .5pt;padding:5pt 6pt;font-family:'Times New Roman',Times,serif;font-size:10.5pt;line-height:1.35;text-align:left;color:#172033;`
+        );
+      });
+    });
+
+    root.querySelectorAll('.hd-total').forEach(el => {
+      el.setAttribute('style', "text-align:right;font-weight:bold;font-size:13pt;padding:6pt 0;border-top:1.5pt solid #0f766e;margin:8pt 0 4pt 0;font-family:'Times New Roman',Times,serif;color:#0f172a;");
+    });
+
+    root.querySelectorAll('.hd-sign').forEach(sign => {
+      const cols = [...sign.children];
+      const table = document.createElement('table');
+      table.setAttribute('width', '100%');
+      table.setAttribute('border', '0');
+      table.setAttribute('cellspacing', '0');
+      table.setAttribute('cellpadding', '4');
+      table.setAttribute('style', 'width:100%;border-collapse:collapse;border:0;margin-top:24pt;');
+      const tr = document.createElement('tr');
+      const pct = cols.length > 0 ? `${Math.floor(100 / cols.length)}%` : '50%';
+      cols.forEach(col => {
+        const bEl = col.querySelector('b');
+        const spEl = col.querySelector('span');
+        const td = document.createElement('td');
+        td.setAttribute('width', pct);
+        td.setAttribute('align', 'center');
+        td.setAttribute('valign', 'top');
+        td.setAttribute('style', `width:${pct};border:0;padding:4pt 8pt;text-align:center;vertical-align:top;font-family:'Times New Roman',Times,serif;font-size:11.5pt;`);
+        if (bEl || spEl) {
+          const titleHtml = bEl ? `<p style="margin:0;text-align:center;font-family:'Times New Roman',Times,serif;font-size:11.5pt;font-weight:bold;color:#0f172a;">${bEl.innerHTML}</p>` : '';
+          const subHtml = spEl ? `<p style="margin:4pt 0 0 0;text-align:center;font-family:'Times New Roman',Times,serif;font-size:11pt;font-weight:normal;font-style:italic;color:#334155;">${spEl.innerHTML}</p>` : '';
+          td.innerHTML = `${titleHtml}${subHtml}<p style="margin:0;line-height:46pt;">&nbsp;</p>`;
+        } else {
+          td.innerHTML = `${col.innerHTML}<p style="margin:0;line-height:46pt;">&nbsp;</p>`;
+        }
+        tr.appendChild(td);
+      });
+      table.appendChild(tr);
+      sign.replaceWith(table);
+    });
+
+    root.querySelectorAll(':scope > h2').forEach(h2 => {
+      h2.setAttribute('style', "font-family:'Times New Roman',Times,serif;font-size:12.5pt;font-weight:bold;color:#0f766e;margin:12pt 0 5pt 0;");
+    });
+    root.querySelectorAll(':scope > p').forEach(p => {
+      const txt = p.textContent.trim();
+      const alignCss = /^Ghi chú:/i.test(txt) ? 'text-align:justify;' : '';
+      p.setAttribute('style', `font-family:'Times New Roman',Times,serif;font-size:11.5pt;line-height:1.45;color:#172033;margin:4pt 0;${alignCss}`);
+    });
+
+    return root.innerHTML;
+  }
+
+  function taiLieuWordNhieuPhieu(papersHtmlList, title = 'BoHoSo') {
+    const pages = papersHtmlList.map((html, idx) => {
+      const pageBreak = idx > 0 ? '<br clear="all" style="page-break-before:always;mso-break-type:page-break">' : '';
+      return `${pageBreak}<div class="WordPage">${chuanHoaHtmlChoWord(html)}</div>`;
+    }).join('');
+    return `<!doctype html>
+<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns:m="http://schemas.microsoft.com/office/2004/12/omml" xmlns="http://www.w3.org/TR/REC-html40" lang="vi">
+<head>
+<meta charset="utf-8">
+<title>${esc(title)}</title>
+<!--[if gte mso 9]><xml>
+<w:WordDocument>
+<w:View>Print</w:View>
+<w:Zoom>100</w:Zoom>
+<w:DoNotOptimizeForBrowser/>
+</w:WordDocument>
+</xml><![endif]-->
+<style>
+@page WordSection1 { size: 210mm 297mm; margin: 15mm 16mm 15mm 16mm; mso-header-margin: 10mm; mso-footer-margin: 10mm; mso-paper-source: 0; }
+div.WordSection1 { page: WordSection1; }
+body { font-family: "Times New Roman", Times, serif; color: #172033; margin: 0; font-size: 12pt; line-height: 1.45; }
+table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
+</style>
+</head>
+<body><div class="WordSection1">${pages}</div></body>
+</html>`;
+  }
+
   window.xuatWordBoHoSo = async function () {
     const selected = layMauDaChon();
     if (!selected.length) return notify('Vui lòng chọn ít nhất 1 phiếu hợp đồng để xuất Word.', 'Chưa chọn phiếu');
     await napNoiDungChoCacPhieuDaChon();
     const htmlList = selected.map(tpl => renderNoiDungChoPhieu(tpl));
-    const content = taiLieuHtmlNhieuPhieu(htmlList, state.fields.soTaiLieu);
+    const content = taiLieuWordNhieuPhieu(htmlList, state.fields.soTaiLieu);
     const blob = new Blob(['\ufeff', content], { type: 'application/msword;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1232,12 +1462,14 @@
 
         <div class="contract-archive-note">
           <i class="fa-solid fa-circle-info"></i>
-          <span>Hồ sơ được lưu trữ tự động trong <b>7 ngày</b> kể từ lần lưu/cập nhật gần nhất. Anh có thể mở lại để chỉnh sửa hoặc xuất lại PDF/Word bất cứ lúc nào trong thời gian này.</span>
+          <span>${isCustoms
+            ? 'Phiếu Hải Quan được lưu trữ <b>vĩnh viễn (không xóa)</b>. Anh có thể mở lại để tra cứu, chỉnh sửa hoặc xuất lại PDF/Word bất cứ lúc nào.'
+            : 'Hồ sơ được lưu trữ tự động trong <b>7 ngày</b> kể từ lần lưu/cập nhật gần nhất. Anh có thể mở lại để chỉnh sửa hoặc xuất lại PDF/Word bất cứ lúc nào trong thời gian này.'}</span>
         </div>
 
         ${loading ? '<div class="contract-loading"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải kho hồ sơ...</div>'
           : error ? `<div class="contract-empty error"><i class="fa-solid fa-circle-exclamation"></i><b>Lỗi tải kho hồ sơ</b><span>${esc(error)}</span></div>`
-          : !items.length ? '<div class="contract-empty"><i class="fa-regular fa-folder-open" style="font-size:2rem"></i><b>Chưa có hồ sơ nào trong kho 7 ngày</b><span>Khi xuất PDF/Word hoặc bấm "Lưu 7 ngày", hồ sơ sẽ tự động lưu tại đây.</span></div>'
+          : !items.length ? `<div class="contract-empty"><i class="fa-regular fa-folder-open" style="font-size:2rem"></i><b>${isCustoms ? 'Chưa có phiếu Hải Quan nào trong kho lưu trữ' : 'Chưa có hồ sơ nào trong kho 7 ngày'}</b><span>${isCustoms ? 'Khi bấm "Lưu phiếu Hải Quan" hoặc xuất PDF/Word, phiếu sẽ tự động lưu vĩnh viễn tại đây.' : 'Khi xuất PDF/Word hoặc bấm "Lưu 7 ngày", hồ sơ sẽ tự động lưu tại đây.'}</span></div>`
           : `
             <div class="contract-table-wrap">
               <table class="contract-archive-table">
@@ -1254,8 +1486,9 @@
                 </thead>
                 <tbody>
                   ${items.map(item => {
-                    const ttl = tinhThoiGianConLai(item.hetHanLuc);
+                    const ttl = tinhThoiGianConLai(item.hetHanLuc, item.loai);
                     const phieuList = Array.isArray(item.danhSachPhieu) ? item.danhSachPhieu : [];
+                    const laHaiQuan = isCustoms || item.loai === 'PHIEU_HAI_QUAN';
                     return `<tr>
                       <td>
                         <b>${esc(item.maHoSo)}</b>
@@ -1272,7 +1505,7 @@
                       <td style="text-align:right;font-weight:750">${isCustoms
                         ? `<div>${esc(item.thongTinHaiQuan?.maDoanhNghiep || item.thongTinHaiQuan?.tenDangNhapHaiQuan || '---')}</div><div class="sub">${esc(ngaySo(item.thongTinHaiQuan?.ngayHetHieuLucCks, true) || item.thongTinHaiQuan?.soSerialCks || '')}</div>`
                         : tien(item.tongTien)}</td>
-                      <td><span class="contract-ttl-badge ${ttl.urgent ? 'urgent' : ''}">${esc(ttl.text)}</span></td>
+                      <td><span class="contract-ttl-badge ${ttl.permanent ? 'permanent' : (ttl.urgent ? 'urgent' : '')}">${esc(ttl.text)}</span></td>
                       <td>
                         <span class="contract-export-tag">${esc(item.dinhDangXuatCuoi || 'CHUA_XUAT')}</span>
                         <div class="sub">${item.soLanXuat || 0} lần · ${esc(item.nguoiTao || '')}</div>
@@ -1281,7 +1514,7 @@
                         <button type="button" class="contract-btn contract-btn-sm contract-btn-white" onclick="moHoSoLuuTru('${item._id}')"><i class="fa-solid fa-pen-to-square"></i> Mở sửa</button>
                         <button type="button" class="contract-btn contract-btn-sm contract-btn-primary" onclick="xuatLaiTuKho('${item._id}','PDF')"><i class="fa-solid fa-file-pdf"></i> PDF</button>
                         <button type="button" class="contract-btn contract-btn-sm contract-btn-white" onclick="xuatLaiTuKho('${item._id}','WORD')"><i class="fa-solid fa-file-word"></i> Word</button>
-                        ${canManage() ? `<button type="button" class="contract-btn contract-btn-sm contract-btn-danger" onclick="xoaHoSoLuuTru('${item._id}')" title="Xóa hồ sơ"><i class="fa-solid fa-trash"></i></button>` : ''}
+                        ${canManage() && !laHaiQuan ? `<button type="button" class="contract-btn contract-btn-sm contract-btn-danger" onclick="xoaHoSoLuuTru('${item._id}')" title="Xóa hồ sơ"><i class="fa-solid fa-trash"></i></button>` : ''}
                       </td>
                     </tr>`;
                   }).join('')}
@@ -1401,7 +1634,7 @@
       if (!htmlList.length) return notify('Hồ sơ này không có nội dung phiếu để xuất.', 'Trống');
       const fileBase = `${doc.soTaiLieu || doc.maHoSo}_${doc.thongTinCongTy?.congTy || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || doc.maHoSo;
       if (dinhDang === 'WORD') {
-        const content = taiLieuHtmlNhieuPhieu(htmlList, doc.soTaiLieu || doc.maHoSo);
+        const content = taiLieuWordNhieuPhieu(htmlList, doc.soTaiLieu || doc.maHoSo);
         const blob = new Blob(['\ufeff', content], { type: 'application/msword;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');

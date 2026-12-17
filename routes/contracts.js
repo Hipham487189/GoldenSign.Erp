@@ -14,6 +14,28 @@ const { docDocxSangHtml } = require('../services/docWordMau');
 const router = express.Router();
 const BAY_NGAY_MS = 7 * 24 * 60 * 60 * 1000;
 const LOAI_HOP_LE = ['HOP_DONG', 'BANG_GIA', 'PHIEU_HAI_QUAN'];
+const dieuKienConHieuLuc = (now = new Date()) => ({
+  $or: [
+    { hetHanLuc: null },
+    { hetHanLuc: { $exists: false } },
+    { hetHanLuc: { $gt: now } }
+  ]
+});
+let daChuyenHaiQuanVinhVien = false;
+let dangChuyenHaiQuanPromise = null;
+async function damBaoPhieuHaiQuanVinhVien() {
+  if (daChuyenHaiQuanVinhVien) return;
+  if (dangChuyenHaiQuanPromise) return dangChuyenHaiQuanPromise;
+  dangChuyenHaiQuanPromise = HoSoHopDong.updateMany(
+    { loai: 'PHIEU_HAI_QUAN', hetHanLuc: { $ne: null } },
+    { $set: { hetHanLuc: null } }
+  ).then(() => {
+    daChuyenHaiQuanVinhVien = true;
+  }).finally(() => {
+    dangChuyenHaiQuanPromise = null;
+  });
+  return dangChuyenHaiQuanPromise;
+}
 const escapeRegex = value => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const trimText = (value, max = 500) => String(value ?? '').trim().slice(0, max);
 const chuanHoaLoaiTaiLieu = (value, fallback = 'HOP_DONG') => (LOAI_HOP_LE.includes(value) ? value : fallback);
@@ -371,16 +393,16 @@ router.get('/products', requirePermission('view_orders'), async (req, res) => {
 
 router.get('/archives', requirePermission('view_orders'), async (req, res) => {
   try {
+    await damBaoPhieuHaiQuanVinhVien();
     const page = Math.min(10000, Math.max(1, Number.parseInt(req.query.page, 10) || 1));
     const limit = [20, 50, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 20;
     const now = new Date();
     const filter = {
-      ...boLocQuyenHoSo(req),
-      hetHanLuc: { $gt: now }
+      ...boLocQuyenHoSo(req)
     };
     const ncc = trimText(req.query.ncc, 100);
     if (ncc) filter.ncc = new RegExp(`^${escapeRegex(ncc)}$`, 'i');
-    const andConditions = [];
+    const andConditions = [dieuKienConHieuLuc(now)];
     if (req.query.loai === 'BANG_GIA' || req.query.loai === 'PHIEU_HAI_QUAN') {
       andConditions.push({ loai: req.query.loai });
     } else if (req.query.loai === 'HOP_DONG') {
@@ -420,15 +442,16 @@ router.get('/archives', requirePermission('view_orders'), async (req, res) => {
 
 router.get('/archives/:id', requirePermission('view_orders'), async (req, res) => {
   try {
+    await damBaoPhieuHaiQuanVinhVien();
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Mã hồ sơ không hợp lệ.' });
     }
     const item = await HoSoHopDong.findOne({
       _id: req.params.id,
       ...boLocQuyenHoSo(req),
-      hetHanLuc: { $gt: new Date() }
+      ...dieuKienConHieuLuc()
     }).lean();
-    if (!item) return res.status(404).json({ success: false, message: 'Hồ sơ không tồn tại hoặc đã hết hạn lưu trữ 7 ngày.' });
+    if (!item) return res.status(404).json({ success: false, message: 'Hồ sơ không tồn tại hoặc đã hết hạn lưu trữ.' });
     res.json({ success: true, data: item });
   } catch (error) {
     res.status(400).json({ success: false, message: 'Không thể mở hồ sơ lưu trữ.' });
@@ -459,7 +482,7 @@ router.post('/archives', requirePermission('manage_orders'), async (req, res) =>
       soLanXuat: dinhDang === 'CHUA_XUAT' ? 0 : 1,
       nguoiTao: req.auth?.userRecord?.employeeId?.name || req.auth?.username || '',
       nguoiTaoId: req.auth?.userId || null,
-      hetHanLuc: new Date(Date.now() + BAY_NGAY_MS)
+      hetHanLuc: loai === 'PHIEU_HAI_QUAN' ? null : new Date(Date.now() + BAY_NGAY_MS)
     });
     res.status(201).json({ success: true, data: doc });
   } catch (error) {
@@ -491,7 +514,9 @@ router.put('/archives/:id', requirePermission('manage_orders'), async (req, res)
     if (['PDF', 'WORD'].includes(req.body.dinhDangXuatCuoi)) {
       updateDoc.dinhDangXuatCuoi = req.body.dinhDangXuatCuoi;
     }
-    if (req.body.giaHan7Ngay !== false) {
+    if (updateDoc.loai === 'PHIEU_HAI_QUAN') {
+      updateDoc.hetHanLuc = null;
+    } else if (req.body.giaHan7Ngay !== false) {
       updateDoc.hetHanLuc = new Date(Date.now() + BAY_NGAY_MS);
     }
     const incOp = ['PDF', 'WORD'].includes(req.body.dinhDangXuatCuoi) ? { $inc: { soLanXuat: 1 } } : {};
@@ -514,7 +539,7 @@ router.post('/archives/:id/export-log', requirePermission('view_orders'), async 
     }
     const dinhDang = ['PDF', 'WORD'].includes(req.body.dinhDang) ? req.body.dinhDang : 'PDF';
     const doc = await HoSoHopDong.findOneAndUpdate(
-      { _id: req.params.id, ...boLocQuyenHoSo(req), hetHanLuc: { $gt: new Date() } },
+      { _id: req.params.id, ...boLocQuyenHoSo(req), ...dieuKienConHieuLuc() },
       { $set: { dinhDangXuatCuoi: dinhDang }, $inc: { soLanXuat: 1 } },
       { returnDocument: 'after' }
     ).select('dinhDangXuatCuoi soLanXuat hetHanLuc');
@@ -530,11 +555,15 @@ router.delete('/archives/:id', requirePermission('manage_orders'), async (req, r
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Mã hồ sơ không hợp lệ.' });
     }
-    const deleted = await HoSoHopDong.findOneAndDelete({
+    const existing = await HoSoHopDong.findOne({
       _id: req.params.id,
       ...boLocQuyenHoSo(req)
-    });
-    if (!deleted) return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ để xóa.' });
+    }).select('_id loai').lean();
+    if (!existing) return res.status(404).json({ success: false, message: 'Không tìm thấy hồ sơ để xóa.' });
+    if (existing.loai === 'PHIEU_HAI_QUAN') {
+      return res.status(403).json({ success: false, message: 'Phiếu Hải Quan được lưu trữ vĩnh viễn và không thể xóa.' });
+    }
+    await HoSoHopDong.deleteOne({ _id: existing._id });
     res.json({ success: true });
   } catch (error) {
     res.status(400).json({ success: false, message: 'Không thể xóa hồ sơ.' });

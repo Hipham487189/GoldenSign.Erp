@@ -4034,7 +4034,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 .mst-tax-status.is-inactive { background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; }</style>
   <link rel="stylesheet" href="public/css/tokens.css">
   <link rel="stylesheet" href="public/css/token-management.css?v=token-12">
-  <link rel="stylesheet" href="public/css/contracts.css?v=contract-13">
+  <link rel="stylesheet" href="public/css/contracts.css?v=contract-14">
   <link rel="stylesheet" href="public/css/layout.css">
   <link rel="stylesheet" href="public/css/components.css?v=goku-quick-3">
   <link rel="stylesheet" href="public/css/forms.css">
@@ -4246,7 +4246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.94</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.95</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4301,7 +4301,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.94</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.95</span></div>
     </div>
   </div>
 
@@ -5508,7 +5508,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       if (window.CustomerDebtDashboard) return Promise.resolve(window.CustomerDebtDashboard);
       if (!customerDebtModulePromise) customerDebtModulePromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'public/js/customer-debts.js?v=ugk-11';
+        script.src = 'public/js/customer-debts.js?v=ugk-12';
         script.onload = () => window.CustomerDebtDashboard ? resolve(window.CustomerDebtDashboard) : reject(new Error('Module công nợ không khởi tạo được.'));
         script.onerror = () => {
           customerDebtModulePromise = null;
@@ -17678,9 +17678,9 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/unc-management.js?v=ugk-2"></script>
   <script src="public/js/unc-ncc-tra-phi.js?v=ugk-1"></script>
   <script src="public/js/unc-tam-ung-nhan-vien.js?v=ugk-1"></script>
-  <script src="public/js/unc-gop-khach.js?v=ugk-4"></script>
+  <script src="public/js/unc-gop-khach.js?v=ugk-5"></script>
   <script src="public/js/token-management.js?v=token-8"></script>
-  <script src="public/js/contracts.js?v=contract-16"></script>
+  <script src="public/js/contracts.js?v=contract-17"></script>
   <script src="public/js/unc-upload.js?v=unc-dup-1"></script>
   <script src="public/js/order-check.js?v=order-check-pay-sync-2"></script>
   <script src="public/js/payment-date.js?v=payment-date-sync-1"></script>

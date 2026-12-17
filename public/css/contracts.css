@@ -90,6 +90,8 @@
 .contract-more-details{border:1px solid var(--border-color);border-radius:10px;padding:.6rem .8rem;background:var(--input-bg)}
 .contract-more-details summary{cursor:pointer;font-size:.85rem;font-weight:700;color:var(--text-main);display:flex;align-items:center;gap:.48rem}
 .contract-more-body{display:flex;flex-direction:column;gap:.7rem;margin-top:.75rem}
+.contract-config-actions{display:grid;grid-template-columns:1fr auto;gap:.55rem;padding-top:.85rem;margin-top:.25rem;border-top:1px solid var(--border-color)}
+.contract-config-actions .contract-btn{width:100%;white-space:nowrap}
 
 .contract-search-wrap,.contract-product-search{position:relative;display:flex;align-items:center;color:var(--text-muted)}
 .contract-search-wrap>i,.contract-product-search>i{position:absolute;left:.85rem;font-size:.9rem}
@@ -176,6 +178,7 @@
 .contract-archive-table .sub{font-size:.78rem;color:var(--text-muted);margin-top:.18rem}
 .contract-badge-ncc{display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(15,118,110,.12);color:#0f766e;font-size:.76rem;font-weight:800}
 .contract-ttl-badge{display:inline-block;padding:4px 9px;border-radius:999px;background:rgba(16,185,129,.12);color:#059669;font-size:.76rem;font-weight:750}
+.contract-ttl-badge.permanent{background:rgba(15,118,110,.14);color:#0f766e;border:1px solid rgba(15,118,110,.28)}
 .contract-ttl-badge.urgent{background:rgba(245,158,11,.15);color:#d97706}
 .contract-export-tag{display:inline-block;padding:3px 8px;border-radius:6px;background:var(--hover-bg);font-size:.76rem;font-weight:750}
 .contract-archive-pagination{display:flex;align-items:center;justify-content:space-between;padding-top:.95rem;font-size:.84rem;color:var(--text-muted)}

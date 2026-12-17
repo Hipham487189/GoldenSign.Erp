@@ -48,7 +48,7 @@
     const link = document.createElement('link');
     link.id = 'customerDebtStyles';
     link.rel = 'stylesheet';
-    link.href = 'public/css/customer-debts.css?v=ugk-4';
+    link.href = 'public/css/customer-debts.css?v=ugk-5';
     document.head.appendChild(link);
     const employeeLink = link.cloneNode();
     employeeLink.id = 'employeeDebtStyles';
