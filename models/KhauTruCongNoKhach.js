@@ -4,6 +4,11 @@ const khauTruCongNoKhachSchema = new mongoose.Schema({
   tenKhachHang: { type: String, required: true, trim: true },
   nhanVienPhuTrach: { type: String, default: '', trim: true },
   loai: { type: String, required: true, trim: true, maxlength: 120 },
+  chieuDieuChinh: {
+    type: String,
+    enum: ['giam_no', 'chi_tra_khach'],
+    default: 'giam_no'
+  },
   soTien: { type: Number, required: true, min: 1 },
   ngayPhatSinh: { type: String, required: true, trim: true },
   kyApDung: {

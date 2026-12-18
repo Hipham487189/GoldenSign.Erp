@@ -18,7 +18,15 @@ const {
 } = require('../services/xuLyUncGopKhach');
 
 const CAC_TRANG_THAI = new Set(['Chờ Duyệt', 'Đã Duyệt', 'Từ Chối']);
+const CAC_CHIEU_DIEU_CHINH = new Set(['giam_no', 'chi_tra_khach']);
 const tongDong = tongHopDongKichHoat();
+
+function chuanHoaChieuDieuChinh(raw, fallback = 'giam_no') {
+  const val = String(raw ?? '').trim();
+  if (!val) return fallback;
+  if (!CAC_CHIEU_DIEU_CHINH.has(val)) throw loiNghiepVu('Chiều điều chỉnh công nợ không hợp lệ.');
+  return val;
+}
 
 function escapeRegex(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -285,7 +293,7 @@ module.exports = function taoRouterUncGopKhach(h) {
         h.KhauTruCongNoKhach.countDocuments(filter),
         h.KhauTruCongNoKhach.countDocuments({ ...dieuKienPhamViPhieu(quyen), trangThai: 'Chờ Duyệt' }),
         h.KhauTruCongNoKhach.find(filter)
-          .select('tenKhachHang nhanVienPhuTrach loai soTien ngayPhatSinh kyApDung ghiChu maPhieuGop trangThai nguoiGui nguoiDuyet ngayDuyet lyDoTuChoi tep.ten createdAt')
+          .select('tenKhachHang nhanVienPhuTrach loai chieuDieuChinh soTien ngayPhatSinh kyApDung ghiChu maPhieuGop trangThai nguoiGui nguoiDuyet ngayDuyet lyDoTuChoi tep.ten createdAt')
           .sort({ ngayPhatSinhDate: -1, createdAt: -1, _id: -1 })
           .skip((page - 1) * limit)
           .limit(limit)
@@ -295,7 +303,11 @@ module.exports = function taoRouterUncGopKhach(h) {
       return res.json({
         success: true,
         data: {
-          items: items.map(({ tep, ...rest }) => ({ ...rest, coTep: Boolean(tep?.ten) })),
+          items: items.map(({ tep, ...rest }) => ({
+            ...rest,
+            chieuDieuChinh: rest.chieuDieuChinh || 'giam_no',
+            coTep: Boolean(tep?.ten)
+          })),
           total,
           choDuyet,
           page,
@@ -333,6 +345,7 @@ module.exports = function taoRouterUncGopKhach(h) {
       if (!tenKhachHang) throw loiNghiepVu('Vui lòng chọn khách hàng.');
       const loai = String(req.body?.loai || '').trim();
       if (!loai || loai.length > 120) throw loiNghiepVu('Vui lòng chọn hoặc nhập loại khấu trừ.');
+      const chieuDieuChinh = chuanHoaChieuDieuChinh(req.body?.chieuDieuChinh);
       const soTien = Number(req.body?.soTien);
       if (!Number.isSafeInteger(soTien) || soTien <= 0) throw loiNghiepVu('Số tiền khấu trừ phải là số nguyên dương.');
       const ngayPhatSinh = String(req.body?.ngayPhatSinh || '').trim();
@@ -368,6 +381,7 @@ module.exports = function taoRouterUncGopKhach(h) {
         tenKhachHang,
         nhanVienPhuTrach,
         loai,
+        chieuDieuChinh,
         soTien,
         ngayPhatSinh,
         kyApDung,
@@ -428,6 +442,7 @@ module.exports = function taoRouterUncGopKhach(h) {
 
       const loai = String(req.body?.loai || '').trim();
       if (!loai || loai.length > 120) throw loiNghiepVu('Vui lòng chọn hoặc nhập loại khấu trừ.');
+      const chieuDieuChinh = chuanHoaChieuDieuChinh(req.body?.chieuDieuChinh, doc.chieuDieuChinh || 'giam_no');
       const soTien = Number(req.body?.soTien);
       if (!Number.isSafeInteger(soTien) || soTien <= 0) throw loiNghiepVu('Số tiền khấu trừ phải là số nguyên dương.');
       const ngayPhatSinh = String(req.body?.ngayPhatSinh || '').trim();
@@ -456,6 +471,7 @@ module.exports = function taoRouterUncGopKhach(h) {
 
       const updateFields = {
         loai,
+        chieuDieuChinh,
         soTien,
         ngayPhatSinh,
         kyApDung,

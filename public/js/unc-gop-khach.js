@@ -1378,7 +1378,14 @@
     await taiDanhSachDonNo();
   }
 
-  function openDeductionModal({ customerName, employeeName = '', deduction = null, onSuccess } = {}) {
+  function openDeductionModal({
+    customerName,
+    employeeName = '',
+    deduction = null,
+    defaultDirection = 'giam_no',
+    suggestedRefund = 0,
+    onSuccess
+  } = {}) {
     if (!customerName) return thongBao('Vui lòng chọn khách hàng trước.');
     damBaoStyleModal();
     document.getElementById('ugkDedModal')?.remove();
@@ -1388,9 +1395,23 @@
     const defaultPeriod = isEdit ? (deduction.kyApDung || defaultDate.slice(0, 7)) : today.slice(0, 7);
     const defaultAmount = isEdit && deduction.soTien ? formatMoneyInput(String(deduction.soTien)) : '';
     const defaultNote = isEdit ? (deduction.ghiChu || '') : '';
-    const defaultType = isEdit ? String(deduction.loai || 'Trả tiền hồ sơ').trim() : 'Trả tiền hồ sơ';
-    const standardTypes = ['Trả tiền hồ sơ', 'Trả phí khác', 'Chiết khấu / Hỗ trợ', 'Điều chỉnh công nợ'];
-    const typeOptions = standardTypes.includes(defaultType) ? standardTypes : [...standardTypes, defaultType];
+    const initialDirection = isEdit
+      ? (deduction.chieuDieuChinh === 'chi_tra_khach' ? 'chi_tra_khach' : 'giam_no')
+      : (defaultDirection === 'chi_tra_khach' ? 'chi_tra_khach' : 'giam_no');
+    const typesByDirection = {
+      giam_no: ['Trả tiền hồ sơ', 'Trả phí khác', 'Chiết khấu / Hỗ trợ', 'Điều chỉnh công nợ'],
+      chi_tra_khach: ['Trả hoa hồng (HH)', 'Hoàn tiền chuyển dư', 'Chi trả khác cho khách']
+    };
+    const defaultType = isEdit ? String(deduction.loai || '').trim() : typesByDirection[initialDirection][0];
+    const renderTypeOptions = (direction, selectedType = '') => {
+      const baseList = typesByDirection[direction] || typesByDirection.giam_no;
+      const list = selectedType && !baseList.includes(selectedType) ? [...baseList, selectedType] : baseList;
+      return list.map(opt => `<option value="${esc(opt)}"${opt === selectedType ? ' selected' : ''}>${esc(opt)}</option>`).join('');
+    };
+    const titlePrefix = direction => (direction === 'chi_tra_khach'
+      ? `${isEdit ? 'Chỉnh sửa' : 'Thêm'} chi trả HH / Hoàn tiền`
+      : `${isEdit ? 'Chỉnh sửa' : 'Thêm'} khấu trừ / Phí khác`);
+    const refundSuggestAmount = !isEdit && Number(suggestedRefund) > 0 ? Math.round(Number(suggestedRefund)) : 0;
     let tep = null;
     let submitting = false;
 
@@ -1398,23 +1419,36 @@
       <div class="modal payment-upload-modal active" id="ugkDedModal" onclick="if(event.target===this)this.remove()">
         <div class="modal-content" role="dialog" aria-modal="true" style="max-width:560px;">
           <div class="modal-header">
-            <h3><i class="fa-solid fa-tags"></i> ${isEdit ? 'Chỉnh sửa' : 'Thêm'} khấu trừ / Phí khác • ${esc(customerName)}</h3>
+            <h3 id="ugkDedModalTitle"><i class="fa-solid fa-tags"></i> ${titlePrefix(initialDirection)} • ${esc(customerName)}</h3>
             <button type="button" class="ugk-close-circle" id="ugkDedCloseBtn" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div class="payment-upload-form">
             <div class="form-group">
-              <label class="form-label" for="ugkDedType">Loại khấu trừ *</label>
-              <select id="ugkDedType" class="form-select">
-                ${typeOptions.map(opt => `<option value="${esc(opt)}"${opt === defaultType ? ' selected' : ''}>${esc(opt)}</option>`).join('')}
+              <label class="form-label" for="ugkDedDirection">Chiều điều chỉnh công nợ *</label>
+              <select id="ugkDedDirection" class="form-select">
+                <option value="giam_no"${initialDirection === 'giam_no' ? ' selected' : ''}>Khấu trừ / Giảm nợ cho khách (-)</option>
+                <option value="chi_tra_khach"${initialDirection === 'chi_tra_khach' ? ' selected' : ''}>Công ty chi trả HH / Hoàn tiền dư (+)</option>
               </select>
             </div>
+            <div class="form-group">
+              <label class="form-label" for="ugkDedType">Loại điều chỉnh *</label>
+              <select id="ugkDedType" class="form-select">
+                ${renderTypeOptions(initialDirection, defaultType)}
+              </select>
+            </div>
+            ${refundSuggestAmount > 0 ? `
+              <div id="ugkRefundSuggestBox" style="display:${initialDirection === 'chi_tra_khach' ? 'flex' : 'none'};align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:10px;border-radius:8px;background:rgba(217,119,6,0.1);border:1px solid rgba(217,119,6,0.28);font-size:12.5px;">
+                <span>Khách đang chuyển dư <strong>${money(refundSuggestAmount)}</strong></span>
+                <button type="button" class="btn btn-secondary" id="ugkFillRefundBtn" style="padding:4px 10px;font-size:12px;">Điền nhanh</button>
+              </div>
+            ` : ''}
             <div class="payment-upload-row" style="grid-template-columns:1fr 1fr;gap:10px;">
               <div class="form-group">
                 <label class="form-label" for="ugkDedAmount">Số tiền (VNĐ) *</label>
                 <input id="ugkDedAmount" class="form-input" type="text" inputmode="numeric" placeholder="Ví dụ: 500.000" value="${esc(defaultAmount)}">
               </div>
               <div class="form-group">
-                <label class="form-label" for="ugkDedDate">Ngày phát sinh *</label>
+                <label class="form-label" for="ugkDedDate">Ngày phát sinh / chi *</label>
                 <input id="ugkDedDate" class="form-input" type="date" value="${esc(defaultDate)}">
               </div>
             </div>
@@ -1424,20 +1458,20 @@
                 <input id="ugkDedPeriod" class="form-input" type="month" value="${esc(defaultPeriod)}">
               </div>
               <div class="form-group">
-                <label class="form-label" for="ugkDedFile">Chứng từ (nếu có)</label>
+                <label class="form-label" for="ugkDedFile">Chứng từ UNC (nếu có)</label>
                 <input id="ugkDedFile" class="form-input" type="file" accept="image/*,.pdf">
                 ${isEdit && deduction.tep?.ten ? `<small class="ugk-muted" style="display:block;margin-top:4px;">Chứng từ hiện tại: ${esc(deduction.tep.ten)} (chọn tệp mới nếu muốn thay)</small>` : ''}
               </div>
             </div>
             <div class="form-group">
               <label class="form-label" for="ugkDedNote">Ghi chú</label>
-              <input id="ugkDedNote" class="form-input" type="text" placeholder="Ví dụ: Trừ tiền hồ sơ tháng 12" value="${esc(defaultNote)}">
+              <input id="ugkDedNote" class="form-input" type="text" placeholder="Ví dụ: Chuyển trả hoa hồng / Trừ tiền hồ sơ" value="${esc(defaultNote)}">
             </div>
             <div id="ugkDedError" class="ugk-error-msg" style="display:none;"></div>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" id="ugkDedCancelBtn">Hủy</button>
-            <button type="button" class="btn btn-primary" id="ugkDedSubmitBtn"><i class="fa-solid fa-check"></i> ${isEdit ? 'Lưu thay đổi' : 'Lưu khoản khấu trừ'}</button>
+            <button type="button" class="btn btn-primary" id="ugkDedSubmitBtn"><i class="fa-solid fa-check"></i> ${isEdit ? 'Lưu thay đổi' : 'Lưu khoản điều chỉnh'}</button>
           </div>
         </div>
       </div>`);
@@ -1446,6 +1480,21 @@
     const closeModal = () => modal?.remove();
     modal.querySelector('#ugkDedCloseBtn').addEventListener('click', closeModal);
     modal.querySelector('#ugkDedCancelBtn').addEventListener('click', closeModal);
+    modal.querySelector('#ugkDedDirection').addEventListener('change', e => {
+      const dir = e.target.value === 'chi_tra_khach' ? 'chi_tra_khach' : 'giam_no';
+      modal.querySelector('#ugkDedModalTitle').innerHTML = `<i class="fa-solid fa-tags"></i> ${titlePrefix(dir)} • ${esc(customerName)}`;
+      const typeSelect = modal.querySelector('#ugkDedType');
+      const currentVal = typeSelect.value;
+      const keepVal = (typesByDirection[dir] || []).includes(currentVal) ? currentVal : typesByDirection[dir][0];
+      typeSelect.innerHTML = renderTypeOptions(dir, keepVal);
+      const suggestBox = modal.querySelector('#ugkRefundSuggestBox');
+      if (suggestBox) suggestBox.style.display = dir === 'chi_tra_khach' ? 'flex' : 'none';
+    });
+    modal.querySelector('#ugkFillRefundBtn')?.addEventListener('click', () => {
+      if (refundSuggestAmount > 0) {
+        modal.querySelector('#ugkDedAmount').value = formatMoneyInput(String(refundSuggestAmount));
+      }
+    });
     modal.querySelector('#ugkDedAmount').addEventListener('input', e => {
       e.target.value = formatMoneyInput(e.target.value);
     });
@@ -1460,6 +1509,7 @@
       if (submitting) return;
       const errEl = modal.querySelector('#ugkDedError');
       errEl.style.display = 'none';
+      const chieuDieuChinh = modal.querySelector('#ugkDedDirection').value === 'chi_tra_khach' ? 'chi_tra_khach' : 'giam_no';
       const soTien = parseMoneyInput(modal.querySelector('#ugkDedAmount').value);
       const ngayPhatSinh = modal.querySelector('#ugkDedDate').value;
       const kyApDung = modal.querySelector('#ugkDedPeriod').value;
@@ -1480,8 +1530,8 @@
           ? `${apiBase()}/khau-tru/${encodeURIComponent(deduction._id)}`
           : `${apiBase()}/khau-tru`;
         const payload = isEdit
-          ? { loai, soTien, ngayPhatSinh, kyApDung, ghiChu, ...(tep ? { tep } : {}) }
-          : { tenKhachHang: customerName, nhanVienPhuTrach: employeeName, loai, soTien, ngayPhatSinh, kyApDung, ghiChu, tep };
+          ? { chieuDieuChinh, loai, soTien, ngayPhatSinh, kyApDung, ghiChu, ...(tep ? { tep } : {}) }
+          : { tenKhachHang: customerName, nhanVienPhuTrach: employeeName, chieuDieuChinh, loai, soTien, ngayPhatSinh, kyApDung, ghiChu, tep };
         const res = await fetch(url, {
           method: isEdit ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1489,12 +1539,19 @@
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.success) {
-          errEl.textContent = json.message || (isEdit ? 'Không thể cập nhật khoản khấu trừ.' : 'Không thể lưu khoản khấu trừ.');
+          errEl.textContent = json.message || (isEdit ? 'Không thể cập nhật khoản điều chỉnh.' : 'Không thể lưu khoản điều chỉnh.');
           errEl.style.display = 'block';
           return;
         }
         closeModal();
-        thongBao(isEdit ? 'Đã cập nhật khoản khấu trừ.' : (isAdmin() ? 'Đã thêm và duyệt khoản khấu trừ.' : 'Đã gửi khoản khấu trừ chờ Admin duyệt.'));
+        const isRefund = chieuDieuChinh === 'chi_tra_khach';
+        thongBao(
+          isEdit
+            ? (isRefund ? 'Đã cập nhật khoản chi trả HH / hoàn tiền.' : 'Đã cập nhật khoản khấu trừ.')
+            : (isAdmin()
+              ? (isRefund ? 'Đã thêm và duyệt khoản chi trả HH / hoàn tiền.' : 'Đã thêm và duyệt khoản khấu trừ.')
+              : (isRefund ? 'Đã gửi khoản chi trả HH / hoàn tiền chờ Admin duyệt.' : 'Đã gửi khoản khấu trừ chờ Admin duyệt.'))
+        );
         if (typeof onSuccess === 'function') await onSuccess(json.data);
       } catch (err) {
         errEl.textContent = err.message || 'Lỗi kết nối máy chủ.';
@@ -1582,10 +1639,14 @@
         const ktDel = isAdmin()
           ? `<button type="button" class="btn btn-secondary unc-action-btn ugk-kt-del" data-id="${esc(kt._id)}" title="Xóa"><i class="fa-solid fa-trash"></i></button>`
           : '';
+        const isRefund = kt.chieuDieuChinh === 'chi_tra_khach';
+        const dirBadge = isRefund
+          ? '<span style="display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(217,119,6,0.14);color:#b45309;">Chi trả HH / Hoàn tiền (+)</span>'
+          : '<span style="display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(15,118,110,0.12);color:#0f766e;">Giảm nợ (-)</span>';
         return `<tr>
           <td>${esc(kt.ngayPhatSinh || '')}</td>
           <td><strong>${esc(kt.tenKhachHang)}</strong></td>
-          <td>${esc(kt.loai)}</td>
+          <td><div>${esc(kt.loai)}</div>${dirBadge}</td>
           <td style="text-align:right;"><strong>${money(kt.soTien)}</strong></td>
           <td>${esc(kt.ghiChu || '—')}${kt.maPhieuGop ? ` <small class="ugk-num-info">(${esc(kt.maPhieuGop)})</small>` : ''}</td>
           <td><span class="status-badge ${cls}">${esc(kt.trangThai)}</span></td>
@@ -1766,9 +1827,18 @@
     }
   }
 
+  async function xemTepKhauTru(id) {
+    if (!id) return;
+    const res = await fetch(`${apiBase()}/khau-tru/${encodeURIComponent(id)}/file`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) return thongBao(json.message || 'Không thể tải tệp.');
+    xemTepModal(json.data.ten, json.data.duLieu);
+  }
+
   window.UncGopKhach = {
     openBatchUncModal,
     openDeductionModal,
+    xemTepKhauTru,
     renderTab,
     laySoChoDuyet: taiSoChoDuyet,
     laySoChoDuyetHienTai

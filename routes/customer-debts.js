@@ -332,6 +332,14 @@ function khauTruFilter(employeeName, customerName, range) {
   return filter;
 }
 
+function bieuThucKhauTruGiamNo() {
+  return { $cond: [{ $eq: ['$chieuDieuChinh', 'chi_tra_khach'] }, 0, '$soTien'] };
+}
+
+function bieuThucChiTraKhach() {
+  return { $cond: [{ $eq: ['$chieuDieuChinh', 'chi_tra_khach'] }, '$soTien', 0] };
+}
+
 async function aggregateOrderSummary(match, range, employeeName = '', customerName = '') {
   const fields = orderMoneyFields();
   const [[result], [khauTruResult]] = await Promise.all([
@@ -350,15 +358,23 @@ async function aggregateOrderSummary(match, range, employeeName = '', customerNa
     ]).option({ maxTimeMS: 20000 }),
     KhauTruCongNoKhach.aggregate([
       { $match: khauTruFilter(employeeName, customerName, range) },
-      { $group: { _id: null, deduction: { $sum: '$soTien' } } }
+      {
+        $group: {
+          _id: null,
+          deduction: { $sum: bieuThucKhauTruGiamNo() },
+          refund: { $sum: bieuThucChiTraKhach() }
+        }
+      }
     ]).option({ maxTimeMS: 10000 })
   ]);
   const base = result || { orderCount: 0, sales: 0, debt: 0, paid: 0 };
   const deduction = khauTruResult?.deduction || 0;
+  const refund = khauTruResult?.refund || 0;
   return {
     ...base,
     deduction,
-    remaining: (base.debt || 0) - (base.paid || 0) - deduction
+    refund,
+    remaining: (base.debt || 0) - (base.paid || 0) - deduction + refund
   };
 }
 
@@ -445,14 +461,26 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
         $facet: {
           monthly: [
             { $match: { ngayApDungKt: { $gte: start, $lt: end } } },
-            { $group: { _id: { $month: '$ngayApDungKt' }, amount: { $sum: '$soTien' } } }
+            {
+              $group: {
+                _id: { $month: '$ngayApDungKt' },
+                deduction: { $sum: bieuThucKhauTruGiamNo() },
+                refund: { $sum: bieuThucChiTraKhach() }
+              }
+            }
           ],
           ...(skipOpeningForCustomer
             ? {}
             : {
                 opening: [
                   { $match: { ngayApDungKt: openingKtRange } },
-                  { $group: { _id: null, amount: { $sum: '$soTien' } } }
+                  {
+                    $group: {
+                      _id: null,
+                      deduction: { $sum: bieuThucKhauTruGiamNo() },
+                      refund: { $sum: bieuThucChiTraKhach() }
+                    }
+                  }
                 ]
               })
         }
@@ -463,11 +491,13 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
   const monthAmounts = items => Object.fromEntries((items || []).map(item => [item._id, item.amount || 0]));
   const newDebt = monthAmounts(result?.newDebt);
   const monthlyPaid = monthAmounts(result?.monthlyPaid);
-  const monthlyDeduction = monthAmounts(khauTruMonthly?.monthly);
+  const monthlyDeduction = Object.fromEntries((khauTruMonthly?.monthly || []).map(item => [item._id, item.deduction || 0]));
+  const monthlyRefund = Object.fromEntries((khauTruMonthly?.monthly || []).map(item => [item._id, item.refund || 0]));
   const openingDebt = result?.openingDebt?.[0]?.amount || 0;
   const openingPaid = result?.openingPaid?.[0]?.amount || 0;
-  const openingDeduction = khauTruMonthly?.opening?.[0]?.amount || 0;
-  let openingBalance = skipOpeningForCustomer ? 0 : (openingDebt - openingPaid - openingDeduction);
+  const openingDeduction = khauTruMonthly?.opening?.[0]?.deduction || 0;
+  const openingRefund = khauTruMonthly?.opening?.[0]?.refund || 0;
+  let openingBalance = skipOpeningForCustomer ? 0 : (openingDebt - openingPaid - openingDeduction + openingRefund);
 
   if (!customerName && maxLockedByCustomer.size) {
     const lockedNames = [...maxLockedByCustomer.keys()];
@@ -493,7 +523,13 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
         { $match: { ...khauTruFilter(employeeName, '', null), tenKhachHang: { $in: lockedNames } } },
         { $addFields: { ngayApDungKt: ngayApDungKhauTruExpression() } },
         { $match: { ngayApDungKt: { $lt: start } } },
-        { $group: { _id: { c: '$tenKhachHang', y: { $year: '$ngayApDungKt' } }, amount: { $sum: '$soTien' } } }
+        {
+          $group: {
+            _id: { c: '$tenKhachHang', y: { $year: '$ngayApDungKt' } },
+            deduction: { $sum: bieuThucKhauTruGiamNo() },
+            refund: { $sum: bieuThucChiTraKhach() }
+          }
+        }
       ]).option({ maxTimeMS: 10000 })
     ]);
     let lockedPreBalance = 0;
@@ -507,7 +543,7 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
     }
     for (const r of lockedKtRows || []) {
       const namKhoa = maxLockedByCustomer.get(r._id?.c);
-      if (namKhoa && r._id?.y <= namKhoa) lockedPreBalance -= (r.amount || 0);
+      if (namKhoa && r._id?.y <= namKhoa) lockedPreBalance -= ((r.deduction || 0) - (r.refund || 0));
     }
     openingBalance -= lockedPreBalance;
   }
@@ -520,8 +556,9 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
     const receivable = oldDebt + incurred;
     const paid = monthlyPaid[month] || 0;
     const deduction = monthlyDeduction[month] || 0;
-    carry = receivable - paid - deduction;
-    return { month, incurred, oldDebt, receivable, paid, deduction, remaining: carry };
+    const refund = monthlyRefund[month] || 0;
+    carry = receivable - paid - deduction + refund;
+    return { month, incurred, oldDebt, receivable, paid, deduction, refund, remaining: carry };
   });
   return {
     year,
@@ -531,9 +568,10 @@ async function orderMonthlyData(match, year, employeeName = '', customerName = '
       incurred: total.incurred + month.incurred,
       paid: total.paid + month.paid,
       deduction: total.deduction + month.deduction,
+      refund: total.refund + month.refund,
       remaining: month.remaining,
       receivable: total.receivable + month.incurred
-    }), { incurred: 0, paid: 0, deduction: 0, remaining: carry, receivable: openingBalance }),
+    }), { incurred: 0, paid: 0, deduction: 0, refund: 0, remaining: carry, receivable: openingBalance }),
     missingPaymentDateCount: result?.missingPaymentDate?.[0]?.count || 0
   };
 }
@@ -659,16 +697,26 @@ router.get('/khach-hang/summary', async (req, res) => {
     const khauTruTheoKhach = customerNames.length
       ? await KhauTruCongNoKhach.aggregate([
           { $match: { ...khauTruFilter(employeeName, '', range), tenKhachHang: { $in: customerNames } } },
-          { $group: { _id: '$tenKhachHang', deduction: { $sum: '$soTien' } } }
+          {
+            $group: {
+              _id: '$tenKhachHang',
+              deduction: { $sum: bieuThucKhauTruGiamNo() },
+              refund: { $sum: bieuThucChiTraKhach() }
+            }
+          }
         ]).option({ maxTimeMS: 10000 })
       : [];
-    const deductionMap = new Map(khauTruTheoKhach.map(item => [item._id, item.deduction || 0]));
+    const deductionMap = new Map(khauTruTheoKhach.map(item => [item._id, {
+      deduction: item.deduction || 0,
+      refund: item.refund || 0
+    }]));
     const customersWithDeduction = customerItems.map(item => {
-      const deduction = deductionMap.get(item.name) || 0;
+      const adj = deductionMap.get(item.name) || { deduction: 0, refund: 0 };
       return {
         ...item,
-        deduction,
-        remaining: (item.debt || 0) - (item.paid || 0) - deduction
+        deduction: adj.deduction,
+        refund: adj.refund,
+        remaining: (item.debt || 0) - (item.paid || 0) - adj.deduction + adj.refund
       };
     });
     res.json({ success: true, data: {
@@ -841,12 +889,17 @@ router.get('/khach-hang/export', async (req, res) => {
 
     const danhSachKhauTru = includeDeductions
       ? await KhauTruCongNoKhach.find(khauTruFilter(employeeName, customerName, range))
-          .select('ngayPhatSinh loai soTien ghiChu maPhieuGop')
+          .select('ngayPhatSinh loai chieuDieuChinh soTien ghiChu maPhieuGop')
           .sort({ ngayPhatSinhDate: 1, _id: 1 })
           .limit(500)
           .lean()
       : [];
-    const tongKhauTru = danhSachKhauTru.reduce((s, item) => s + (Number(item.soTien) || 0), 0);
+    const tongKhauTru = danhSachKhauTru
+      .filter(item => item.chieuDieuChinh !== 'chi_tra_khach')
+      .reduce((s, item) => s + (Number(item.soTien) || 0), 0);
+    const tongChiTraKhach = danhSachKhauTru
+      .filter(item => item.chieuDieuChinh === 'chi_tra_khach')
+      .reduce((s, item) => s + (Number(item.soTien) || 0), 0);
 
     const truongXuat = {
       'Mã Đơn Hàng': 1, [ORDER_DATE]: 1, 'Ngày Đăng Ký': 1, 'Tên Khách Hàng': 1, 'Tên Công Ty ': 1, 'Tên Công Ty': 1,
@@ -940,13 +993,16 @@ router.get('/khach-hang/export', async (req, res) => {
         dongTieuDeCot.font = { bold: true, color: { argb: 'FFFFFFFF' } };
         dongTieuDeCot.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF147D70' } };
         dongTieuDeCot.commit();
-        const tongConLai = filteredDebt - filteredPaid - (includeDeductions ? tongKhauTru : 0);
+        const tongConLai = filteredDebt - filteredPaid - (includeDeductions ? tongKhauTru : 0) + (includeDeductions ? tongChiTraKhach : 0);
         [
           ['Tổng số đơn (theo bộ lọc)', filteredCount, '#,##0'],
           ['Tổng Doanh Số', filteredSales, '#,##0 "đ"'],
           ['Tổng Thực Thu', filteredDebt, '#,##0 "đ"'],
           ['Tổng Đã Thanh Toán', filteredPaid, '#,##0 "đ"'],
-          ...(includeDeductions ? [['Khấu trừ / Phí khác đã duyệt', tongKhauTru, '#,##0 "đ"']] : []),
+          ...(includeDeductions ? [
+            ['Khấu trừ / Phí khác đã duyệt', tongKhauTru, '#,##0 "đ"'],
+            ['Đã chi trả HH / Hoàn tiền', tongChiTraKhach, '#,##0 "đ"']
+          ] : []),
           ['Còn phải thanh toán', tongConLai, '#,##0 "đ"']
         ].forEach(([chiTieu, giaTri, dinhDang]) => {
           const dong = bangKhachHang.addRow([chiTieu, giaTri]);
@@ -957,9 +1013,12 @@ router.get('/khach-hang/export', async (req, res) => {
       }
       if (includeDeductions && danhSachKhauTru.length) {
         const bangKhauTru = sachExcel.addWorksheet('Khau tru phi khac');
-        dinhDangBang(bangKhauTru, ['Ngày phát sinh', 'Loại khấu trừ', 'Số tiền', 'Ghi chú', 'Mã UNC gộp'], [16, 26, 18, 36, 20], [3]);
+        dinhDangBang(bangKhauTru, ['Ngày phát sinh', 'Chiều điều chỉnh', 'Loại', 'Số tiền', 'Ghi chú', 'Mã UNC gộp'], [16, 28, 26, 18, 36, 20], [4]);
         danhSachKhauTru.forEach(kt => {
-          bangKhauTru.addRow([kt.ngayPhatSinh || '', kt.loai || '', kt.soTien || 0, kt.ghiChu || '', kt.maPhieuGop || '']).commit();
+          const chieuLabel = kt.chieuDieuChinh === 'chi_tra_khach'
+            ? 'Công ty chi trả HH / Hoàn tiền (+)'
+            : 'Khấu trừ giảm nợ (-)';
+          bangKhauTru.addRow([kt.ngayPhatSinh || '', chieuLabel, kt.loai || '', kt.soTien || 0, kt.ghiChu || '', kt.maPhieuGop || '']).commit();
         });
         bangKhauTru.commit();
       }
@@ -1006,7 +1065,7 @@ router.get('/khach-hang/detail', async (req, res) => {
         ...(employeeName ? { nhanVienPhuTrach: employeeName } : {}),
         ...(dieuKienThoiGianKhauTru(range) || {})
       })
-        .select('loai soTien ngayPhatSinh kyApDung ghiChu maPhieuGop trangThai nguoiGui nguoiDuyet lyDoTuChoi tep.ten createdAt')
+        .select('loai chieuDieuChinh soTien ngayPhatSinh kyApDung ghiChu maPhieuGop trangThai nguoiGui nguoiDuyet lyDoTuChoi tep.ten createdAt')
         .sort({ ngayPhatSinhDate: -1, createdAt: -1 })
         .limit(50)
         .lean(),

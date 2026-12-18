@@ -26,6 +26,7 @@
     coQuyenSuaTaiChinh: false,
     detailDeductions: [],
     detailEmployeeName: '',
+    detailRemaining: 0,
     employeeSelfId: '',
     employeeSelfName: ''
   };
@@ -878,17 +879,17 @@
     return `<section class="cd-card cd-monthly-card">
       <div class="cd-section-heading"><div><h3>Chi tiết công nợ theo tháng</h3><p>Năm ${monthly.year} · Nợ cũ được chuyển từ số dư tháng trước${monthly.openingResetByYear ? ` · <strong style="color:#0f766e;">Đã khóa sổ năm ${monthly.openingResetByYear}, công nợ đầu năm chuyển về 0 đ</strong>` : ''}</p></div>${renderTableToggle('monthly', collapsed)}</div>
       <div id="cd-monthly-table-content" data-table-content="monthly" ${collapsed ? 'hidden' : ''}><div class="cd-table-scroll"><table class="cd-table">
-        <thead><tr><th>Tháng</th><th>${label}</th><th>Nợ cũ</th><th>Tổng phải ${employee ? 'đóng' : 'thu'}</th><th>Đã thanh toán</th><th>Còn lại</th></tr></thead>
+        <thead><tr><th>Tháng</th><th>${label}</th><th>Nợ cũ</th><th>Tổng phải ${employee ? 'đóng' : 'thu'}</th><th>Đã thanh toán</th>${!employee ? '<th>Khấu trừ</th><th>Trả HH / Hoàn tiền</th>' : ''}<th>Còn lại</th></tr></thead>
         <tbody>${months.map(row => `<tr>
           <td class="cd-month">Tháng ${String(row.month).padStart(2, '0')}</td>
           <td>${money(row.incurred)}</td><td>${money(row.oldDebt)}</td><td>${money(row.receivable)}</td>
           <td class="cd-positive">${row.paid > 0
             ? `<button type="button" class="cd-link-button cd-payment-detail-button" data-payment-detail="${row.month}" aria-label="Xem chi tiết đã thanh toán tháng ${String(row.month).padStart(2, '0')}">${money(row.paid)}</button>`
-            : money(row.paid)}</td><td class="${row.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(row.remaining)}</td>
+            : money(row.paid)}</td>${!employee ? `<td>${money(row.deduction || 0)}</td><td>${money(row.refund || 0)}</td>` : ''}<td class="${row.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(row.remaining)}</td>
         </tr>`).join('')}
         <tr class="cd-total-row"><th>TỔNG NĂM</th><th>${money(totals.incurred)}</th><th>—</th><th>${money(totals.receivable)}</th><th class="cd-positive">${totals.paid > 0
           ? `<button type="button" class="cd-link-button cd-payment-detail-button" data-payment-detail="all" aria-label="Xem chi tiết đã thanh toán cả năm">${money(totals.paid)}</button>`
-          : money(totals.paid)}</th><th class="${totals.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(totals.remaining)}</th></tr></tbody>
+          : money(totals.paid)}</th>${!employee ? `<th>${money(totals.deduction || 0)}</th><th>${money(totals.refund || 0)}</th>` : ''}<th class="${totals.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(totals.remaining)}</th></tr></tbody>
       </table></div></div>
     </section>`;
   }
@@ -979,7 +980,7 @@
         { label: 'Doanh số khách hàng', value: summary.sales, note: 'Theo ngày đăng ký đơn', className: 'cd-kpi-sales' },
         { label: 'Công nợ khách hàng', value: summary.debt, note: 'Theo GIÁ THỰC THU KHÁCH HÀNG', className: 'cd-kpi-debt' },
         { label: 'Đã thanh toán', value: summary.paid, note: 'Tổng KH Thanh Toán trên đơn', className: 'cd-kpi-paid' },
-        { label: 'Còn phải thu', value: summary.remaining, note: summary.deduction > 0 ? `Đã trừ ${money(summary.deduction)} khấu trừ` : (summary.remaining > 0 ? 'Đang còn công nợ' : (summary.remaining < 0 ? 'Khách thanh toán dư' : 'Đã thanh toán hết')), className: summary.remaining > 0 ? 'cd-kpi-open' : 'cd-kpi-clear' }
+        { label: 'Còn phải thu', value: summary.remaining, note: (summary.deduction > 0 || summary.refund > 0) ? `Khấu trừ ${money(summary.deduction || 0)} · Trả HH/Hoàn tiền ${money(summary.refund || 0)}` : (summary.remaining > 0 ? 'Đang còn công nợ' : (summary.remaining < 0 ? 'Khách thanh toán dư' : 'Đã thanh toán hết')), className: summary.remaining > 0 ? 'cd-kpi-open' : 'cd-kpi-clear' }
       ])}
       ${renderMonthlyChart(monthly.months || [])}
       ${renderMonthlyTable(monthly)}
@@ -988,14 +989,15 @@
           <div class="cd-section-actions"><label class="cd-sort">Sắp xếp<select id="cdCustomerSort"><option value="remaining" ${state.sort === 'remaining' ? 'selected' : ''}>Còn nợ cao nhất</option><option value="debt" ${state.sort === 'debt' ? 'selected' : ''}>Công nợ cao nhất</option><option value="sales" ${state.sort === 'sales' ? 'selected' : ''}>Doanh số cao nhất</option><option value="paid" ${state.sort === 'paid' ? 'selected' : ''}>Đã thu cao nhất</option><option value="name" ${state.sort === 'name' ? 'selected' : ''}>Tên khách hàng</option></select></label>${renderTableToggle('customers', customersCollapsed)}</div>
         </div>
         <div id="cd-customers-table-content" data-table-content="customers" ${customersCollapsed ? 'hidden' : ''}><div class="cd-table-scroll"><table class="cd-table">
-          <thead><tr><th>Khách hàng</th><th>Nhân viên phụ trách</th><th>Số đơn</th><th>Doanh số</th><th>Công nợ</th><th>Đã thu</th><th>Khấu trừ</th><th>Còn nợ</th><th>Trạng thái</th></tr></thead>
+          <thead><tr><th>Khách hàng</th><th>Nhân viên phụ trách</th><th>Số đơn</th><th>Doanh số</th><th>Công nợ</th><th>Đã thu</th><th>Khấu trừ</th><th>Trả HH / Hoàn tiền</th><th>Còn nợ</th><th>Trạng thái</th></tr></thead>
           <tbody>${summary.customers?.length ? summary.customers.map(customer => `<tr class="cd-customer-row" data-customer="${escapeHtml(customer.name)}">
             <td><button type="button" class="cd-link-button" data-customer-detail="${escapeHtml(customer.name)}">${escapeHtml(customer.name || 'Khách lẻ')}</button></td>
             <td>${escapeHtml(customer.employee || '—')}</td><td>${customer.orderCount || 0}</td>
             <td>${money(customer.sales)}</td><td>${money(customer.debt)}</td><td class="cd-positive">${money(customer.paid)}</td>
             <td>${money(customer.deduction || 0)}</td>
+            <td>${money(customer.refund || 0)}</td>
             <td class="${customer.remaining > 0 ? 'cd-warning' : 'cd-positive'}">${money(customer.remaining)}</td><td>${statusBadge(customer)}</td>
-          </tr>`).join('') : '<tr><td colspan="9" class="cd-empty">Không có dữ liệu phù hợp với bộ lọc.</td></tr>'}</tbody>
+          </tr>`).join('') : '<tr><td colspan="10" class="cd-empty">Không có dữ liệu phù hợp với bộ lọc.</td></tr>'}</tbody>
         </table></div>
         ${renderPager(summary.page, summary.totalPages, summary.totalCustomers, 'cd-customer-page')}</div>
       </section>`;
@@ -1043,6 +1045,7 @@
     state.detailLockedYears = [...lockedYears];
     state.detailDeductions = Array.isArray(data.deductions) ? data.deductions : [];
     state.detailEmployeeName = String(data.customer?.employee || '');
+    state.detailRemaining = Number(item?.remaining) || 0;
     const coTheSuaDonHang = order => state.coQuyenSuaTaiChinh && !lockedYears.has(layNamDonHang(order.date)) && (!state.employeeSelfName || order.employee === state.employeeSelfName);
     const paymentHistory = data.orders.flatMap(order => (order.paymentHistory || []).map(payment => ({ ...payment, orderCode: order.orderCode })));
     state.detailPaymentHistory = paymentHistory;
@@ -1064,7 +1067,8 @@
         <div class="cd-drawer-title"><span class="cd-drawer-eyebrow"><i class="fa-regular fa-id-card"></i> HỒ SƠ KHÁCH HÀNG</span><h3>${escapeHtml(data.customer.name)}</h3></div>
         <div class="cd-drawer-head-actions">
           ${state.coQuyenGuiUnc && !state.detailKhoaSo ? `<button class="cd-report-button" type="button" data-open-batch-unc data-customer-name="${escapeHtml(data.customer.name)}" data-employee-name="${escapeHtml(data.customer.employee || '')}"><i class="fa-solid fa-layer-group"></i><span>Up UNC gộp</span></button>
-          <button class="cd-report-button" type="button" data-open-deduction data-customer-name="${escapeHtml(data.customer.name)}" data-employee-name="${escapeHtml(data.customer.employee || '')}"><i class="fa-solid fa-tags"></i><span>+ Khấu trừ / Phí khác</span></button>` : ''}
+          <button class="cd-report-button" type="button" data-open-deduction data-customer-name="${escapeHtml(data.customer.name)}" data-employee-name="${escapeHtml(data.customer.employee || '')}"><i class="fa-solid fa-tags"></i><span>+ Khấu trừ / Phí khác</span></button>
+          <button class="cd-report-button cd-refund-button" type="button" data-open-refund data-customer-name="${escapeHtml(data.customer.name)}" data-employee-name="${escapeHtml(data.customer.employee || '')}"><i class="fa-solid fa-hand-holding-dollar"></i><span>+ Trả HH / Hoàn tiền</span></button>` : ''}
           ${nutKhoaSo}
           <button class="cd-report-button" type="button" data-open-payment-history><i class="fa-solid fa-clock-rotate-left"></i><span>Lịch sử (${paymentHistory.length})</span></button>
           <button class="cd-report-button cd-export-button" type="button" data-export-customer><i class="fa-solid fa-file-excel"></i><span>Xuất Excel</span></button>
@@ -1077,6 +1081,7 @@
         <div><small>Công nợ</small><strong>${money(item.debt)}</strong><span>Thực thu khách hàng</span></div>
         <div><small>Đã thanh toán</small><strong>${money(item.paid)}</strong><span>Khách đã thanh toán</span></div>
         <div><small>Khấu trừ / Phí khác</small><strong>${money(item.deduction || 0)}</strong><span>Khoản đã duyệt</span></div>
+        <div><small>Đã chi trả HH / Hoàn tiền</small><strong>${money(item.refund || 0)}</strong><span>Công ty đã chi trả</span></div>
         <div><small>Còn nợ</small><strong>${money(item.remaining)}</strong><span>${item.remaining > 0 ? 'Cần tiếp tục thanh toán' : (item.remaining < 0 ? 'Khách thanh toán dư' : 'Đã thanh toán đủ')}</span></div>
       </section>
       <div id="cdDrawerSaveStatus" class="cd-save-status" role="status" aria-live="polite"></div>
@@ -1121,20 +1126,26 @@
           <button type="button" data-detail-page="${data.page + 1}" ${data.page >= data.totalPages ? 'disabled' : ''}>Tiếp</button></div></div>
       </section>
       <section class="cd-drawer-section cd-deductions-section">
-        <div class="cd-drawer-section-heading"><div><span class="cd-section-eyebrow">ĐỐI SOÁT</span><h4>Khoản khấu trừ / Phí khác</h4><p>Các khoản trả tiền hồ sơ, phí khác hoặc điều chỉnh công nợ của khách (chỉ khoản Đã Duyệt mới trừ vào Còn nợ).</p></div><span class="cd-section-count">${(data.deductions || []).length} khoản</span></div>
-        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Ngày phát sinh</th><th>Loại khấu trừ</th><th>Số tiền</th><th>Ghi chú</th><th>Trạng thái</th><th>Người gửi</th>${state.coQuyenGuiUnc ? '<th>Thao tác</th>' : ''}</tr></thead>
+        <div class="cd-drawer-section-heading"><div><span class="cd-section-eyebrow">ĐỐI SOÁT</span><h4>Khoản khấu trừ &amp; Chi trả HH / Hoàn tiền</h4><p>Các khoản giảm nợ khách (-) hoặc công ty chi trả HH / hoàn tiền dư (+) — chỉ khoản Đã Duyệt mới tính vào Còn nợ.</p></div><span class="cd-section-count">${(data.deductions || []).length} khoản</span></div>
+        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Ngày phát sinh</th><th>Chiều</th><th>Loại</th><th>Số tiền</th><th>Ghi chú</th><th>Trạng thái</th><th>Người gửi</th><th>Thao tác</th></tr></thead>
         <tbody>${(data.deductions || []).length ? data.deductions.map(kt => {
           const badgeCls = kt.trangThai === 'Đã Duyệt' ? 'cd-badge-clear' : kt.trangThai === 'Từ Chối' ? 'cd-badge-open' : 'cd-badge-open';
+          const isRefund = kt.chieuDieuChinh === 'chi_tra_khach';
+          const chieuBadge = isRefund
+            ? '<span class="cd-badge cd-badge-refund">+ Chi trả HH / Hoàn tiền</span>'
+            : '<span class="cd-badge cd-badge-deduct">- Giảm nợ</span>';
           const namKt = Number(String(kt.ngayPhatSinh || '').slice(0, 4));
           const biKhoaSo = Number.isInteger(namKt) && lockedYears.has(namKt);
-          const coTheSuaXoa = !biKhoaSo && (state.isAdmin || (kt.trangThai === 'Chờ Duyệt' && kt.nguoiGui === state.username));
-          const thaoTacTd = state.coQuyenGuiUnc
-            ? `<td>${coTheSuaXoa
-              ? `<div class="cd-ded-actions"><button type="button" class="cd-ded-action-btn cd-ded-edit-btn" data-edit-deduction="${escapeHtml(kt._id)}" title="Chỉnh sửa khoản khấu trừ"><i class="fa-solid fa-pen-to-square"></i><span>Sửa</span></button><button type="button" class="cd-ded-action-btn cd-ded-delete-btn" data-delete-deduction="${escapeHtml(kt._id)}" title="Xóa khoản khấu trừ"><i class="fa-solid fa-trash-can"></i><span>Xóa</span></button></div>`
-              : (biKhoaSo ? `<span class="cd-muted" title="Đã khóa sổ năm ${namKt}"><i class="fa-solid fa-lock"></i></span>` : '—')}</td>`
+          const coTheSuaXoa = state.coQuyenGuiUnc && !biKhoaSo && (state.isAdmin || (kt.trangThai === 'Chờ Duyệt' && kt.nguoiGui === state.username));
+          const nutXem = kt.tep?.ten
+            ? `<button type="button" class="cd-ded-action-btn" data-view-deduction-file="${escapeHtml(kt._id)}" title="Xem chứng từ: ${escapeHtml(kt.tep.ten)}"><i class="fa-solid fa-eye"></i><span>Xem</span></button>`
             : '';
-          return `<tr><td>${escapeHtml(kt.ngayPhatSinh || '—')}</td><td>${escapeHtml(kt.loai || '—')}</td><td><strong>${money(kt.soTien)}</strong></td><td>${escapeHtml(kt.ghiChu || '—')}${kt.maPhieuGop ? ` <small>(${escapeHtml(kt.maPhieuGop)})</small>` : ''}</td><td><span class="cd-badge ${badgeCls}">${escapeHtml(kt.trangThai || '')}</span></td><td>${escapeHtml(kt.nguoiGui || '—')}</td>${thaoTacTd}</tr>`;
-        }).join('') : `<tr><td colspan="${state.coQuyenGuiUnc ? 7 : 6}" class="cd-empty">Chưa có khoản khấu trừ / phí khác nào trong kỳ.</td></tr>`}</tbody></table></div>
+          const nutSuaXoa = coTheSuaXoa
+            ? `<button type="button" class="cd-ded-action-btn cd-ded-edit-btn" data-edit-deduction="${escapeHtml(kt._id)}" title="Chỉnh sửa"><i class="fa-solid fa-pen-to-square"></i><span>Sửa</span></button><button type="button" class="cd-ded-action-btn cd-ded-delete-btn" data-delete-deduction="${escapeHtml(kt._id)}" title="Xóa"><i class="fa-solid fa-trash-can"></i><span>Xóa</span></button>`
+            : (state.coQuyenGuiUnc && biKhoaSo ? `<span class="cd-muted" title="Đã khóa sổ năm ${namKt}"><i class="fa-solid fa-lock"></i></span>` : '');
+          const thaoTacHtml = (nutXem || nutSuaXoa) ? `<div class="cd-ded-actions">${nutXem}${nutSuaXoa}</div>` : '—';
+          return `<tr><td>${escapeHtml(kt.ngayPhatSinh || '—')}</td><td>${chieuBadge}</td><td>${escapeHtml(kt.loai || '—')}</td><td><strong>${money(kt.soTien)}</strong></td><td>${escapeHtml(kt.ghiChu || '—')}${kt.maPhieuGop ? ` <small>(${escapeHtml(kt.maPhieuGop)})</small>` : ''}</td><td><span class="cd-badge ${badgeCls}">${escapeHtml(kt.trangThai || '')}</span></td><td>${escapeHtml(kt.nguoiGui || '—')}</td><td>${thaoTacHtml}</td></tr>`;
+        }).join('') : '<tr><td colspan="8" class="cd-empty">Chưa có khoản khấu trừ / chi trả HH nào trong kỳ.</td></tr>'}</tbody></table></div>
       </section>`;
   }
 
@@ -1537,6 +1548,8 @@
   function handleDrawerClick(event) {
     const batchUncButton = event.target.closest('[data-open-batch-unc]');
     const deductionButton = event.target.closest('[data-open-deduction]');
+    const refundButton = event.target.closest('[data-open-refund]');
+    const viewDeductionFileButton = event.target.closest('[data-view-deduction-file]');
     const editDeductionButton = event.target.closest('[data-edit-deduction]');
     const deleteDeductionButton = event.target.closest('[data-delete-deduction]');
     const lockBookButton = event.target.closest('[data-open-lock-book]');
@@ -1557,10 +1570,23 @@
       window.UncGopKhach?.openDeductionModal({
         customerName: deductionButton.dataset.customerName || state.customerLabel,
         employeeName: deductionButton.dataset.employeeName || '',
+        defaultDirection: 'giam_no',
         onSuccess: async () => {
           await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
         }
       });
+    } else if (refundButton) {
+      window.UncGopKhach?.openDeductionModal({
+        customerName: refundButton.dataset.customerName || state.customerLabel,
+        employeeName: refundButton.dataset.employeeName || '',
+        defaultDirection: 'chi_tra_khach',
+        suggestedRefund: state.detailRemaining < 0 ? Math.abs(state.detailRemaining) : 0,
+        onSuccess: async () => {
+          await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
+        }
+      });
+    } else if (viewDeductionFileButton) {
+      window.UncGopKhach?.xemTepKhauTru(viewDeductionFileButton.dataset.viewDeductionFile);
     } else if (editDeductionButton) {
       const id = editDeductionButton.dataset.editDeduction;
       const kt = (state.detailDeductions || []).find(item => String(item._id) === String(id));
