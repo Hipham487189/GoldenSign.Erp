@@ -4246,7 +4246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.96</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.97</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4294,14 +4294,14 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       <li class="sidebar-item" id="menu-access" onclick="switchTab('access')"><i class="fa-solid fa-user-shield"></i> <span>Tài Khoản & Phân Quyền</span></li>
       <li class="sidebar-item" id="menu-system-config" onclick="switchTab('system-config')"><i class="fa-solid fa-sliders"></i> <span>Cấu Hình</span></li>
       <li class="sidebar-section-label" role="button" tabindex="0">Tiện Ích</li>
-      <li class="sidebar-item" id="menu-support" onclick="switchTab('support')"><i class="fa-solid fa-life-ring"></i> <span>Hỗ Trợ</span></li>
-      <li class="sidebar-item" id="menu-support-documents" onclick="switchTab('support-documents')"><i class="fa-solid fa-book-open"></i> <span>Tài liệu hỗ trợ</span></li>
+      <li class="sidebar-item" id="menu-support" onclick="switchTab('support')"><i class="fa-solid fa-life-ring"></i> <span>Tài Liệu</span></li>
+      <li class="sidebar-item" id="menu-support-documents" onclick="switchTab('support-documents')"><i class="fa-solid fa-book-open"></i> <span>Hướng Dẫn Hỗ Trợ</span></li>
       <li class="sidebar-item" id="menu-tools" onclick="switchTab('tools')"><i class="fa-solid fa-screwdriver-wrench"></i> <span>Công Cụ</span></li>
     </ul>
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.96</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.97</span></div>
     </div>
   </div>
 
@@ -6831,8 +6831,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         hoso: 'Hồ Sơ',
         access: 'Tài Khoản & Phân Quyền',
         'system-config': 'Cấu Hình Hệ Thống',
-        support: 'Hỗ Trợ',
-        'support-documents': 'Tài liệu hỗ trợ',
+        support: 'Tài Liệu',
+        'support-documents': 'Hướng Dẫn Hỗ Trợ',
         tools: 'Công Cụ'
       };
       const breadcrumb = document.getElementById('breadcrumbCurrent');
@@ -7304,7 +7304,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           await window.SystemConfig.render(mainContainerBox);
         }
       } else if (tab === 'support') {
-        document.getElementById('pageTitle').innerText = 'Hỗ Trợ';
+        document.getElementById('pageTitle').innerText = 'Tài Liệu';
         document.getElementById('monthLabel').innerText = 'Bộ Tài Liệu';
         document.getElementById('countLabel').innerText = 'Tổng Tài Liệu';
         btnAdd.style.display = 'none';
@@ -7337,7 +7337,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           renderSupportManagement();
         }
       } else if (tab === 'support-documents') {
-        document.getElementById('pageTitle').innerText = 'Tài liệu hỗ trợ';
+        document.getElementById('pageTitle').innerText = 'Hướng Dẫn Hỗ Trợ';
         document.getElementById('monthLabel').innerText = 'Tài liệu tham khảo';
         document.getElementById('countLabel').innerText = '';
         btnAdd.style.display = 'none';
@@ -17690,8 +17690,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/expense-rates.js"></script>
   <script src="public/js/cong-no-kl-cu.js"></script>
   <script src="public/js/doi-soat-ncc.js?v=11"></script>
-  <script src="public/js/support-documents.js?v=docs-text-box-1"></script>
-  <script src="public/js/support-hub.js?v=sh-v2-1"></script>
+  <script src="public/js/support-documents.js?v=docs-text-box-2"></script>
+  <script src="public/js/support-hub.js?v=sh-v2-2"></script>
   <script src="public/js/employee-profile.js?v=profile-self-edit-2"></script>
   <script src="public/js/add-order-full-page.js"></script>
   <script src="public/js/ai-agent-chat.js?v=goku-brand-4"></script>

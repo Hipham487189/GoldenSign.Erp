@@ -25,12 +25,22 @@ function areHistoryValuesEqual(field, from, to) {
   return normalizedHistoryValue(field, from) === normalizedHistoryValue(field, to);
 }
 
+function tomTatGiaTriLichSu(value) {
+  const str = String(value ?? '');
+  if (/^data:[^;,]+;base64,/i.test(str.trim()) || (str.length > 4000 && str.includes(';base64,'))) {
+    return '[Tệp đính kèm]';
+  }
+  return str;
+}
+
 function buildOrderHistoryChanges(before, after, ignoredFields = new Set()) {
-  return Object.keys(after).filter(field => !ignoredFields.has(field) && !areHistoryValuesEqual(field, before[field], after[field])).map(field => ({
-    field,
-    from: String(before[field] ?? ''),
-    to: String(after[field] ?? '')
-  }));
+  return Object.keys(after)
+    .filter(field => !ignoredFields.has(field) && after[field] !== '__HAS_ATTACHMENT__' && !areHistoryValuesEqual(field, before[field], after[field]))
+    .map(field => ({
+      field,
+      from: tomTatGiaTriLichSu(before[field]),
+      to: tomTatGiaTriLichSu(after[field])
+    }));
 }
 
 function filterMeaningfulOrderHistoryChanges(changes = []) {

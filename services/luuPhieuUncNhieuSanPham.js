@@ -74,11 +74,11 @@ async function luuPhieuUnc(Order, boLoc, thongTin, nguoiGui = '') {
   try {
     await ghiDon(Order, boLoc, don, { phieuUnc: danhSach });
   } catch (loi) {
-    if (phieu.tep?.maTep && loi.statusCode === 409) {
-      try { await xoaTepUnc(Order, phieu.tep.maTep); }
+    if ((phieu.tep?.thamChieu || phieu.tep?.maTep) && loi.statusCode === 409) {
+      try { await xoaTepUnc(Order, phieu.tep); }
       catch (loiXoa) { console.error('Không thể dọn tệp UNC sau lỗi lưu phiếu:', loiXoa.message); }
-    } else if (phieu.tep?.maTep) {
-      console.error('Chưa xác định kết quả lưu phiếu UNC; giữ tệp để đối chiếu:', String(phieu.tep.maTep));
+    } else if (phieu.tep?.thamChieu || phieu.tep?.maTep) {
+      console.error('Chưa xác định kết quả lưu phiếu UNC; giữ tệp để đối chiếu:', String(phieu.tep.thamChieu || phieu.tep.maTep));
     }
     throw loi;
   }
@@ -125,7 +125,8 @@ async function suaPhieuUnc(Order, boLoc, maPhieu, thongTin, nguoiGui = '') {
     lyDoTuChoi: '',
     nguoiDuyet: ''
   };
-  if (phieuMoi.tep?.duLieu) phieuMoi.tep = await luuTepUnc(Order, phieuMoi.tep);
+  const daLuuTepMoi = Boolean(phieuMoi.tep?.duLieu);
+  if (daLuuTepMoi) phieuMoi.tep = await luuTepUnc(Order, phieuMoi.tep);
   const danhSach = don.phieuUnc.map((item, index) => index === viTri ? phieuMoi : item);
   let chiTietSanPham = don.chiTietSanPham;
   let capNhat = { phieuUnc: danhSach };
@@ -151,11 +152,21 @@ async function suaPhieuUnc(Order, boLoc, maPhieu, thongTin, nguoiGui = '') {
   try {
     await ghiDon(Order, boLoc, don, capNhat);
   } catch (loi) {
-    if (phieuMoi.tep?.maTep && loi.statusCode === 409) {
-      try { await xoaTepUnc(Order, phieuMoi.tep.maTep); }
+    if (daLuuTepMoi && (phieuMoi.tep?.thamChieu || phieuMoi.tep?.maTep) && loi.statusCode === 409) {
+      try { await xoaTepUnc(Order, phieuMoi.tep); }
       catch (loiXoa) { console.error('Không thể dọn tệp UNC sau lỗi sửa phiếu:', loiXoa.message); }
     }
     throw loi;
+  }
+  if (daLuuTepMoi && phieuCu.tep) {
+    const refCu = phieuCu.tep.thamChieu || '';
+    const refMoi = phieuMoi.tep?.thamChieu || '';
+    if (refCu && refCu !== refMoi) {
+      const conDung = await Order.exists({ $or: [{ 'Ảnh UNC': refCu }, { 'phieuUnc.tep.thamChieu': refCu }] });
+      if (!conDung) xoaTepUnc(Order, phieuCu.tep).catch(() => {});
+    } else if (phieuCu.tep.maTep && String(phieuCu.tep.maTep) !== String(phieuMoi.tep?.maTep || '')) {
+      xoaTepUnc(Order, phieuCu.tep).catch(() => {});
+    }
   }
   const { tep, ...ketQua } = phieuMoi;
   return { ...ketQua, coTep: Boolean(tep), before: { ...phieuCu, tep: undefined }, daHoanTac: phieuCu.trangThai === 'Đã Duyệt' };

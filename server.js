@@ -78,12 +78,23 @@ const { dieuKienDonCoSanPhamKichHoat, taoCacBuocDongNcc } = require('./services/
 const { ngayHienTaiVietNam } = require('./services/ngayThongKe');
 const { batLichDongBoLenGoogleSheet, dongBoTatCaLenGoogleSheet, layTrangThaiDongBoLenSheet } = require('./services/dongBoLenGoogleSheet');
 const { ghiSauCapNhat } = require('./services/nhatKyCongCu');
-const { luuTepNang, docTepNang, laThamChieuTep } = require('./services/fileStorageService');
+const { luuTepNang, docTepNang, xoaTepNang, laThamChieuTep } = require('./services/fileStorageService');
 const { truTokenChoDon, hoanTokenDon, dongTokenChoDon } = require('./services/tokenKho');
 const { chuanHoaMaGiaoDich, tinhMaBamTepDataUrl, timPhieuUncTrung, kiemTraTrungUncTruocKhiLuu } = require('./services/kiemTraTrungUnc');
 const { tinhPhanBoChuyenNcc, tachMaPhieuGoc, taoDieuKienDaChuyenNcc } = require('./services/chuyenUncNcc');
 
 const TRUONG_TEP_DON_HANG = ['Hợp Đồng / GDK', 'Xác Nhận/ BBBG', 'GPKD', 'CCCD', 'File tong', 'FILE ĐÍNH KÈM'];
+
+async function xoaTepUncNeuKhongConDung(ref) {
+  if (!laThamChieuTep(ref)) return;
+  const [conDon, conGop] = await Promise.all([
+    DonHang.exists({ $or: [{ 'Ảnh UNC': ref }, { 'phieuUnc.tep.thamChieu': ref }] }),
+    PhieuUncGop.exists({ 'tep.thamChieu': ref })
+  ]);
+  if (!conDon && !conGop) {
+    await xoaTepNang(ref);
+  }
+}
 
 async function nenVaLuuCacTepDonHang(data, maDonHint = '') {
   if (!data || typeof data !== 'object') return;
@@ -3738,6 +3749,9 @@ app.patch('/api/orders/unc/:id', requireAuth, async (req, res) => {
     }
 
     const updatedOrder = await DonHang.findOneAndUpdate(filter, { $set: update }, { new: true });
+    if (coTepMoi && order['Ảnh UNC'] && order['Ảnh UNC'] !== update['Ảnh UNC']) {
+      xoaTepUncNeuKhongConDung(order['Ảnh UNC']).catch(() => {});
+    }
     const lyDoGoc = daDuyet ? 'Admin sửa phiếu UNC đã duyệt và hoàn tác khoản thanh toán cũ' : isAdmin ? 'Admin gửi/cập nhật phiếu UNC' : laNhapLieu ? 'Nhập liệu gửi/cập nhật phiếu UNC' : 'Nhân viên cập nhật phiếu UNC';
     const lyDoLichSu = canhBaoTrungUnc?.coTrung ? `${lyDoGoc} (Xác nhận trùng: ${canhBaoTrungUnc.lyDoXacNhan})` : lyDoGoc;
     await writeOrderAudit(order._id, req, 'UPDATE', [
@@ -3791,6 +3805,9 @@ app.delete('/api/orders/unc/:id', requireAuth, async (req, res) => {
         'Ghi Chú Từ Chối UNC': ''
       }
     });
+    if (order['Ảnh UNC']) {
+      xoaTepUncNeuKhongConDung(order['Ảnh UNC']).catch(() => {});
+    }
     await writeOrderAudit(order._id, req, 'UPDATE', [{ field: 'UNC', from: 'Có phiếu UNC', to: 'Đã xóa phiếu UNC' }], laNhapLieu ? 'Nhập liệu xóa phiếu UNC' : 'Nhân viên xóa phiếu UNC');
     res.json({ success: true, message: 'Đã xóa phiếu UNC.' });
   } catch (error) {
@@ -4860,6 +4877,11 @@ app.put('/api/orders/update/:id', requireAuth, requirePermission('manage_orders'
         ] }, updateOperation, { new: true })
       : await DonHang.findByIdAndUpdate(req.params.id, updateOperation, { new: true });
     if (!updatedOrder) return res.status(409).json({ success: false, message: 'Đơn hàng đã thay đổi. Vui lòng tải lại và thử lại.' });
+    for (const field of TRUONG_TEP_DON_HANG) {
+      if (laThamChieuTep(existingOrder[field]) && Object.prototype.hasOwnProperty.call(updateData, field) && updateData[field] !== existingOrder[field]) {
+        xoaTepNang(existingOrder[field]).catch(() => {});
+      }
+    }
     if (historyEntry && ghiLichSuSauKhiLuu) {
       try { await OrderHistory.create(historyEntry); }
       catch (loi) {
@@ -5464,6 +5486,10 @@ app.post('/api/invoice/sync-statuses', requireAuth, requirePermission('view_orde
           const updateOp = { $set: update };
           if (Object.keys(unsetFields).length) updateOp.$unset = unsetFields;
           await DonHang.updateOne({ _id: new mongoose.Types.ObjectId(orderId) }, updateOp);
+          const oldPdfRef = order['SmartSign PDF FileRef'];
+          if (oldPdfRef && ((extraPdfSet['SmartSign PDF FileRef'] && extraPdfSet['SmartSign PDF FileRef'] !== oldPdfRef) || Object.prototype.hasOwnProperty.call(unsetFields, 'SmartSign PDF FileRef'))) {
+            xoaTepNang(oldPdfRef).catch(() => {});
+          }
           return { orderId, status: 'success', statusCode, label, mbMat, pdfAvailable, pdfSource, pdfTthDon, pdfUpdated };
         } catch (error) {
           return { orderId, status: 'error', message: `Không kiểm tra được SmartSign${error.response?.status ? ` (HTTP ${error.response.status})` : ''}.` };
@@ -5487,7 +5513,7 @@ app.post('/api/invoice/pdf-draft', requireAuth, requirePermission('view_orders')
     const accessUser = await getAccessUser(req);
     if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
     const order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }] })
-      .select({ _id: 1, 'SmartSign MBMat': 1, 'SmartSign TTHDon': 1, 'Trạng Thái Hóa Đơn': 1, 'SmartSign PDF Source': 1 })
+      .select({ _id: 1, 'SmartSign MBMat': 1, 'SmartSign TTHDon': 1, 'Trạng Thái Hóa Đơn': 1, 'SmartSign PDF Source': 1, 'SmartSign PDF FileRef': 1 })
       .lean();
     if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
     if (String(order['SmartSign MBMat'] || '') !== String(invoicePayload.TTChung.MBMat)) return res.status(409).json({ success: false, message: 'Mã hóa đơn không khớp với đơn hàng.' });
@@ -5526,6 +5552,9 @@ app.post('/api/invoice/pdf-draft', requireAuth, requirePermission('view_orders')
           } : {})
         }
       });
+      if (pdfFileRef && order['SmartSign PDF FileRef'] && order['SmartSign PDF FileRef'] !== pdfFileRef) {
+        xoaTepNang(order['SmartSign PDF FileRef']).catch(() => {});
+      }
     }
     res.set('Cache-Control', 'no-store');
     res.set('Content-Type', pdfResponse.headers['content-type'] || 'application/pdf');
@@ -5659,6 +5688,9 @@ app.get('/api/invoice/pdf', requireAuth, requirePermission('view_orders'), async
           } : {})
         }
       });
+      if (shouldSavePdf && pdfFileRef && order['SmartSign PDF FileRef'] && order['SmartSign PDF FileRef'] !== pdfFileRef) {
+        xoaTepNang(order['SmartSign PDF FileRef']).catch(() => {});
+      }
     }
     res.set('Content-Type', pdfResponse.headers['content-type'] || 'application/pdf');
     res.set('X-SmartSign-PDF-Source', pdfSource);

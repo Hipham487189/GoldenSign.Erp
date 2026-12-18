@@ -333,7 +333,7 @@
           <div class="sh-brand">
             <div class="sh-brand-badge"><i class="fa-solid fa-layer-group"></i></div>
             <div>
-              <h2 class="sh-brand-title">DATAGS Hỗ Trợ</h2>
+              <h2 class="sh-brand-title">DATAGS Tài Liệu</h2>
               <p class="sh-brand-sub">Kho tài liệu &amp; gửi nhanh cho khách</p>
             </div>
           </div>

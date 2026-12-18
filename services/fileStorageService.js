@@ -194,6 +194,27 @@ async function docTepNang(ref) {
   };
 }
 
+async function xoaTepNang(ref) {
+  const meta = phanTichThamChieu(String(ref || '').trim());
+  if (!meta) return false;
+  try {
+    if (meta.storage === 'gdrive') {
+      await googleDriveStorage.deleteFileFromDrive(meta.id);
+      return true;
+    }
+    if (meta.storage === 'gridfs') {
+      if (!mongoose.Types.ObjectId.isValid(meta.id)) return false;
+      await layGridFsBucket().delete(new mongoose.Types.ObjectId(meta.id));
+      return true;
+    }
+    return false;
+  } catch (error) {
+    if (/file\s*not\s*found|not\s*found/i.test(String(error?.message || ''))) return false;
+    console.warn('Không thể xóa tệp nặng cũ:', error.message);
+    return false;
+  }
+}
+
 module.exports = {
   laThamChieuTep,
   parseDataUrl,
@@ -201,5 +222,6 @@ module.exports = {
   giaiNenBuffer,
   phanTichThamChieu,
   luuTepNang,
-  docTepNang
+  docTepNang,
+  xoaTepNang
 };

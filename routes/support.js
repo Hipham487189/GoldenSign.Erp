@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const SupportFolder = require('../models/SupportFolder');
 const SupportFile = require('../models/SupportFile');
 const { requirePermission, JWT_SECRET } = require('../middleware/auth');
+const { luuTepNang, docTepNang, xoaTepNang, laThamChieuTep } = require('../services/fileStorageService');
 
 const router = express.Router();
 
@@ -59,6 +60,21 @@ function tachDataUrl(fileData) {
     base64: match[2],
     buffer: Buffer.from(match[2], 'base64')
   };
+}
+
+async function docDuLieuTepHoTro(fileData) {
+  if (laThamChieuTep(fileData)) {
+    const tep = await docTepNang(fileData);
+    if (!tep?.buffer) return null;
+    return {
+      mimeType: tep.mimeType || 'application/octet-stream',
+      buffer: tep.buffer,
+      base64: tep.buffer.toString('base64'),
+      dataUrl: tep.dataUrl
+    };
+  }
+  const parsed = tachDataUrl(fileData);
+  return parsed ? { ...parsed, dataUrl: fileData } : null;
 }
 
 function dinhDangTenTepAnToan(name) {
@@ -293,6 +309,11 @@ router.get('/files/:id', requirePermission('support:download'), async (req, res)
   try {
     const file = await SupportFile.findById(req.params.id).lean();
     if (!file) return res.status(404).json({ success: false, message: 'Không tìm thấy tệp.' });
+    if (laThamChieuTep(file.fileData)) {
+      const tep = await docTepNang(file.fileData);
+      if (!tep?.dataUrl) return res.status(404).json({ success: false, message: 'Không tìm thấy dữ liệu tệp.' });
+      file.fileData = tep.dataUrl;
+    }
     res.json({ success: true, data: file });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -300,6 +321,7 @@ router.get('/files/:id', requirePermission('support:download'), async (req, res)
 });
 
 router.post('/files', requirePermission('support:create'), async (req, res) => {
+  let storedRef = '';
   try {
     const name = String(req.body.name || '').trim();
     const fileData = String(req.body.fileData || '');
@@ -311,13 +333,20 @@ router.post('/files', requirePermission('support:create'), async (req, res) => {
     if (BLOCKED_UPLOAD_MIMES.has(dataMime) || BLOCKED_UPLOAD_MIMES.has(bodyMime) || /\.(html?|xhtml|svg|m?js)$/i.test(name)) {
       return res.status(400).json({ success: false, message: 'Loại tệp này không được phép tải lên vì lý do bảo mật.' });
     }
+    const resolvedMime = bodyMime || dataMime || 'application/octet-stream';
+    storedRef = await luuTepNang({
+      dataUrl: fileData,
+      mimeType: resolvedMime,
+      fileName: name,
+      prefix: 'support'
+    });
     const folderId = req.body.folderId && req.body.folderId !== 'none' && req.body.folderId !== 'all' ? req.body.folderId : null;
     const file = await SupportFile.create({
       folderId,
       name,
-      mimeType: bodyMime || dataMime || 'application/octet-stream',
+      mimeType: resolvedMime,
       size: Number(req.body.size || 0),
-      fileData,
+      fileData: storedRef,
       description: String(req.body.description || '').trim(),
       uploadedBy: req.auth?.username || ''
     });
@@ -325,6 +354,7 @@ router.post('/files', requirePermission('support:create'), async (req, res) => {
     delete meta.fileData;
     res.status(201).json({ success: true, data: meta });
   } catch (error) {
+    if (storedRef) xoaTepNang(storedRef).catch(() => {});
     res.status(400).json({ success: false, message: error.message });
   }
 });
@@ -390,6 +420,9 @@ router.delete('/files/:id', requirePermission('support:delete'), async (req, res
   try {
     const file = await SupportFile.findByIdAndDelete(req.params.id);
     if (!file) return res.status(404).json({ success: false, message: 'Không tìm thấy tệp.' });
+    if (laThamChieuTep(file.fileData)) {
+      xoaTepNang(file.fileData).catch(() => {});
+    }
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -471,7 +504,7 @@ router.post('/send-email', requirePermission('support:download'), async (req, re
     const linkItems = [];
 
     for (const file of files) {
-      const parsed = tachDataUrl(file.fileData);
+      const parsed = await docDuLieuTepHoTro(file.fileData);
       if (!parsed) {
         return res.status(400).json({ success: false, message: `Tệp "${file.name}" có định dạng dữ liệu không hợp lệ.` });
       }
@@ -561,7 +594,7 @@ async function taiTepCongKhai(req, res) {
     const file = await SupportFile.findById(fileId).lean();
     if (!file) return res.status(404).send('Không tìm thấy tài liệu.');
 
-    const parsed = tachDataUrl(file.fileData);
+    const parsed = await docDuLieuTepHoTro(file.fileData);
     if (!parsed) return res.status(500).send('Dữ liệu tài liệu không hợp lệ.');
 
     const safeName = dinhDangTenTepAnToan(file.name);

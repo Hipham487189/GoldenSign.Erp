@@ -107,7 +107,7 @@
         <footer class="tl-hub-header">
           <div class="tl-hub-brand">
             <span class="tl-hub-logo"><i class="fa-solid fa-book-open"></i></span>
-            <span><strong>Tài liệu hỗ trợ</strong><small>GoldenSign ERP</small></span>
+            <span><strong>Hướng Dẫn Hỗ Trợ</strong><small>GoldenSign ERP</small></span>
           </div>
           <form class="support-documents-search" onsubmit="event.preventDefault();SupportDocuments.search()">
             <i class="fa-solid fa-magnifying-glass"></i>

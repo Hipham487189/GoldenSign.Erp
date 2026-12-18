@@ -4,6 +4,7 @@ const KenhChat = require('../models/KenhChat');
 const User = require('../models/User');
 const { randomUUID } = require('crypto');
 const { markUserOnline, markUserTyping, getTypingUsers } = require('../services/chatPresence');
+const { luuTepNang, docTepNang, xoaTepNang, laThamChieuTep } = require('../services/fileStorageService');
 
 const router = express.Router();
 const GENERAL_CHANNEL = 'datags-group';
@@ -75,13 +76,19 @@ router.get('/:id/attachment', async (req, res) => {
     if (!message) return res.status(404).json({ success: false, message: 'Không tìm thấy tin nhắn' });
     if (!await duocTruyCapKenh(username, message.maKenh || GENERAL_CHANNEL)) return res.status(403).json({ success: false, message: 'Bạn không có quyền tải tệp đính kèm này' });
     if (!message.attachmentData) return res.status(404).json({ success: false, message: 'Tin nhắn không có tệp đính kèm' });
+    let attachmentData = message.attachmentData;
+    if (laThamChieuTep(attachmentData)) {
+      const tep = await docTepNang(attachmentData);
+      if (!tep?.dataUrl) return res.status(404).json({ success: false, message: 'Không tìm thấy dữ liệu tệp đính kèm' });
+      attachmentData = tep.dataUrl;
+    }
     res.json({
       success: true,
       data: {
         attachmentName: message.attachmentName || 'tep-dinh-kem',
         attachmentType: message.attachmentType || '',
         attachmentSize: message.attachmentSize || 0,
-        attachmentData: message.attachmentData
+        attachmentData
       }
     });
   } catch (error) {
@@ -225,17 +232,32 @@ router.post('/create', async (req, res) => {
     if (text.length > 2000) return res.status(400).json({ success: false, message: 'Tin nhắn không được vượt quá 2.000 ký tự' });
     if (attachmentData && (!Number.isFinite(attachmentSize) || attachmentSize <= 0 || attachmentSize > 5 * 1024 * 1024)) return res.status(400).json({ success: false, message: 'Tệp đính kèm phải có kích thước từ 1 byte đến 5MB' });
     if (attachmentData && !/^data:[^;]+;base64,/.test(attachmentData)) return res.status(400).json({ success: false, message: 'Định dạng tệp đính kèm không hợp lệ' });
-    const message = await ChatMessage.create({
-      senderUsername: req.auth.username || 'Thành viên',
-      maKenh,
-      text,
-      attachmentName,
-      attachmentSize,
-      attachmentType,
-      attachmentData,
-      traLoi: replyTo,
-      nguonNghiepVu
-    });
+    let storedAttachment = attachmentData;
+    if (attachmentData && attachmentData.startsWith('data:')) {
+      storedAttachment = await luuTepNang({
+        dataUrl: attachmentData,
+        mimeType: attachmentType,
+        fileName: attachmentName || 'chat-file',
+        prefix: 'chat'
+      });
+    }
+    let message;
+    try {
+      message = await ChatMessage.create({
+        senderUsername: req.auth.username || 'Thành viên',
+        maKenh,
+        text,
+        attachmentName,
+        attachmentSize,
+        attachmentType,
+        attachmentData: storedAttachment,
+        traLoi: replyTo,
+        nguonNghiepVu
+      });
+    } catch (createErr) {
+      if (laThamChieuTep(storedAttachment)) xoaTepNang(storedAttachment).catch(() => {});
+      throw createErr;
+    }
     const messageObj = message.toObject();
     delete messageObj.attachmentData;
     messageObj.coTepDinhKem = Boolean(messageObj.attachmentSize > 0 || messageObj.attachmentName);
@@ -307,6 +329,9 @@ router.delete('/:id', async (req, res) => {
   try {
     const message = await ChatMessage.findOneAndDelete({ _id: req.params.id, senderUsername: req.auth.username });
     if (!message) return res.status(404).json({ success: false, message: 'Không tìm thấy tin nhắn của bạn' });
+    if (laThamChieuTep(message.attachmentData)) {
+      xoaTepNang(message.attachmentData).catch(() => {});
+    }
     res.json({ success: true });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });

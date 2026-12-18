@@ -130,7 +130,7 @@ const RESOURCES = {
   },
   notifications: { label: 'Thông báo', actions: ACTIONS, scopeKey: 'notifications' },
   tasks: { label: 'Ghi chú công việc', actions: ACTIONS, scopeKey: 'tasks' },
-  support: { label: 'Hỗ trợ', actions: ACTIONS, scopeKey: 'support' },
+  support: { label: 'Tài Liệu', actions: ACTIONS, scopeKey: 'support' },
   chat: { label: 'Trò chuyện', actions: ACTIONS, scopeKey: 'chat' },
   profiles: { label: 'Hồ sơ', actions: ACTIONS, scopeKey: 'profiles' },
   audit: { label: 'Nhật ký', actions: ['view', 'export'], scopeKey: 'audit' },

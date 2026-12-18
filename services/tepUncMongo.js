@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
-const { luuTepNang, docTepNang, laThamChieuTep } = require('./fileStorageService');
+const { luuTepNang, docTepNang, xoaTepNang, laThamChieuTep } = require('./fileStorageService');
 
 function khoTep(Order) {
   if (!Order.db?.db) throw new Error('MongoDB chưa kết nối, không thể lưu tệp UNC.');
@@ -20,9 +20,23 @@ async function luuTepUnc(Order, tep) {
   return { ten: tep.ten, thamChieu, loai: khop[1] };
 }
 
-async function xoaTepUnc(Order, maTep) {
-  if (!maTep) return;
-  await khoTep(Order).delete(maTep);
+async function xoaTepUnc(Order, tepHoacMaTep) {
+  if (!tepHoacMaTep) return;
+  if (typeof tepHoacMaTep === 'string' && laThamChieuTep(tepHoacMaTep)) {
+    await xoaTepNang(tepHoacMaTep);
+    return;
+  }
+  if (typeof tepHoacMaTep === 'object' && !tepHoacMaTep._bsontype) {
+    if (laThamChieuTep(tepHoacMaTep.thamChieu)) {
+      await xoaTepNang(tepHoacMaTep.thamChieu);
+      return;
+    }
+    if (tepHoacMaTep.maTep) {
+      await khoTep(Order).delete(tepHoacMaTep.maTep);
+    }
+    return;
+  }
+  await khoTep(Order).delete(tepHoacMaTep);
 }
 
 async function docTepUnc(Order, tep) {

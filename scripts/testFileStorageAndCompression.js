@@ -27,6 +27,9 @@ async function runTests() {
       const item = driveFiles.get(fileId);
       if (!item) throw new Error('Không tìm thấy tệp trên Drive');
       return item.buffer;
+    },
+    deleteFileFromDrive: async (fileId) => {
+      driveFiles.delete(fileId);
     }
   };
 
@@ -59,6 +62,7 @@ async function runTests() {
       return Readable.from([item.buffer]);
     }
     async delete(id) {
+      if (!gridFsStore.has(String(id))) throw new Error('File not found');
       gridFsStore.delete(String(id));
     }
   }
@@ -135,7 +139,16 @@ async function runTests() {
   assert.equal(legacyRead.dataUrl, pdfDataUrl);
   assert.deepEqual(legacyRead.buffer, rawPdfContent);
 
-  console.log('Đạt: nén gzip PDF/ảnh, lưu Google Drive, fallback GridFS và tương thích dữ liệu cũ.');
+  // 5. Kiểm thử xoaTepNang cho cả Google Drive và GridFS, bỏ qua nếu đã xóa hoặc không hợp lệ
+  assert.equal(await storage.xoaTepNang(gdriveRef), true);
+  assert.equal(driveFiles.has('drive_1'), false);
+  assert.equal(await storage.xoaTepNang(gridRef1), true);
+  const gridId1 = storage.phanTichThamChieu(gridRef1).id;
+  assert.equal(gridFsStore.has(gridId1), false);
+  assert.equal(await storage.xoaTepNang(gridRef1), false);
+  assert.equal(await storage.xoaTepNang('data:image/png;base64,AAA'), false);
+
+  console.log('Đạt: nén gzip PDF/ảnh, lưu Google Drive, fallback GridFS, xóa tệp cũ và tương thích dữ liệu cũ.');
 }
 
 runTests().catch(err => {

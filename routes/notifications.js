@@ -4,6 +4,7 @@ const Notification = require('../models/Notification');
 const DangKyThongBaoDay = require('../models/DangKyThongBaoDay');
 const { requirePermission } = require('../middleware/auth');
 const { coCauHinhDay, layKhoaCongKhai, guiThongBaoMoiChoTatCa } = require('../services/thongBaoDay');
+const { luuTepNang, docTepNang, xoaTepNang, laThamChieuTep } = require('../services/fileStorageService');
 
 const router = express.Router();
 const PUSH_ALLOWED_HOSTS = new Set(['fcm.googleapis.com', 'android.googleapis.com', 'web.push.apple.com']);
@@ -129,10 +130,33 @@ router.get('/', requirePermission('view_notifications'), async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 });
-router.get('/detail/:id', requirePermission('view_notifications'), async (req, res) => { try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã thông báo không hợp lệ.' }); const data = await Notification.findById(req.params.id).lean(); if (!data) return res.status(404).json({ success: false, message: 'Not found' }); res.json({ success: true, data }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
-router.post('/create', requirePermission('manage_notifications'), async (req, res) => {
+router.get('/detail/:id', requirePermission('view_notifications'), async (req, res) => {
   try {
-    const doc = await Notification.create(locDuLieuThongBao(req.body));
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã thông báo không hợp lệ.' });
+    const data = await Notification.findById(req.params.id).lean();
+    if (!data) return res.status(404).json({ success: false, message: 'Not found' });
+    if (laThamChieuTep(data.attachmentData)) {
+      const tep = await docTepNang(data.attachmentData);
+      if (tep?.dataUrl) data.attachmentData = tep.dataUrl;
+    }
+    res.json({ success: true, data });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+router.post('/create', requirePermission('manage_notifications'), async (req, res) => {
+  let storedRef = '';
+  try {
+    const payload = locDuLieuThongBao(req.body);
+    if (payload.attachmentData && payload.attachmentData.startsWith('data:')) {
+      storedRef = await luuTepNang({
+        dataUrl: payload.attachmentData,
+        fileName: payload.attachmentName || 'thong-bao',
+        prefix: 'notification'
+      });
+      payload.attachmentData = storedRef;
+    }
+    const doc = await Notification.create(payload);
     if (doc.isPublished !== false) {
       guiThongBaoMoiChoTatCa(doc).catch(err => console.error('Lỗi gửi push thông báo:', err.message));
     }
@@ -141,24 +165,54 @@ router.post('/create', requirePermission('manage_notifications'), async (req, re
     delete o.attachmentData;
     res.status(201).json({ success: true, data: o });
   } catch (error) {
+    if (storedRef) xoaTepNang(storedRef).catch(() => {});
     res.status(400).json({ success: false, message: error.message });
   }
 });
 router.put('/update/:id', requirePermission('manage_notifications'), async (req, res) => {
+  let storedRef = '';
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã thông báo không hợp lệ.' });
-    const truoc = await Notification.findById(req.params.id).select('isPublished').lean();
+    const truoc = await Notification.findById(req.params.id).select('isPublished attachmentData').lean();
     const updates = locDuLieuThongBao(req.body);
+    if (updates.attachmentData === '__HAS_ATTACHMENT__') {
+      delete updates.attachmentData;
+    } else if (updates.attachmentData && updates.attachmentData.startsWith('data:')) {
+      storedRef = await luuTepNang({
+        dataUrl: updates.attachmentData,
+        fileName: updates.attachmentName || 'thong-bao',
+        prefix: 'notification'
+      });
+      updates.attachmentData = storedRef;
+    }
     const data = await Notification.findByIdAndUpdate(req.params.id, { $set: updates }, { new: true, runValidators: true, select: '-content -attachmentData', lean: true });
-    if (!data) return res.status(404).json({ success: false, message: 'Không tìm thấy thông báo' });
+    if (!data) {
+      if (storedRef) xoaTepNang(storedRef).catch(() => {});
+      return res.status(404).json({ success: false, message: 'Không tìm thấy thông báo' });
+    }
+    if (laThamChieuTep(truoc?.attachmentData) && Object.prototype.hasOwnProperty.call(updates, 'attachmentData') && updates.attachmentData !== truoc.attachmentData) {
+      xoaTepNang(truoc.attachmentData).catch(() => {});
+    }
     if (truoc && truoc.isPublished === false && data.isPublished === true) {
       guiThongBaoMoiChoTatCa(data).catch(err => console.error('Lỗi gửi push thông báo:', err.message));
     }
     res.json({ success: true, data });
   } catch (error) {
+    if (storedRef) xoaTepNang(storedRef).catch(() => {});
     res.status(400).json({ success: false, message: error.message });
   }
 });
-router.delete('/delete/:id', requirePermission('manage_notifications'), async (req, res) => { try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã thông báo không hợp lệ.' }); await Notification.findByIdAndDelete(req.params.id); res.json({ success: true }); } catch (error) { res.status(500).json({ success: false, message: error.message }); } });
+router.delete('/delete/:id', requirePermission('manage_notifications'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Mã thông báo không hợp lệ.' });
+    const deleted = await Notification.findByIdAndDelete(req.params.id);
+    if (laThamChieuTep(deleted?.attachmentData)) {
+      xoaTepNang(deleted.attachmentData).catch(() => {});
+    }
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
 
 module.exports = router;
