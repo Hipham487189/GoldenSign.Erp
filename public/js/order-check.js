@@ -1,6 +1,16 @@
 // Nút "Kiểm Tra": đơn chưa kích hoạt và đơn đã kích hoạt nhưng chưa thanh toán, có sửa nhanh.
 (function () {
   const state = { type: 'inactive', items: [], total: 0 };
+  const quickNotesState = {
+    ky: '',
+    trangThai: 'all',
+    q: '',
+    page: 1,
+    limit: 50,
+    reqSeq: 0,
+    debounceTimer: null,
+    suggestTimer: null
+  };
   const moneyNumber = value => {
     if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
     const number = Number(String(value ?? '').replace(/[^0-9-]/g, ''));
@@ -152,7 +162,12 @@
     selected.clear();
     run();
   };
-  window.closeOrderCheck = () => el('orderCheckModal')?.remove();
+  window.closeOrderCheck = () => {
+    document.getElementById('ocQnSuggestPortal')?.remove();
+    document.getElementById('ocQnKtdvPickerModal')?.remove();
+    el('orderCheckModal')?.remove();
+  };
+  window.refreshOrderCheck = () => { if (el('orderCheckModal') && state.type !== 'notes') run(); };
 
   function syncSupplierOptions(suppliers) {
     const select = el('ocSupplier');
@@ -190,52 +205,791 @@
     } catch (error) { body.innerHTML = `<div class="order-check-empty">Lỗi: ${esc(error.message)}</div>`; }
   }
 
+  function kyMacDinhGhiChu() {
+    const now = new Date();
+    const yRaw = el('ocYear')?.value;
+    const mRaw = el('ocMonth')?.value;
+    const y = yRaw && yRaw !== 'ALL' ? Number(yRaw) : now.getFullYear();
+    const m = mRaw && mRaw !== 'ALL' ? Number(mRaw) : (now.getMonth() + 1);
+    return `${y}-${String(m).padStart(2, '0')}`;
+  }
+
+  function dinhDangKy(ky) {
+    const [nam, thang] = String(ky || '').split('-');
+    return nam && thang ? `Tháng ${Number(thang)}/${nam}` : '';
+  }
+
+  function nhanNguonGhiChu(nguon) {
+    if (nguon === 'ktdv_thang') return 'KTDV tháng';
+    if (nguon === 'sao_chep') return 'Copy tháng trước';
+    return 'Thủ công';
+  }
+
+  const TRANG_THAI_GHI_CHU = [
+    { val: 'chua_check', label: 'Chưa check' },
+    { val: 'da_check', label: 'Đã Check' },
+    { val: 'bao_thanh_toan', label: 'Báo Thanh Toán' },
+    { val: 'da_thanh_toan', label: 'Đã Thanh Toán' }
+  ];
+
+  function chuanHoaTrangThaiGhiChu(item) {
+    const valid = ['chua_check', 'da_check', 'bao_thanh_toan', 'da_thanh_toan'];
+    if (valid.includes(item?.trangThai)) return item.trangThai;
+    return item?.daKiemTra === true ? 'da_thanh_toan' : 'chua_check';
+  }
+
+  function nhanTrangThaiGhiChu(trangThai) {
+    return TRANG_THAI_GHI_CHU.find(t => t.val === trangThai)?.label || 'Chưa check';
+  }
+
+  async function goiApiGhiChu(url, options = {}) {
+    const response = await fetch(url, {
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || 'Thao tác thất bại.');
+    return result.data;
+  }
+
   async function renderQuickNotes() {
     document.querySelector('.order-check-bar').hidden = true;
     el('ocBulk').hidden = true;
     el('ocSummary').textContent = '';
+    if (!quickNotesState.ky) quickNotesState.ky = kyMacDinhGhiChu();
+
     const body = el('ocBody');
-    body.innerHTML = '<div class="order-check-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải ghi chú...</div>';
-    try {
-      const response = await fetch(`${API_URL}/check-notes`);
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tải ghi chú.');
-      const items = result.data;
-      body.innerHTML = `<div class="oc-quick-notes"><div class="oc-quick-notes-head"><div><h3>Bảng ghi chú mục tiêu</h3><p>Sửa trực tiếp như Excel: tên người, nợ bao nhiêu và đang xử lý tới đâu.</p></div><button type="button" class="btn btn-primary oc-note-add"><i class="fa-solid fa-plus"></i> Thêm hàng</button></div><div class="oc-quick-note-sheet"><table><thead><tr><th class="oc-note-index">STT</th><th>Tên người / Nhóm</th><th>Mục tiêu · Nợ · Tiến độ</th><th>Cập nhật</th><th>Thao tác</th></tr></thead><tbody>${items.map((item, index) => `<tr class="oc-quick-note-row"><td class="oc-note-index">${index + 1}</td><td><input class="form-input oc-quick-note-name" value="${esc(item.ten)}" readonly aria-label="Tên người"></td><td><textarea class="form-input oc-quick-note-input" maxlength="2000" placeholder="Ví dụ: Nợ 500.000 - đang thu hồi..." data-ten="${esc(item.ten)}">${esc(item.noiDung)}</textarea></td><td><strong>${esc(item.capNhatBoi || '--')}</strong><small>${item.updatedAt ? esc(new Date(item.updatedAt).toLocaleString('vi-VN')) : '--'}</small></td><td><button type="button" class="btn btn-success oc-quick-note-save"><i class="fa-solid fa-floppy-disk"></i> Lưu</button></td></tr>`).join('')}${items.length ? '' : '<tr><td colspan="5" class="oc-quick-note-empty">Chưa có dòng ghi chú. Bấm “Thêm hàng” để bắt đầu.</td></tr>'}</tbody></table></div></div>`;
-      body.querySelector('.oc-note-add').addEventListener('click', async () => {
-        if (body.querySelector('.oc-quick-note-new')) return body.querySelector('.oc-quick-note-new input')?.focus();
-        const tbody = body.querySelector('.oc-quick-note-sheet tbody');
-        tbody.querySelector('.oc-quick-note-empty')?.closest('tr')?.remove();
-        tbody.insertAdjacentHTML('beforeend', `<tr class="oc-quick-note-row oc-quick-note-new"><td class="oc-note-index">${tbody.children.length + 1}</td><td><input class="form-input oc-quick-note-name" maxlength="120" placeholder="Ví dụ: Anh Thành..." aria-label="Tên người"></td><td><textarea class="form-input oc-quick-note-input" maxlength="2000" placeholder="Ví dụ: Nợ bao nhiêu, đang xử lý tới đâu..."></textarea></td><td><strong>Hàng mới</strong><small>Chưa lưu</small></td><td><button type="button" class="btn btn-success oc-quick-note-create"><i class="fa-solid fa-floppy-disk"></i> Lưu</button></td></tr>`);
-        const card = body.querySelector('.oc-quick-note-new');
-        card.querySelector('.oc-quick-note-name').focus();
-        card.querySelector('.oc-quick-note-create').addEventListener('click', async () => {
-          const ten = card.querySelector('.oc-quick-note-name').value.trim();
-          if (!ten) return card.querySelector('.oc-quick-note-name').focus();
-          await luuGhiChuNhanh(ten, card.querySelector('.oc-quick-note-input').value);
-          renderQuickNotes();
+    const [namHienTai, thangHienTai] = quickNotesState.ky.split('-').map(Number);
+    const nowYear = new Date().getFullYear();
+    const years = Array.from({ length: 7 }, (_, i) => nowYear - 5 + i).reverse();
+    if (!years.includes(namHienTai)) years.unshift(namHienTai);
+
+    if (!body.querySelector('.oc-quick-notes')) {
+      body.innerHTML = `<div class="oc-quick-notes">
+        <div class="oc-quick-notes-head">
+          <div>
+            <h3>Checklist công nợ KTDV theo tháng</h3>
+            <p>Theo dõi nhanh khách hàng KTDV cần tính công nợ mỗi tháng. Tick ô kiểm tra để đánh dấu hoàn tất.</p>
+          </div>
+          <div class="oc-qn-progress" id="ocQnProgress"></div>
+        </div>
+        <div class="oc-qn-toolbar">
+          <div class="oc-qn-period">
+            <select id="ocQnMonth" class="form-select" aria-label="Chọn tháng">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${i + 1 === thangHienTai ? 'selected' : ''}>Tháng ${i + 1}</option>`).join('')}</select>
+            <select id="ocQnYear" class="form-select" aria-label="Chọn năm">${years.map(y => `<option value="${y}" ${y === namHienTai ? 'selected' : ''}>Năm ${y}</option>`).join('')}</select>
+          </div>
+          <div class="oc-qn-filters" id="ocQnFilters">
+            <button type="button" data-status="all" class="${quickNotesState.trangThai === 'all' ? 'is-active' : ''}">Tất cả <span class="oc-qn-count" data-count="tong">0</span></button>
+            <button type="button" data-status="chua_check" class="${quickNotesState.trangThai === 'chua_check' ? 'is-active' : ''}">Chưa check <span class="oc-qn-count" data-count="chuaCheck">0</span></button>
+            <button type="button" data-status="da_check" class="${quickNotesState.trangThai === 'da_check' ? 'is-active' : ''}">Đã Check <span class="oc-qn-count" data-count="daCheck">0</span></button>
+            <button type="button" data-status="bao_thanh_toan" class="${quickNotesState.trangThai === 'bao_thanh_toan' ? 'is-active' : ''}">Báo TT <span class="oc-qn-count" data-count="baoThanhToan">0</span></button>
+            <button type="button" data-status="da_thanh_toan" class="${quickNotesState.trangThai === 'da_thanh_toan' ? 'is-active' : ''}">Đã TT <span class="oc-qn-count" data-count="daThanhToan">0</span></button>
+          </div>
+          <input id="ocQnSearch" class="form-input oc-qn-search" placeholder="Tìm khách hàng / ghi chú..." value="${esc(quickNotesState.q)}">
+          <div class="oc-qn-actions-bar">
+            <button type="button" class="btn btn-secondary oc-qn-sync-ktdv" title="Tự động lấy khách hàng KTDV có đơn trong tháng"><i class="fa-solid fa-users-viewfinder"></i> Lấy KH KTDV tháng này</button>
+            <button type="button" class="btn btn-secondary oc-qn-sync-debt" title="Điền số tiền công nợ tháng từ dữ liệu đơn hàng"><i class="fa-solid fa-calculator"></i> Lấy số tiền từ DL</button>
+            <button type="button" class="btn btn-secondary oc-qn-copy-prev" title="Sao chép danh sách từ tháng trước (chưa check)"><i class="fa-solid fa-copy"></i> Copy tháng trước</button>
+            <button type="button" class="btn btn-primary oc-note-add"><i class="fa-solid fa-plus"></i> Thêm khách</button>
+            <button type="button" class="btn oc-qn-delete-all" title="Xóa toàn bộ danh sách trong kỳ đang chọn"><i class="fa-solid fa-trash-can"></i> Xóa danh sách</button>
+          </div>
+        </div>
+        <div class="oc-quick-note-sheet" id="ocQnSheet">
+          <div class="order-check-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách...</div>
+        </div>
+        <div class="oc-qn-pagination" id="ocQnPagination" hidden></div>
+      </div>`;
+      ganSuKienKhungGhiChu(body);
+    }
+
+    await taiDanhSachGhiChu();
+  }
+
+  function ganSuKienKhungGhiChu(body) {
+    const capNhatKy = () => {
+      const m = Number(el('ocQnMonth')?.value || 1);
+      const y = Number(el('ocQnYear')?.value || new Date().getFullYear());
+      quickNotesState.ky = `${y}-${String(m).padStart(2, '0')}`;
+      quickNotesState.page = 1;
+      taiDanhSachGhiChu();
+    };
+    el('ocQnMonth')?.addEventListener('change', capNhatKy);
+    el('ocQnYear')?.addEventListener('change', capNhatKy);
+
+    el('ocQnFilters')?.addEventListener('click', event => {
+      const btn = event.target.closest('button[data-status]');
+      if (!btn) return;
+      quickNotesState.trangThai = btn.dataset.status;
+      quickNotesState.page = 1;
+      el('ocQnFilters').querySelectorAll('button').forEach(b => b.classList.toggle('is-active', b === btn));
+      taiDanhSachGhiChu();
+    });
+
+    el('ocQnSearch')?.addEventListener('input', event => {
+      quickNotesState.q = event.target.value.trim();
+      quickNotesState.page = 1;
+      clearTimeout(quickNotesState.debounceTimer);
+      quickNotesState.debounceTimer = setTimeout(() => { taiDanhSachGhiChu(); }, 350);
+    });
+
+    body.querySelector('.oc-qn-sync-ktdv')?.addEventListener('click', () => {
+      moPopupChonKtdv();
+    });
+
+    body.querySelector('.oc-qn-sync-debt')?.addEventListener('click', async () => {
+      const tong = Number(body.querySelector('[data-count="tong"]')?.textContent || 0);
+      if (tong <= 0) {
+        if (typeof showAppToast === 'function') showAppToast('Chưa có khách hàng nào trong kỳ này.');
+        return;
+      }
+      if (!confirm(`Lấy số tiền công nợ ${dinhDangKy(quickNotesState.ky)} từ dữ liệu đơn hàng cho toàn bộ ${tong} dòng?`)) return;
+      const btn = body.querySelector('.oc-qn-sync-debt');
+      btn.disabled = true;
+      try {
+        const data = await goiApiGhiChu(`${API_URL}/check-notes/lay-so-tien-du-lieu`, {
+          method: 'POST',
+          body: JSON.stringify({ ky: quickNotesState.ky, ghiDe: true })
         });
+        if (typeof showAppToast === 'function') {
+          showAppToast(`Đã cập nhật số tiền cho ${data.daCapNhat}/${data.tongDong} khách hàng.`);
+        }
+        await taiDanhSachGhiChu();
+      } catch (error) {
+        if (typeof showAppToast === 'function') showAppToast(error.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    body.querySelector('.oc-qn-copy-prev')?.addEventListener('click', async () => {
+      const btn = body.querySelector('.oc-qn-copy-prev');
+      btn.disabled = true;
+      try {
+        const data = await goiApiGhiChu(`${API_URL}/check-notes/sao-chep-thang-truoc`, {
+          method: 'POST',
+          body: JSON.stringify({ ky: quickNotesState.ky })
+        });
+        if (typeof showAppToast === 'function') {
+          showAppToast(`Đã copy từ ${dinhDangKy(data.tuKy)}: thêm ${data.themMoi} KH, giữ nguyên ${data.daTonTai} KH đã có.`);
+        }
+        quickNotesState.page = 1;
+        await taiDanhSachGhiChu();
+      } catch (error) {
+        if (typeof showAppToast === 'function') showAppToast(error.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    body.querySelector('.oc-note-add')?.addEventListener('click', () => moHangThemKhach(body));
+
+    body.querySelector('.oc-qn-delete-all')?.addEventListener('click', async () => {
+      const tong = Number(body.querySelector('[data-count="tong"]')?.textContent || 0);
+      if (tong <= 0) {
+        if (typeof showAppToast === 'function') showAppToast('Danh sách kỳ này đang trống.');
+        return;
+      }
+      if (!confirm(`Xóa toàn bộ ${tong} khách hàng trong danh sách ${dinhDangKy(quickNotesState.ky)}? Hành động này không thể hoàn tác.`)) return;
+      const btn = body.querySelector('.oc-qn-delete-all');
+      btn.disabled = true;
+      try {
+        const data = await goiApiGhiChu(`${API_URL}/check-notes?ky=${encodeURIComponent(quickNotesState.ky)}`, {
+          method: 'DELETE'
+        });
+        if (typeof showAppToast === 'function') {
+          showAppToast(`Đã xóa ${data.daXoa} dòng khỏi ${dinhDangKy(data.ky)}.`);
+        }
+        quickNotesState.page = 1;
+        await taiDanhSachGhiChu();
+      } catch (error) {
+        if (typeof showAppToast === 'function') showAppToast(error.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  function moPopupChonKtdv() {
+    document.getElementById('ocQnKtdvPickerModal')?.remove();
+    const picker = {
+      selected: new Map(),
+      q: '',
+      chiCoDonThang: false,
+      page: 1,
+      limit: 100,
+      reqSeq: 0,
+      debounceTimer: null,
+      currentItems: []
+    };
+
+    document.body.insertAdjacentHTML('beforeend', `<div class="oc-qn-picker-backdrop" id="ocQnKtdvPickerModal" role="dialog" aria-modal="true" aria-label="Chọn khách hàng KTDV">
+      <div class="oc-qn-picker-dialog">
+        <div class="oc-qn-picker-head">
+          <div>
+            <h3><i class="fa-solid fa-users-viewfinder"></i> Chọn khách hàng KTDV — ${esc(dinhDangKy(quickNotesState.ky))}</h3>
+            <p>Tích chọn các khách hàng Kế toán Dịch vụ muốn đưa vào danh sách theo dõi tháng này.</p>
+          </div>
+          <button type="button" class="order-check-close oc-qn-picker-close" aria-label="Đóng"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="oc-qn-picker-toolbar">
+          <input type="search" class="form-input oc-qn-picker-search" placeholder="Tìm tên, mã KH, công ty, MST...">
+          <label class="oc-qn-picker-only-month"><input type="checkbox" class="oc-qn-picker-month-cb"> Chỉ KH có đơn tháng này</label>
+          <div class="oc-qn-picker-quick">
+            <button type="button" class="btn btn-secondary oc-qn-picker-select-page">Chọn cả trang</button>
+            <button type="button" class="btn btn-secondary oc-qn-picker-clear">Bỏ chọn</button>
+          </div>
+        </div>
+        <div class="oc-qn-picker-list" id="ocQnPickerList">
+          <div class="order-check-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách KTDV...</div>
+        </div>
+        <div class="oc-qn-picker-footer">
+          <div class="oc-qn-picker-paging" id="ocQnPickerPaging"></div>
+          <div class="oc-qn-picker-submit-group">
+            <button type="button" class="btn btn-secondary oc-qn-picker-cancel">Hủy</button>
+            <button type="button" class="btn btn-primary oc-qn-picker-submit" disabled><i class="fa-solid fa-plus"></i> Đưa vào danh sách (<span id="ocQnPickerCount">0</span>)</button>
+          </div>
+        </div>
+      </div>
+    </div>`);
+
+    const modal = document.getElementById('ocQnKtdvPickerModal');
+    const listBox = document.getElementById('ocQnPickerList');
+    const pagingBox = document.getElementById('ocQnPickerPaging');
+    const submitBtn = modal.querySelector('.oc-qn-picker-submit');
+    const countSpan = document.getElementById('ocQnPickerCount');
+
+    const dongPopup = () => modal.remove();
+    const capNhatSoChon = () => {
+      const n = picker.selected.size;
+      if (countSpan) countSpan.textContent = String(n);
+      if (submitBtn) submitBtn.disabled = n === 0;
+    };
+
+    const taiDanhSachKtdv = async () => {
+      const seq = ++picker.reqSeq;
+      listBox.innerHTML = '<div class="order-check-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách KTDV...</div>';
+      try {
+        const params = new URLSearchParams({
+          ky: quickNotesState.ky,
+          q: picker.q,
+          chiCoDonThang: picker.chiCoDonThang ? '1' : '0',
+          page: String(picker.page),
+          limit: String(picker.limit)
+        });
+        const data = await goiApiGhiChu(`${API_URL}/check-notes/danh-sach-ktdv?${params}`);
+        if (seq !== picker.reqSeq || !modal.isConnected) return;
+        picker.currentItems = data.items || [];
+        veDanhSachPicker(picker.currentItems);
+        vePhanTrangPicker(data.meta || { page: 1, total: 0, totalPages: 1 });
+      } catch (error) {
+        if (seq !== picker.reqSeq || !modal.isConnected) return;
+        listBox.innerHTML = `<div class="order-check-empty">Lỗi: ${esc(error.message)}</div>`;
+        if (pagingBox) pagingBox.innerHTML = '';
+      }
+    };
+
+    const veDanhSachPicker = items => {
+      if (!items.length) {
+        listBox.innerHTML = '<div class="order-check-empty">Không tìm thấy khách hàng KTDV phù hợp.</div>';
+        return;
+      }
+      listBox.innerHTML = items.map(kh => {
+        const id = String(kh._id);
+        const daCo = kh.daCoTrongDanhSach === true;
+        const checked = daCo || picker.selected.has(id);
+        const metaText = [kh.code, kh.company, kh.phone].filter(Boolean).join(' · ');
+        return `<label class="oc-qn-picker-item ${daCo ? 'is-existing' : ''}">
+          <input type="checkbox" class="oc-qn-picker-cb" data-id="${esc(id)}" data-name="${esc(kh.name)}" ${checked ? 'checked' : ''} ${daCo ? 'disabled' : ''}>
+          <div class="oc-qn-picker-info">
+            <strong>${esc(kh.name)}</strong>
+            ${metaText ? `<small>${esc(metaText)}</small>` : ''}
+          </div>
+          <div class="oc-qn-picker-badges">
+            ${kh.coDonTrongThang ? '<span class="oc-qn-picker-badge is-month">Có đơn tháng này</span>' : ''}
+            ${daCo ? '<span class="oc-qn-picker-badge is-added">Đã có trong DS</span>' : ''}
+          </div>
+        </label>`;
+      }).join('');
+    };
+
+    const vePhanTrangPicker = meta => {
+      const total = Number(meta.total || 0);
+      const page = Number(meta.page || 1);
+      const totalPages = Math.max(1, Number(meta.totalPages || 1));
+      if (!total) {
+        pagingBox.innerHTML = '';
+        return;
+      }
+      pagingBox.innerHTML = `<span>Trang <strong>${page}/${totalPages}</strong> (Tổng ${total} KH KTDV)</span>
+        <button type="button" class="btn btn-secondary oc-qn-picker-prev" ${page <= 1 ? 'disabled' : ''}>Trước</button>
+        <button type="button" class="btn btn-secondary oc-qn-picker-next" ${page >= totalPages ? 'disabled' : ''}>Sau</button>`;
+      pagingBox.querySelector('.oc-qn-picker-prev')?.addEventListener('click', () => {
+        if (picker.page > 1) { picker.page -= 1; taiDanhSachKtdv(); }
       });
-      body.querySelectorAll('.oc-quick-note-save').forEach(button => button.addEventListener('click', async () => {
-        const card = button.closest('.oc-quick-note-row');
-        const input = card.querySelector('.oc-quick-note-input');
-        await luuGhiChuNhanh(input.dataset.ten, input.value);
-        renderQuickNotes();
-      }));
+      pagingBox.querySelector('.oc-qn-picker-next')?.addEventListener('click', () => {
+        if (picker.page < totalPages) { picker.page += 1; taiDanhSachKtdv(); }
+      });
+    };
+
+    modal.addEventListener('click', event => { if (event.target === modal) dongPopup(); });
+    modal.querySelector('.oc-qn-picker-close')?.addEventListener('click', dongPopup);
+    modal.querySelector('.oc-qn-picker-cancel')?.addEventListener('click', dongPopup);
+
+    modal.querySelector('.oc-qn-picker-search')?.addEventListener('input', event => {
+      picker.q = event.target.value.trim();
+      picker.page = 1;
+      clearTimeout(picker.debounceTimer);
+      picker.debounceTimer = setTimeout(taiDanhSachKtdv, 300);
+    });
+
+    modal.querySelector('.oc-qn-picker-month-cb')?.addEventListener('change', event => {
+      picker.chiCoDonThang = event.target.checked;
+      picker.page = 1;
+      taiDanhSachKtdv();
+    });
+
+    listBox.addEventListener('change', event => {
+      const cb = event.target.closest('.oc-qn-picker-cb');
+      if (!cb || cb.disabled) return;
+      const id = cb.dataset.id;
+      const ten = cb.dataset.name;
+      if (cb.checked) picker.selected.set(id, { id, ten });
+      else picker.selected.delete(id);
+      capNhatSoChon();
+    });
+
+    modal.querySelector('.oc-qn-picker-select-page')?.addEventListener('click', () => {
+      listBox.querySelectorAll('.oc-qn-picker-cb:not(:disabled)').forEach(cb => {
+        cb.checked = true;
+        picker.selected.set(cb.dataset.id, { id: cb.dataset.id, ten: cb.dataset.name });
+      });
+      capNhatSoChon();
+    });
+
+    modal.querySelector('.oc-qn-picker-clear')?.addEventListener('click', () => {
+      picker.selected.clear();
+      listBox.querySelectorAll('.oc-qn-picker-cb:not(:disabled)').forEach(cb => { cb.checked = false; });
+      capNhatSoChon();
+    });
+
+    submitBtn?.addEventListener('click', async () => {
+      if (!picker.selected.size) return;
+      submitBtn.disabled = true;
+      try {
+        const data = await goiApiGhiChu(`${API_URL}/check-notes/dong-bo-ktdv`, {
+          method: 'POST',
+          body: JSON.stringify({
+            ky: quickNotesState.ky,
+            khachHangs: [...picker.selected.values()]
+          })
+        });
+        dongPopup();
+        if (typeof showAppToast === 'function') {
+          showAppToast(`${dinhDangKy(data.ky)}: đã đưa ${data.themMoi} KH KTDV vào danh sách${data.daTonTai ? ` (${data.daTonTai} KH đã có sẵn)` : ''}.`);
+        }
+        quickNotesState.page = 1;
+        await taiDanhSachGhiChu();
+      } catch (error) {
+        if (typeof showAppToast === 'function') showAppToast(error.message, 'error');
+        submitBtn.disabled = false;
+      }
+    });
+
+    taiDanhSachKtdv();
+  }
+
+  async function taiDanhSachGhiChu() {
+    document.getElementById('ocQnSuggestPortal')?.remove();
+    const sheet = el('ocQnSheet');
+    const pagination = el('ocQnPagination');
+    if (!sheet) return;
+    const seq = ++quickNotesState.reqSeq;
+    sheet.innerHTML = '<div class="order-check-empty"><i class="fa-solid fa-spinner fa-spin"></i> Đang tải danh sách...</div>';
+
+    try {
+      const params = new URLSearchParams({
+        ky: quickNotesState.ky,
+        trangThai: quickNotesState.trangThai,
+        q: quickNotesState.q,
+        page: String(quickNotesState.page),
+        limit: String(quickNotesState.limit)
+      });
+      const data = await goiApiGhiChu(`${API_URL}/check-notes?${params}`);
+      if (seq !== quickNotesState.reqSeq) return;
+
+      capNhatTienDoGhiChu(data.thongKe || { tong: 0, daKiemTra: 0, chuaKiemTra: 0 });
+      veBangGhiChu(sheet, data.items || [], data.meta || { page: 1, limit: quickNotesState.limit, total: 0, totalPages: 1 });
+      vePhanTrangGhiChu(pagination, data.meta || { page: 1, limit: quickNotesState.limit, total: 0, totalPages: 1 });
     } catch (error) {
-      body.innerHTML = `<div class="order-check-empty">Lỗi: ${esc(error.message)}</div>`;
+      if (seq !== quickNotesState.reqSeq) return;
+      sheet.innerHTML = `<div class="order-check-empty">Lỗi: ${esc(error.message)}</div>`;
+      if (pagination) pagination.hidden = true;
     }
   }
 
-  async function luuGhiChuNhanh(ten, noiDung) {
-    const response = await fetch(`${API_URL}/check-notes`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ten, noiDung })
+  function capNhatTienDoGhiChu(thongKe) {
+    const tong = Number(thongKe?.tong || 0);
+    const chuaCheck = Number(thongKe?.chuaCheck ?? thongKe?.chuaKiemTra ?? 0);
+    const daCheck = Number(thongKe?.daCheck || 0);
+    const baoThanhToan = Number(thongKe?.baoThanhToan || 0);
+    const daThanhToan = Number(thongKe?.daThanhToan ?? thongKe?.daKiemTra ?? 0);
+    const tongSoTien = Number(thongKe?.tongSoTien || 0);
+    const phanTram = tong > 0 ? Math.round((daThanhToan / tong) * 100) : 0;
+
+    const progress = el('ocQnProgress');
+    if (progress) {
+      progress.innerHTML = `<div class="oc-qn-progress-text">Đã thanh toán <strong>${daThanhToan}/${tong} KH</strong> (${phanTram}%) · Tổng tiền: <strong>${money(tongSoTien)} đ</strong></div>
+        <div class="oc-qn-progress-bar"><span style="width:${phanTram}%"></span></div>`;
+    }
+    const filters = el('ocQnFilters');
+    if (filters) {
+      const map = { tong, chuaCheck, daCheck, baoThanhToan, daThanhToan };
+      Object.entries(map).forEach(([key, val]) => {
+        const badge = filters.querySelector(`[data-count="${key}"]`);
+        if (badge) badge.textContent = String(val);
+      });
+    }
+  }
+
+  function veBangGhiChu(sheet, items, meta) {
+    const offset = ((meta.page || 1) - 1) * (meta.limit || quickNotesState.limit);
+    const rowsHtml = items.map((item, index) => {
+      const trangThai = chuanHoaTrangThaiGhiChu(item);
+      const daThanhToan = trangThai === 'da_thanh_toan';
+      const checkInfo = trangThai !== 'chua_check' && item.kiemTraLuc
+        ? `${nhanTrangThaiGhiChu(trangThai)} · ${esc(item.kiemTraBoi || '--')} · ${esc(new Date(item.kiemTraLuc).toLocaleString('vi-VN'))}`
+        : nhanNguonGhiChu(item.nguon);
+      const optionsHtml = TRANG_THAI_GHI_CHU.map(t => `<option value="${t.val}" ${t.val === trangThai ? 'selected' : ''}>${t.label}</option>`).join('');
+      const coSoTien = item.soTien !== null && item.soTien !== undefined;
+      const noHeThong = Number(item.noHeThong || 0);
+      const soDonHeThong = Number(item.soDonHeThong || 0);
+      return `<tr class="oc-quick-note-row ${daThanhToan ? 'is-checked' : ''}" data-note-id="${esc(item._id)}">
+        <td class="oc-note-index">${offset + index + 1}</td>
+        <td class="oc-qn-check-col">
+          <select class="form-select oc-qn-status oc-qn-status--${trangThai}" data-prev="${trangThai}" aria-label="Trạng thái ${esc(item.ten)}">${optionsHtml}</select>
+        </td>
+        <td>
+          <input class="form-input oc-quick-note-name" value="${esc(item.ten)}" readonly aria-label="Tên khách hàng">
+          <div class="oc-qn-meta"><span class="oc-qn-badge ${daThanhToan ? 'is-done' : ''}">${checkInfo}</span></div>
+        </td>
+        <td class="oc-qn-amount-col">
+          <input type="text" inputmode="numeric" class="form-input oc-qn-amount" value="${coSoTien ? money(item.soTien) : ''}" placeholder="Nhập số tiền..." aria-label="Số tiền ${esc(item.ten)}">
+          <div class="oc-qn-debt-hint">
+            <span>DL tháng: <strong>${money(noHeThong)}</strong> (${soDonHeThong} đơn)</span>
+            <button type="button" class="oc-qn-fill-debt" data-amount="${noHeThong}" title="Điền & lưu số tiền từ dữ liệu tháng">Lấy số</button>
+          </div>
+        </td>
+        <td><textarea class="form-input oc-quick-note-input" maxlength="2000" placeholder="Ghi chú công nợ, tình trạng đối chiếu...">${esc(item.noiDung || '')}</textarea></td>
+        <td><strong>${esc(item.capNhatBoi || '--')}</strong><small>${item.updatedAt ? esc(new Date(item.updatedAt).toLocaleString('vi-VN')) : '--'}</small></td>
+        <td>
+          <div class="oc-qn-actions">
+            <button type="button" class="btn btn-success oc-quick-note-save" title="Lưu ghi chú (Ctrl+Enter)"><i class="fa-solid fa-floppy-disk"></i> Lưu</button>
+            <button type="button" class="btn oc-qn-delete" title="Xóa khỏi kỳ này"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+
+    const emptyHtml = `<tr><td colspan="7" class="oc-quick-note-empty">Chưa có khách hàng nào trong ${esc(dinhDangKy(quickNotesState.ky))}. Bấm <strong>Lấy KH KTDV tháng này</strong>, <strong>Copy tháng trước</strong> hoặc <strong>Thêm khách</strong>.</td></tr>`;
+
+    sheet.innerHTML = `<table>
+      <thead><tr><th class="oc-note-index">STT</th><th class="oc-qn-check-col">Trạng thái</th><th>Khách hàng KTDV / Nhóm</th><th class="oc-qn-amount-col">Số tiền (đ)</th><th>Ghi chú nhanh</th><th>Cập nhật</th><th>Thao tác</th></tr></thead>
+      <tbody>${rowsHtml || emptyHtml}</tbody>
+    </table>`;
+
+    ganSuKienBangGhiChu(sheet);
+  }
+
+  function ganSuKienBangGhiChu(sheet) {
+    sheet.querySelectorAll('.oc-qn-status').forEach(select => {
+      select.addEventListener('change', async () => {
+        const row = select.closest('.oc-quick-note-row');
+        const id = row?.dataset.noteId;
+        if (!id) return;
+        const trangThai = select.value;
+        const prev = select.dataset.prev || 'chua_check';
+        select.disabled = true;
+        try {
+          await goiApiGhiChu(`${API_URL}/check-notes/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ trangThai })
+          });
+          if (typeof showAppToast === 'function') {
+            showAppToast(`Đã chuyển sang: ${nhanTrangThaiGhiChu(trangThai)}.`);
+          }
+          await taiDanhSachGhiChu();
+        } catch (error) {
+          select.value = prev;
+          if (typeof showAppToast === 'function') showAppToast(error.message, 'error');
+        } finally {
+          select.disabled = false;
+        }
+      });
     });
-    const result = await response.json();
-    if (!response.ok || !result.success) throw new Error(result.message || 'Không thể lưu ghi chú.');
-    if (typeof showAppToast === 'function') showAppToast('Đã lưu ghi chú nhanh.');
+
+    sheet.querySelectorAll('.oc-qn-amount').forEach(input => {
+      input.addEventListener('focus', () => {
+        const raw = input.value.replace(/[^\d]/g, '');
+        input.value = raw;
+        input.select();
+      });
+      input.addEventListener('input', () => {
+        input.value = input.value.replace(/[^\d]/g, '');
+      });
+      input.addEventListener('blur', () => {
+        const raw = input.value.replace(/[^\d]/g, '');
+        input.value = raw ? money(Number(raw)) : '';
+      });
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          input.closest('.oc-quick-note-row')?.querySelector('.oc-quick-note-save')?.click();
+        }
+      });
+    });
+
+    sheet.querySelectorAll('.oc-qn-fill-debt').forEach(button => {
+      button.addEventListener('click', async () => {
+        const row = button.closest('.oc-quick-note-row');
+        const id = row?.dataset.noteId;
+        const amount = Number(button.dataset.amount || 0);
+        if (!id) return;
+        button.disabled = true;
+        try {
+          await goiApiGhiChu(`${API_URL}/check-notes/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ soTien: amount })
+          });
+          if (typeof showAppToast === 'function') showAppToast(`Đã lấy số tiền ${money(amount)} đ.`);
+          await taiDanhSachGhiChu();
+        } catch (error) {
+          if (typeof showAppToast === 'function') showAppToast(error.message, 'error');
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+
+    sheet.querySelectorAll('.oc-quick-note-save').forEach(button => {
+      button.addEventListener('click', async () => {
+        const row = button.closest('.oc-quick-note-row');
+        const id = row?.dataset.noteId;
+        const input = row?.querySelector('.oc-quick-note-input');
+        const amountInput = row?.querySelector('.oc-qn-amount');
+        if (!id || !input) return;
+        const rawTien = String(amountInput?.value || '').replace(/[^\d]/g, '');
+        const soTien = rawTien === '' ? null : Number(rawTien);
+        button.disabled = true;
+        try {
+          await goiApiGhiChu(`${API_URL}/check-notes/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ noiDung: input.value, soTien })
+          });
+          if (typeof showAppToast === 'function') showAppToast('Đã lưu số tiền & ghi chú.');
+          await taiDanhSachGhiChu();
+        } catch (error) {
+          if (typeof showAppToast === 'function') showAppToast(error.message, 'error');
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+
+    sheet.querySelectorAll('.oc-quick-note-input').forEach(textarea => {
+      textarea.addEventListener('keydown', event => {
+        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+          event.preventDefault();
+          textarea.closest('.oc-quick-note-row')?.querySelector('.oc-quick-note-save')?.click();
+        }
+      });
+    });
+
+    sheet.querySelectorAll('.oc-qn-delete').forEach(button => {
+      button.addEventListener('click', async () => {
+        const row = button.closest('.oc-quick-note-row');
+        const id = row?.dataset.noteId;
+        const ten = row?.querySelector('.oc-quick-note-name')?.value || 'dòng này';
+        if (!id || !confirm(`Xóa "${ten}" khỏi danh sách ${dinhDangKy(quickNotesState.ky)}?`)) return;
+        button.disabled = true;
+        try {
+          await goiApiGhiChu(`${API_URL}/check-notes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+          if (typeof showAppToast === 'function') showAppToast('Đã xóa khỏi danh sách.');
+          await taiDanhSachGhiChu();
+        } catch (error) {
+          if (typeof showAppToast === 'function') showAppToast(error.message, 'error');
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+  }
+
+  function moHangThemKhach(body) {
+    const tbody = body.querySelector('#ocQnSheet tbody');
+    if (!tbody) return;
+    const existing = tbody.querySelector('.oc-quick-note-new');
+    if (existing) {
+      existing.querySelector('.oc-quick-note-name')?.focus();
+      return;
+    }
+    tbody.querySelector('.oc-quick-note-empty')?.closest('tr')?.remove();
+    tbody.insertAdjacentHTML('afterbegin', `<tr class="oc-quick-note-row oc-quick-note-new">
+      <td class="oc-note-index">+</td>
+      <td class="oc-qn-check-col">
+        <select class="form-select oc-qn-status oc-qn-new-status" aria-label="Trạng thái">
+          ${TRANG_THAI_GHI_CHU.map(t => `<option value="${t.val}">${t.label}</option>`).join('')}
+        </select>
+      </td>
+      <td>
+        <div class="oc-qn-suggest-wrap">
+          <input class="form-input oc-quick-note-name" maxlength="120" placeholder="Gõ tìm KH KTDV hoặc nhập tên..." autocomplete="off" aria-label="Tên khách hàng">
+        </div>
+      </td>
+      <td class="oc-qn-amount-col"><input type="text" inputmode="numeric" class="form-input oc-qn-amount oc-qn-new-amount" placeholder="Nhập số tiền..." aria-label="Số tiền"></td>
+      <td><textarea class="form-input oc-quick-note-input" maxlength="2000" placeholder="Ghi chú công nợ, tình trạng đối chiếu..."></textarea></td>
+      <td><strong>Hàng mới</strong><small>Chưa lưu</small></td>
+      <td>
+        <div class="oc-qn-actions">
+          <button type="button" class="btn btn-success oc-quick-note-create"><i class="fa-solid fa-floppy-disk"></i> Lưu</button>
+          <button type="button" class="btn oc-qn-cancel-new" title="Hủy"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </td>
+    </tr>`);
+
+    const row = tbody.querySelector('.oc-quick-note-new');
+    const nameInput = row.querySelector('.oc-quick-note-name');
+    document.getElementById('ocQnSuggestPortal')?.remove();
+    const suggestList = document.createElement('div');
+    suggestList.id = 'ocQnSuggestPortal';
+    suggestList.className = 'oc-qn-suggest-list';
+    suggestList.hidden = true;
+    document.body.appendChild(suggestList);
+    let selectedCustomerId = null;
+
+    const anGoiY = () => { suggestList.hidden = true; };
+    const dinhViGoiY = () => {
+      if (!nameInput.isConnected) return anGoiY();
+      const rect = nameInput.getBoundingClientRect();
+      const duoi = window.innerHeight - rect.bottom - 12;
+      const rong = Math.max(rect.width, 280);
+      suggestList.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - rong - 8))}px`;
+      suggestList.style.width = `${rong}px`;
+      if (duoi < 180 && rect.top > 200) {
+        suggestList.style.top = 'auto';
+        suggestList.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+        suggestList.style.maxHeight = `${Math.min(280, rect.top - 12)}px`;
+      } else {
+        suggestList.style.bottom = 'auto';
+        suggestList.style.top = `${rect.bottom + 4}px`;
+        suggestList.style.maxHeight = `${Math.max(140, Math.min(280, duoi))}px`;
+      }
+    };
+
+    const taiGoiY = async q => {
+      try {
+        const items = await goiApiGhiChu(`${API_URL}/check-notes/goi-y-ktdv?q=${encodeURIComponent(q)}`);
+        if (!row.isConnected) { suggestList.remove(); return; }
+        if (!items.length) return anGoiY();
+        suggestList.innerHTML = items.map(kh => `<button type="button" class="oc-qn-suggest-item" data-id="${esc(kh._id)}" data-name="${esc(kh.name)}"><strong>${esc(kh.name)}</strong>${kh.company ? `<small>${esc(kh.company)}</small>` : ''}</button>`).join('');
+        dinhViGoiY();
+        suggestList.hidden = false;
+      } catch (e) {
+        anGoiY();
+      }
+    };
+
+    nameInput.addEventListener('focus', () => taiGoiY(nameInput.value.trim()));
+    nameInput.addEventListener('input', () => {
+      selectedCustomerId = null;
+      clearTimeout(quickNotesState.suggestTimer);
+      quickNotesState.suggestTimer = setTimeout(() => taiGoiY(nameInput.value.trim()), 300);
+    });
+    suggestList.addEventListener('mousedown', event => {
+      const btn = event.target.closest('.oc-qn-suggest-item');
+      if (!btn) return;
+      event.preventDefault();
+      nameInput.value = btn.dataset.name || '';
+      selectedCustomerId = btn.dataset.id || null;
+      anGoiY();
+      row.querySelector('.oc-quick-note-input')?.focus();
+    });
+    nameInput.addEventListener('blur', () => { setTimeout(anGoiY, 150); });
+
+    row.querySelector('.oc-qn-cancel-new').addEventListener('click', () => {
+      suggestList.remove();
+      row.remove();
+      if (!tbody.children.length) taiDanhSachGhiChu();
+    });
+
+    row.querySelector('.oc-quick-note-create').addEventListener('click', async () => {
+      const ten = nameInput.value.trim();
+      if (!ten) return nameInput.focus();
+      const createBtn = row.querySelector('.oc-quick-note-create');
+      const rawTien = String(row.querySelector('.oc-qn-new-amount')?.value || '').replace(/[^\d]/g, '');
+      const soTien = rawTien === '' ? null : Number(rawTien);
+      createBtn.disabled = true;
+      try {
+        await goiApiGhiChu(`${API_URL}/check-notes`, {
+          method: 'POST',
+          body: JSON.stringify({
+            ky: quickNotesState.ky,
+            ten,
+            khachHangId: selectedCustomerId,
+            trangThai: row.querySelector('.oc-qn-new-status')?.value || 'chua_check',
+            soTien,
+            noiDung: row.querySelector('.oc-quick-note-input').value
+          })
+        });
+        suggestList.remove();
+        if (typeof showAppToast === 'function') showAppToast('Đã thêm khách vào checklist.');
+        await taiDanhSachGhiChu();
+      } catch (error) {
+        if (typeof showAppToast === 'function') showAppToast(error.message, 'error');
+        createBtn.disabled = false;
+      }
+    });
+
+    nameInput.focus();
+  }
+
+  function vePhanTrangGhiChu(container, meta) {
+    if (!container) return;
+    const total = Number(meta.total || 0);
+    const page = Number(meta.page || 1);
+    const totalPages = Math.max(1, Number(meta.totalPages || 1));
+    const limit = Number(meta.limit || quickNotesState.limit);
+
+    if (!total) {
+      container.hidden = true;
+      return;
+    }
+    container.hidden = false;
+    container.innerHTML = `<span class="oc-qn-page-info">Trang <strong>${page}/${totalPages}</strong> (Tổng ${total} KH)</span>
+      <div class="oc-qn-page-controls">
+        <select class="form-select oc-qn-limit" aria-label="Số dòng mỗi trang">
+          ${[20, 50, 100].map(n => `<option value="${n}" ${n === limit ? 'selected' : ''}>${n} dòng/trang</option>`).join('')}
+        </select>
+        <button type="button" class="btn btn-secondary oc-qn-prev" ${page <= 1 ? 'disabled' : ''}>Trước</button>
+        <button type="button" class="btn btn-secondary oc-qn-next" ${page >= totalPages ? 'disabled' : ''}>Sau</button>
+      </div>`;
+
+    container.querySelector('.oc-qn-limit')?.addEventListener('change', event => {
+      quickNotesState.limit = Number(event.target.value) || 50;
+      quickNotesState.page = 1;
+      taiDanhSachGhiChu();
+    });
+    container.querySelector('.oc-qn-prev')?.addEventListener('click', () => {
+      if (quickNotesState.page > 1) {
+        quickNotesState.page -= 1;
+        taiDanhSachGhiChu();
+      }
+    });
+    container.querySelector('.oc-qn-next')?.addEventListener('click', () => {
+      if (quickNotesState.page < totalPages) {
+        quickNotesState.page += 1;
+        taiDanhSachGhiChu();
+      }
+    });
   }
 
   function visibleItems() {
@@ -290,7 +1044,7 @@
       const nccHienThi = nhieuSanPham
         ? [...new Set((o.chiTietSanPham || []).map(dong => String(dong?.ncc || '').trim()).filter(Boolean))].join(' • ') || o.NCC
         : o.NCC;
-      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong class="oc-mst">${esc(o.MST || '--')}</strong><br><small class="oc-company-name">${esc(o['Tên Công Ty '] || '')}</small><div class="oc-company-actions"><button type="button" class="oc-icon-button oc-copy-mst" title="Copy MST" aria-label="Copy MST"><i class="fa-solid fa-copy"></i></button><button type="button" class="oc-icon-button oc-copy-company" title="Copy tên công ty và MST" aria-label="Copy tên công ty và MST"><i class="fa-solid fa-copy"></i></button><span class="oc-note-wrap"><button type="button" class="oc-icon-button oc-note-button ${ghiChu ? 'has-note' : ''}" title="${ghiChu ? 'Xem hoặc chỉnh sửa ghi chú' : 'Thêm ghi chú'}" aria-label="Ghi chú đơn hàng"><i class="fa-solid fa-comment-dots"></i>${ghiChu ? '<span class="oc-note-dot"></span>' : ''}</button>${ghiChu ? `<span class="oc-note-tooltip">${esc(ghiChu)}</span>` : ''}</span></div></td><td><strong class="oc-customer-name">${esc(o['Tên Khách Hàng'] || '--')}</strong><br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(nccHienThi || '--')}</strong><br><small title="${esc(tenGoi)}" class="oc-package-list">${esc(tenGoi || 'Không có tên gói')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.thucThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}><div class="oc-amount-shortcuts"><button type="button" class="oc-full-inline">Full (${money(o['Thành Tiền'])})</button>${nhieuSanPham && !motDongChiTiet ? '<button type="button" class="oc-detail-actual" aria-expanded="false">Nhập TT / Đã thu</button>' : ''}</div></td><td><div class="oc-payment-cell"><input class="form-input oc-paid oc-customer-paid${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.daThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}></div></td><td><input class="form-input oc-payment-date" type="date" value="${esc(macDinh.ngayIso)}">${o.ngayBaoThanhToan ? `<small class="oc-reported-at">Báo: ${esc(new Date(o.ngayBaoThanhToan).toLocaleString('vi-VN'))}</small>` : ''}</td><td class="num oc-debt-cell" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions">${state.type === 'reported' ? '<button type="button" class="btn oc-unreport-payment" title="Gỡ khỏi Báo Thanh Toán (vẫn giữ lịch sử)" aria-label="Gỡ khỏi Báo Thanh Toán"><i class="fa-solid fa-circle-xmark"></i> Gỡ báo</button>' : `<button type="button" class="btn oc-report-payment" title="Báo Thanh Toán" aria-label="Báo Thanh Toán"><i class="fa-solid fa-bell"></i></button>`}<button type="button" class="btn btn-primary oc-save" title="Lưu thay đổi"><i class="fa-solid fa-floppy-disk"></i></button></div></td></tr>`;
+      return `<tr data-id="${id}"><td><input type="checkbox" class="oc-select" ${selected.has(String(o._id)) ? 'checked' : ''}></td><td><strong>${esc(o['Mã Đơn Hàng'] || '--')}</strong><br><small>${esc(o['Ngày Đăng Ký'] || '--')}</small></td><td><strong class="oc-mst">${esc(o.MST || '--')}</strong><br><small class="oc-company-name">${esc(o['Tên Công Ty '] || '')}</small><div class="oc-company-actions"><button type="button" class="oc-icon-button oc-copy-mst" title="Copy MST" aria-label="Copy MST"><i class="fa-solid fa-copy"></i></button><button type="button" class="oc-icon-button oc-copy-company" title="Copy tên công ty và MST" aria-label="Copy tên công ty và MST"><i class="fa-solid fa-copy"></i></button><span class="oc-note-wrap"><button type="button" class="oc-icon-button oc-note-button ${ghiChu ? 'has-note' : ''}" title="${ghiChu ? 'Xem hoặc chỉnh sửa ghi chú' : 'Thêm ghi chú'}" aria-label="Ghi chú đơn hàng"><i class="fa-solid fa-comment-dots"></i>${ghiChu ? '<span class="oc-note-dot"></span>' : ''}</button>${ghiChu ? `<span class="oc-note-tooltip">${esc(ghiChu)}</span>` : ''}</span></div></td><td><strong class="oc-customer-name">${esc(o['Tên Khách Hàng'] || '--')}</strong><br><small>${esc(o['Nhân Viên Đăng Ký'] || '--')}</small></td><td><strong>${esc(nccHienThi || '--')}</strong><br><small title="${esc(tenGoi)}" class="oc-package-list">${esc(tenGoi || 'Không có tên gói')}</small></td><td class="num">${money(o['Thành Tiền'])}</td><td><input class="form-input oc-paid oc-actual${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.thucThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}><div class="oc-amount-shortcuts"><button type="button" class="oc-full-inline">Full (${money(o['Thành Tiền'])})</button>${nhieuSanPham && !motDongChiTiet ? '<button type="button" class="oc-detail-actual" aria-expanded="false">Nhập TT / Đã thu</button>' : ''}</div></td><td><div class="oc-payment-cell"><input class="form-input oc-paid oc-customer-paid${choSuaTrucTiep ? '' : ' oc-detail-trigger'}" type="text" inputmode="numeric" value="${money(macDinh.daThu)}" ${choSuaTrucTiep ? '' : 'readonly title="Bấm để nhập Thực thu / Đã thanh toán theo từng sản phẩm"'}></div></td><td><input class="form-input oc-payment-date" type="date" value="${esc(macDinh.ngayIso)}">${o.ngayBaoThanhToan ? `<small class="oc-reported-at">Báo: ${esc(new Date(o.ngayBaoThanhToan).toLocaleString('vi-VN'))}</small>` : ''}</td><td class="num oc-debt-cell" style="color:#f43f5e;font-weight:700;">${money(debtOf(o))}</td><td><select class="form-select oc-status ${statusColorClass(current)}">${options.map(s => `<option value="${esc(s)}" ${s === current ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select class="form-select oc-pay" style="margin-top:.35rem">${payOptions(o['Hình Thức Thanh Toán']).map(s => `<option value="${esc(s)}" ${s === (o['Hình Thức Thanh Toán'] || '') ? 'selected' : ''}>${esc(s || '-- Chọn hình thức --')}</option>`).join('')}</select></td><td><div class="oc-actions"><button type="button" class="btn oc-upload-unc" title="Gửi phiếu UNC" aria-label="Gửi phiếu UNC"><i class="fa-solid fa-file-arrow-up"></i> UNC</button>${state.type === 'reported' ? '<button type="button" class="btn oc-unreport-payment" title="Gỡ khỏi Báo Thanh Toán (vẫn giữ lịch sử)" aria-label="Gỡ khỏi Báo Thanh Toán"><i class="fa-solid fa-circle-xmark"></i> Gỡ báo</button>' : `<button type="button" class="btn oc-report-payment" title="Báo Thanh Toán" aria-label="Báo Thanh Toán"><i class="fa-solid fa-bell"></i></button>`}<button type="button" class="btn btn-primary oc-save" title="Lưu thay đổi"><i class="fa-solid fa-floppy-disk"></i></button></div></td></tr>`;
     }).join('');
     el('ocBody').innerHTML = `<table><thead><tr><th><input type="checkbox" id="ocSelectAll" title="Chọn tất cả"></th><th>Mã đơn / Ngày ĐK</th><th>MST / Tên công ty</th><th>Khách hàng / Nhân viên</th><th>NCC / Gói cước</th><th style="text-align:right">Thành tiền</th><th style="text-align:right">Thực thu</th><th>Đã thanh toán</th><th>Ngày thanh toán</th><th style="text-align:right">Còn nợ</th><th>Trạng thái / Hình thức TT</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
     el('ocBody').querySelectorAll('.oc-full-inline').forEach(button => button.remove());
@@ -759,6 +1513,14 @@
     const nutGhiChu = event.target.closest('.oc-note-button');
     if (nutGhiChu) {
       moSuaGhiChu(row, order);
+      return;
+    }
+    if (event.target.closest('.oc-upload-unc')) {
+      if (typeof window.openPaymentUploadModal === 'function') {
+        window.openPaymentUploadModal(order._id, order);
+      } else {
+        alert('Chức năng gửi phiếu UNC chưa sẵn sàng.');
+      }
       return;
     }
     if (event.target.closest('.oc-report-payment')) {

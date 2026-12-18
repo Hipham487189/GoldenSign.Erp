@@ -342,9 +342,11 @@
     docUncBangAi(file);
   };
 
-  window.openPaymentUploadModal = function (orderId) {
+  window.openPaymentUploadModal = function (orderId, orderOverride = null) {
     closePaymentUploadModal();
-    const order = filteredOrders.find(item => String(item._id) === String(orderId)) || allOrders.find(item => String(item._id) === String(orderId));
+    const order = (orderOverride && typeof orderOverride === 'object' ? orderOverride : null)
+      || (Array.isArray(filteredOrders) ? filteredOrders.find(item => String(item._id) === String(orderId)) : null)
+      || (Array.isArray(allOrders) ? allOrders.find(item => String(item._id) === String(orderId)) : null);
     if (!order) return;
     orderIdDangMo = String(order._id || orderId || '');
     const customer = order['Tên Khách Hàng'] || order['Tên Công Ty '] || '--';
@@ -610,7 +612,10 @@
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể gửi phiếu UNC.');
       closePaymentUploadModal();
       showAppToast('Đã gửi phiếu UNC, chờ quản lý duyệt.');
-      applyFilters();
+      if (typeof applyFilters === 'function') applyFilters();
+      if (typeof window.refreshOrderCheck === 'function' && document.getElementById('orderCheckModal')) {
+        window.refreshOrderCheck();
+      }
     } catch (error) { alert(`Không thể gửi phiếu UNC: ${error.message}`); if (nutGui) nutGui.disabled = false; }
   };
 })();

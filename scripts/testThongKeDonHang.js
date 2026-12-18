@@ -11,7 +11,7 @@ assert.equal(ngayHienTaiVietNam(new Date('2026-11-07T17:00:00Z')).toISOString(),
 assert.equal(ngayHienTaiVietNam(new Date('2026-12-31T17:00:00Z')).toISOString(), '2027-01-01T00:00:00.000Z');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-const batDau = source.indexOf('function getStatsRange(period)');
+const batDau = source.indexOf('function getStatsRange(period, thangDuocChon)');
 const ketThuc = source.indexOf("\napp.get('/api/orders/debts'", batDau);
 assert.ok(batDau >= 0 && ketThuc > batDau);
 const handlers = {};
@@ -92,6 +92,87 @@ async function kiemTra() {
   assert.equal(typeof res.body.data.current.totalCollected, 'number');
   assert.equal(typeof res.body.data.current.uncPendingCount, 'number');
   assert.equal(pipelines[0][0].$match.registeredAtDate.$lt.toISOString(), '2026-11-09T00:00:00.000Z');
+
+  ketQuaAggregateTuyBien = null;
+  for (const [period, thangTongQuan, batDauKy, ketThucKy, batDauTruoc, soMoc] of [
+    ['month', '2024-02', '2024-02-01', '2024-03-01', '2024-01-01', 29],
+    ['month', '2025-01', '2025-01-01', '2025-02-01', '2024-12-01', 31],
+    ['quarter', '2025-12', '2025-10-01', '2026-01-01', '2025-07-01', 92],
+    ['year', '2024-05', '2024-01-01', '2025-01-01', '2023-01-01', 12]
+  ]) {
+    pipelines.length = 0;
+    await handlers['/api/orders/stats']({ query: { period, thangTongQuan }, auth: {} }, res);
+    assert.equal(res.body.success, true);
+    assert.equal(pipelines[0][0].$match.registeredAtDate.$gte.toISOString().slice(0, 10), batDauKy);
+    assert.equal(pipelines[0][0].$match.registeredAtDate.$lt.toISOString().slice(0, 10), ketThucKy);
+    assert.equal(pipelines[1][0].$match.registeredAtDate.$gte.toISOString().slice(0, 10), batDauTruoc);
+    assert.equal(pipelines[1][0].$match.registeredAtDate.$lt.toISOString().slice(0, 10), batDauKy);
+    assert.equal(pipelines[0][0].$match.$and[1]['Nhân Viên Đăng Ký'], 'Nhân viên A');
+    assert.equal(res.body.data.xuHuong.length, soMoc);
+  }
+  pipelines.length = 0;
+  await handlers['/api/orders/stats']({ query: { period: 'quarter', thangTongQuan: '2026-10' }, auth: {} }, res);
+  assert.equal(pipelines[0][0].$match.registeredAtDate.$lt.toISOString(), '2026-11-09T00:00:00.000Z');
+  for (const query of [
+    { period: 'month', thangTongQuan: '2024-13' },
+    { period: 'month', thangTongQuan: '' },
+    { period: 'year', thangTongQuan: '9999-01' },
+    { period: 'week', thangTongQuan: '2024-01' },
+    { period: 'month', thangTongQuan: ['2024-01'] }
+  ]) {
+    pipelines.length = 0;
+    const loi = response();
+    await handlers['/api/orders/stats']({ query, auth: {} }, loi);
+    assert.equal(loi.code, 400);
+    assert.equal(loi.body.success, false);
+    assert.equal(pipelines.length, 0);
+  }
+
+  const html = fs.readFileSync(path.join(__dirname, '..', 'DATAGS_modern_youth_lux_smooth (1).html'), 'utf8');
+  const dauGiaoDien = html.indexOf('    function getOverviewPeriodLabel()');
+  const cuoiGiaoDien = html.indexOf('    function getSupplierCost(', dauGiaoDien);
+  assert.ok(dauGiaoDien >= 0 && cuoiGiaoDien > dauGiaoDien);
+  const phanTu = {
+    overviewPeriodPicker: {},
+    overviewMonth: { validity: { valid: true } },
+    overviewQuarter: {},
+    overviewYear: {},
+    overviewPeriodLabel: {}
+  };
+  let soLanTai = 0;
+  let thongBao = '';
+  const giaoDien = {
+    document: { getElementById: id => phanTu[id], querySelectorAll: () => [] },
+    overviewPeriod: 'month',
+    ngayTongQuan: new Date(2026, 10, 8),
+    currentTab: 'overview',
+    renderOverviewDashboard: () => { soLanTai += 1; },
+    showAppToast: message => { thongBao = message; }
+  };
+  vm.runInNewContext(html.slice(dauGiaoDien, cuoiGiaoDien), giaoDien);
+  giaoDien.capNhatBoChonKyTongQuan();
+  assert.equal(phanTu.overviewMonth.value, '2026-11');
+  phanTu.overviewMonth.value = '2024-02';
+  giaoDien.chonKyTongQuan();
+  assert.equal(giaoDien.getOverviewPeriodLabel(), 'Tháng 2/2024');
+  giaoDien.setOverviewPeriod('quarter');
+  phanTu.overviewQuarter.value = '4';
+  phanTu.overviewYear.value = '2023';
+  giaoDien.chonKyTongQuan();
+  assert.equal(giaoDien.getOverviewPeriodLabel(), 'Quý 4/2023');
+  giaoDien.setOverviewPeriod('year');
+  phanTu.overviewYear.value = '2022';
+  giaoDien.chonKyTongQuan();
+  assert.equal(giaoDien.getOverviewPeriodLabel(), 'Năm 2022');
+  const truocLoi = soLanTai;
+  phanTu.overviewYear.value = '';
+  giaoDien.chonKyTongQuan();
+  assert.equal(soLanTai, truocLoi);
+  assert.equal(phanTu.overviewYear.value, 2022);
+  assert.ok(thongBao.includes('năm từ 1900 đến 9998'));
+  giaoDien.setOverviewPeriod('week');
+  assert.equal(phanTu.overviewPeriodPicker.hidden, true);
+
   pipelines.length = 0;
   coQuyenTaiChinhGiaLap = false;
   ketQuaAggregateTuyBien = null;

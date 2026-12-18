@@ -3089,12 +3089,264 @@ app.get('/api/orders/check', requireAuth, requirePermission('view_orders'), asyn
   }
 });
 
+let ghiChuNhanhMigrationPromise = null;
+
+function chuanHoaKyGhiChu(nguon = {}) {
+  const rawKy = String(nguon.ky || '').trim();
+  if (rawKy) {
+    const match = rawKy.match(/^(\d{4})-(\d{1,2})$/);
+    if (!match) return null;
+    const nam = Number(match[1]);
+    const thang = Number(match[2]);
+    if (nam < 2020 || nam > 2100 || thang < 1 || thang > 12) return null;
+    return { ky: `${nam}-${String(thang).padStart(2, '0')}`, nam, thang };
+  }
+  const hasYearOrMonth = nguon.year !== undefined && nguon.year !== ''
+    || nguon.month !== undefined && nguon.month !== '';
+  if (hasYearOrMonth) {
+    const nam = Number(nguon.year);
+    const thang = Number(nguon.month);
+    if (!Number.isInteger(nam) || nam < 2020 || nam > 2100 || !Number.isInteger(thang) || thang < 1 || thang > 12) {
+      return null;
+    }
+    return { ky: `${nam}-${String(thang).padStart(2, '0')}`, nam, thang };
+  }
+  const hienTai = ngayHienTaiVietNam().toISOString().slice(0, 7);
+  const [namStr, thangStr] = hienTai.split('-');
+  return { ky: hienTai, nam: Number(namStr), thang: Number(thangStr) };
+}
+
+function tinhKyTruoc(ky) {
+  const [namStr, thangStr] = String(ky).split('-');
+  let nam = Number(namStr);
+  let thang = Number(thangStr) - 1;
+  if (thang < 1) {
+    thang = 12;
+    nam -= 1;
+  }
+  return `${nam}-${String(thang).padStart(2, '0')}`;
+}
+
+const TRANG_THAI_GHI_CHU_HOP_LE = ['chua_check', 'da_check', 'bao_thanh_toan', 'da_thanh_toan'];
+
+async function chuanHoaDuLieuGhiChuNhanh() {
+  if (!ghiChuNhanhMigrationPromise) {
+    ghiChuNhanhMigrationPromise = (async () => {
+      try {
+        const indexes = await GhiChuKiemTraDonHang.collection.indexes();
+        const coIndexTenCu = indexes.some(idx => idx.name === 'ten_1' && idx.unique);
+        if (coIndexTenCu) {
+          await GhiChuKiemTraDonHang.collection.dropIndex('ten_1').catch(err => {
+            if (err?.codeName !== 'IndexNotFound') throw err;
+          });
+        }
+        await GhiChuKiemTraDonHang.updateMany(
+          { $or: [{ ky: { $exists: false } }, { ky: null }, { ky: '' }] },
+          { $set: { ky: '2026-12', daKiemTra: false, trangThai: 'chua_check', nguon: 'thu_cong' } }
+        );
+        await GhiChuKiemTraDonHang.updateMany(
+          { $or: [{ trangThai: { $exists: false } }, { trangThai: null }, { trangThai: '' }], daKiemTra: true },
+          { $set: { trangThai: 'da_thanh_toan' } }
+        );
+        await GhiChuKiemTraDonHang.updateMany(
+          { $or: [{ trangThai: { $exists: false } }, { trangThai: null }, { trangThai: '' }] },
+          { $set: { trangThai: 'chua_check' } }
+        );
+        await GhiChuKiemTraDonHang.createIndexes();
+      } catch (error) {
+        ghiChuNhanhMigrationPromise = null;
+        throw error;
+      }
+    })();
+  }
+  return ghiChuNhanhMigrationPromise;
+}
+
+function chuanHoaSoTienGhiChu(raw) {
+  if (raw === null || raw === undefined || raw === '') return { ok: true, value: null };
+  const so = Number(raw);
+  if (!Number.isFinite(so) || so < 0 || so > 1e13) return { ok: false, value: null };
+  return { ok: true, value: Math.round(so) };
+}
+
+async function tinhNoThangChoDanhSachGhiChu(items, kyInfo, accessUser) {
+  const ketQua = new Map();
+  if (!Array.isArray(items) || !items.length) return ketQua;
+
+  const ids = items.map(i => i.khachHangId).filter(id => id && mongoose.isValidObjectId(id));
+  const names = [...new Set(items.map(i => String(i.ten || '').trim()).filter(Boolean))];
+  const orConds = [];
+  if (ids.length) orConds.push({ _id: { $in: ids } });
+  if (names.length) orConds.push({ name: { $in: names } });
+
+  const customers = orConds.length
+    ? await Customer.find({ $or: orConds, isActive: { $ne: false } })
+        .select('_id name company tenTruoc')
+        .limit(500)
+        .lean()
+    : [];
+
+  const cusById = new Map();
+  const cusByName = new Map();
+  customers.forEach(kh => {
+    cusById.set(String(kh._id), kh);
+    const nKey = String(kh.name || '').trim().toLowerCase();
+    if (nKey) cusByName.set(nKey, kh);
+  });
+
+  const keysPerItem = new Map();
+  const allMatchStrings = new Set();
+  items.forEach(item => {
+    const tenGoc = String(item.ten || '').trim();
+    const kh = (item.khachHangId && cusById.get(String(item.khachHangId)))
+      || cusByName.get(tenGoc.toLowerCase());
+    const keys = new Set();
+    if (tenGoc) keys.add(tenGoc.toLowerCase());
+    if (kh) {
+      [kh.name, kh.company, ...(Array.isArray(kh.tenTruoc) ? kh.tenTruoc : [])].forEach(t => {
+        const s = String(t || '').trim().toLowerCase();
+        if (s) keys.add(s);
+      });
+    }
+    keys.forEach(k => allMatchStrings.add(k));
+    keysPerItem.set(String(item._id), keys);
+  });
+
+  const boLocDon = {
+    ...buildOrderFilter({ year: String(kyInfo.nam), month: String(kyInfo.thang) }, { scopeUser: accessUser }),
+    'TÌNH TRẠNG': { $not: /hủy|huỷ/i }
+  };
+
+  const thongKeDon = allMatchStrings.size
+    ? await DonHang.aggregate([
+        { $match: boLocDon },
+        {
+          $project: {
+            tenKhach: { $toLower: { $trim: { input: { $ifNull: ['$Tên Khách Hàng', ''] } } } },
+            noDon: { $max: [0, orderDebtExpression()] }
+          }
+        },
+        { $match: { tenKhach: { $in: [...allMatchStrings] } } },
+        { $group: { _id: '$tenKhach', noThang: { $sum: '$noDon' }, soDon: { $sum: 1 } } }
+      ]).option({ maxTimeMS: 15000 })
+    : [];
+
+  const donByKey = new Map();
+  thongKeDon.forEach(r => {
+    if (r?._id) donByKey.set(String(r._id), { no: Number(r.noThang || 0), soDon: Number(r.soDon || 0) });
+  });
+
+  items.forEach(item => {
+    const keys = keysPerItem.get(String(item._id)) || new Set();
+    let tongNo = 0;
+    let tongDon = 0;
+    keys.forEach(k => {
+      const hit = donByKey.get(k);
+      if (hit) {
+        tongNo += hit.no;
+        tongDon += hit.soDon;
+      }
+    });
+    ketQua.set(String(item._id), { noHeThong: Math.round(tongNo), soDonHeThong: tongDon });
+  });
+
+  return ketQua;
+}
+
 app.get('/api/orders/check-notes', requireAuth, requirePermission('view_orders'), async (req, res) => {
   try {
-    const items = await GhiChuKiemTraDonHang.find({})
-      .select('_id ten noiDung capNhatBoi updatedAt')
-      .sort({ ten: 1 })
-      .limit(100)
+    await chuanHoaDuLieuGhiChuNhanh();
+    const kyInfo = chuanHoaKyGhiChu(req.query);
+    if (!kyInfo) {
+      return res.status(400).json({ success: false, message: 'Kỳ tháng/năm không hợp lệ.' });
+    }
+    const trangThai = TRANG_THAI_GHI_CHU_HOP_LE.includes(req.query.trangThai) ? req.query.trangThai : 'all';
+    const q = String(req.query.q || '').trim().slice(0, 120);
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 50));
+
+    const baseFilter = { ky: kyInfo.ky };
+    const andConditions = [];
+    if (trangThai === 'chua_check') {
+      andConditions.push({ $or: [{ trangThai: 'chua_check' }, { trangThai: { $exists: false }, daKiemTra: { $ne: true } }] });
+    } else if (trangThai !== 'all') {
+      andConditions.push({ trangThai });
+    }
+    if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
+      andConditions.push({ $or: [{ ten: rx }, { noiDung: rx }] });
+    }
+    const filter = andConditions.length ? { ...baseFilter, $and: andConditions } : baseFilter;
+
+    const accessUser = await getAccessUser(req);
+    const [rawItems, total, nhomThongKe] = await Promise.all([
+      GhiChuKiemTraDonHang.find(filter)
+        .select('_id ky ten khachHangId trangThai daKiemTra kiemTraLuc kiemTraBoi noiDung soTien nguon capNhatBoi updatedAt')
+        .sort({ daKiemTra: 1, ten: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      GhiChuKiemTraDonHang.countDocuments(filter),
+      GhiChuKiemTraDonHang.aggregate([
+        { $match: baseFilter },
+        {
+          $group: {
+            _id: {
+              $ifNull: [
+                '$trangThai',
+                { $cond: ['$daKiemTra', 'da_thanh_toan', 'chua_check'] }
+              ]
+            },
+            soLuong: { $sum: 1 },
+            tongSoTien: { $sum: { $ifNull: ['$soTien', 0] } }
+          }
+        }
+      ]).option({ maxTimeMS: 10000 })
+    ]);
+
+    const noTheoDong = await tinhNoThangChoDanhSachGhiChu(rawItems, kyInfo, accessUser);
+    const items = rawItems.map(item => {
+      const info = noTheoDong.get(String(item._id)) || { noHeThong: 0, soDonHeThong: 0 };
+      return { ...item, noHeThong: info.noHeThong, soDonHeThong: info.soDonHeThong };
+    });
+
+    const thongKe = { tong: 0, chuaCheck: 0, daCheck: 0, baoThanhToan: 0, daThanhToan: 0, tongSoTien: 0 };
+    nhomThongKe.forEach(item => {
+      const so = item.soLuong || 0;
+      thongKe.tong += so;
+      thongKe.tongSoTien += Number(item.tongSoTien || 0);
+      if (item._id === 'da_check') thongKe.daCheck += so;
+      else if (item._id === 'bao_thanh_toan') thongKe.baoThanhToan += so;
+      else if (item._id === 'da_thanh_toan') thongKe.daThanhToan += so;
+      else thongKe.chuaCheck += so;
+    });
+
+    res.json({
+      success: true,
+      data: {
+        ky: kyInfo.ky,
+        items,
+        thongKe,
+        meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.get('/api/orders/check-notes/goi-y-ktdv', requireAuth, requirePermission('view_orders'), async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    const filter = { type: 'KTDV', isActive: { $ne: false } };
+    if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
+      filter.$or = [{ name: rx }, { code: rx }, { company: rx }, { mst: rx }];
+    }
+    const items = await Customer.find(filter)
+      .select('_id name code company')
+      .sort({ name: 1 })
+      .limit(20)
       .lean();
     res.json({ success: true, data: items });
   } catch (error) {
@@ -3104,17 +3356,494 @@ app.get('/api/orders/check-notes', requireAuth, requirePermission('view_orders')
 
 app.post('/api/orders/check-notes', requireAuth, requirePermission('manage_orders'), async (req, res) => {
   try {
+    await chuanHoaDuLieuGhiChuNhanh();
+    const kyInfo = chuanHoaKyGhiChu(req.body);
+    if (!kyInfo) {
+      return res.status(400).json({ success: false, message: 'Kỳ tháng/năm không hợp lệ.' });
+    }
     const ten = String(req.body.ten || '').trim();
     const noiDung = String(req.body.noiDung || '').trim();
     if (!ten || ten.length > 120 || noiDung.length > 2000) {
       return res.status(400).json({ success: false, message: 'Tên hoặc nội dung ghi chú không hợp lệ.' });
     }
+    const nguoiThucHien = req.auth?.username || 'Hệ thống';
+    const capNhat = { noiDung, capNhatBoi: nguoiThucHien };
+    if (req.body.soTien !== undefined) {
+      const kqTien = chuanHoaSoTienGhiChu(req.body.soTien);
+      if (!kqTien.ok) return res.status(400).json({ success: false, message: 'Số tiền không hợp lệ.' });
+      capNhat.soTien = kqTien.value;
+    }
+    if (req.body.khachHangId !== undefined && req.body.khachHangId !== null && req.body.khachHangId !== '') {
+      if (!mongoose.isValidObjectId(req.body.khachHangId)) {
+        return res.status(400).json({ success: false, message: 'Mã khách hàng không hợp lệ.' });
+      }
+      capNhat.khachHangId = req.body.khachHangId;
+    }
+    if (req.body.trangThai !== undefined) {
+      const trangThai = String(req.body.trangThai || '').trim();
+      if (!TRANG_THAI_GHI_CHU_HOP_LE.includes(trangThai)) {
+        return res.status(400).json({ success: false, message: 'Trạng thái kiểm tra không hợp lệ.' });
+      }
+      capNhat.trangThai = trangThai;
+      capNhat.daKiemTra = trangThai === 'da_thanh_toan';
+      capNhat.kiemTraLuc = trangThai === 'chua_check' ? null : new Date();
+      capNhat.kiemTraBoi = trangThai === 'chua_check' ? '' : nguoiThucHien;
+    } else if (typeof req.body.daKiemTra === 'boolean') {
+      capNhat.daKiemTra = req.body.daKiemTra;
+      capNhat.trangThai = req.body.daKiemTra ? 'da_thanh_toan' : 'chua_check';
+      capNhat.kiemTraLuc = req.body.daKiemTra ? new Date() : null;
+      capNhat.kiemTraBoi = req.body.daKiemTra ? nguoiThucHien : '';
+    }
     const item = await GhiChuKiemTraDonHang.findOneAndUpdate(
-      { ten },
-      { $set: { noiDung, capNhatBoi: req.auth?.username || 'Hệ thống' } },
+      { ky: kyInfo.ky, ten },
+      { $set: capNhat, $setOnInsert: { ky: kyInfo.ky, ten, nguon: 'thu_cong' } },
       { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
-    ).select('_id ten noiDung capNhatBoi updatedAt').lean();
+    ).select('_id ky ten khachHangId trangThai daKiemTra kiemTraLuc kiemTraBoi noiDung soTien nguon capNhatBoi updatedAt').lean();
     res.status(201).json({ success: true, data: item });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.patch('/api/orders/check-notes/:id', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã ghi chú không hợp lệ.' });
+    }
+    const nguoiThucHien = req.auth?.username || 'Hệ thống';
+    const capNhat = { capNhatBoi: nguoiThucHien };
+
+    if (req.body.ten !== undefined) {
+      const ten = String(req.body.ten || '').trim();
+      if (!ten || ten.length > 120) {
+        return res.status(400).json({ success: false, message: 'Tên khách hàng không hợp lệ.' });
+      }
+      capNhat.ten = ten;
+    }
+    if (req.body.noiDung !== undefined) {
+      const noiDung = String(req.body.noiDung || '').trim();
+      if (noiDung.length > 2000) {
+        return res.status(400).json({ success: false, message: 'Nội dung ghi chú tối đa 2000 ký tự.' });
+      }
+      capNhat.noiDung = noiDung;
+    }
+    if (req.body.soTien !== undefined) {
+      const kqTien = chuanHoaSoTienGhiChu(req.body.soTien);
+      if (!kqTien.ok) return res.status(400).json({ success: false, message: 'Số tiền không hợp lệ.' });
+      capNhat.soTien = kqTien.value;
+    }
+    if (req.body.trangThai !== undefined) {
+      const trangThai = String(req.body.trangThai || '').trim();
+      if (!TRANG_THAI_GHI_CHU_HOP_LE.includes(trangThai)) {
+        return res.status(400).json({ success: false, message: 'Trạng thái kiểm tra không hợp lệ.' });
+      }
+      capNhat.trangThai = trangThai;
+      capNhat.daKiemTra = trangThai === 'da_thanh_toan';
+      capNhat.kiemTraLuc = trangThai === 'chua_check' ? null : new Date();
+      capNhat.kiemTraBoi = trangThai === 'chua_check' ? '' : nguoiThucHien;
+    } else if (req.body.daKiemTra !== undefined) {
+      if (typeof req.body.daKiemTra !== 'boolean') {
+        return res.status(400).json({ success: false, message: 'Trạng thái kiểm tra không hợp lệ.' });
+      }
+      capNhat.daKiemTra = req.body.daKiemTra;
+      capNhat.trangThai = req.body.daKiemTra ? 'da_thanh_toan' : 'chua_check';
+      capNhat.kiemTraLuc = req.body.daKiemTra ? new Date() : null;
+      capNhat.kiemTraBoi = req.body.daKiemTra ? nguoiThucHien : '';
+    }
+
+    const item = await GhiChuKiemTraDonHang.findByIdAndUpdate(
+      req.params.id,
+      { $set: capNhat },
+      { new: true, runValidators: true }
+    ).select('_id ky ten khachHangId trangThai daKiemTra kiemTraLuc kiemTraBoi noiDung soTien nguon capNhatBoi updatedAt').lean();
+
+    if (!item) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy dòng ghi chú.' });
+    }
+    res.json({ success: true, data: item });
+  } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ success: false, message: 'Tên khách hàng đã tồn tại trong kỳ này.' });
+    }
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/orders/check-notes/lay-so-tien-du-lieu', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    await chuanHoaDuLieuGhiChuNhanh();
+    const kyInfo = chuanHoaKyGhiChu(req.body);
+    if (!kyInfo) {
+      return res.status(400).json({ success: false, message: 'Kỳ tháng/năm không hợp lệ.' });
+    }
+    const ghiDe = req.body?.ghiDe === true;
+    const accessUser = await getAccessUser(req);
+    const items = await GhiChuKiemTraDonHang.find({ ky: kyInfo.ky })
+      .select('_id ten khachHangId soTien')
+      .limit(500)
+      .lean();
+    if (!items.length) {
+      return res.json({ success: true, data: { ky: kyInfo.ky, daCapNhat: 0, tongDong: 0 } });
+    }
+
+    const noTheoDong = await tinhNoThangChoDanhSachGhiChu(items, kyInfo, accessUser);
+    const nguoiThucHien = req.auth?.username || 'Hệ thống';
+    const ops = [];
+    items.forEach(item => {
+      if (!ghiDe && item.soTien !== null && item.soTien !== undefined) return;
+      const info = noTheoDong.get(String(item._id)) || { noHeThong: 0 };
+      ops.push({
+        updateOne: {
+          filter: { _id: item._id },
+          update: { $set: { soTien: info.noHeThong, capNhatBoi: nguoiThucHien } }
+        }
+      });
+    });
+
+    let daCapNhat = 0;
+    if (ops.length) {
+      const kq = await GhiChuKiemTraDonHang.bulkWrite(ops, { ordered: false });
+      daCapNhat = kq.modifiedCount || ops.length;
+    }
+
+    res.json({ success: true, data: { ky: kyInfo.ky, daCapNhat, tongDong: items.length } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.delete('/api/orders/check-notes', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    await chuanHoaDuLieuGhiChuNhanh();
+    const rawKy = String(req.query.ky || req.body?.ky || '').trim();
+    const match = rawKy.match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+    if (!match) {
+      return res.status(400).json({ success: false, message: 'Vui lòng chỉ định kỳ tháng/năm hợp lệ để xóa.' });
+    }
+    const ky = `${match[1]}-${match[2]}`;
+    const ketQua = await GhiChuKiemTraDonHang.deleteMany({ ky });
+    res.json({ success: true, data: { ky, daXoa: ketQua.deletedCount || 0 } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.delete('/api/orders/check-notes/:id', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã ghi chú không hợp lệ.' });
+    }
+    const deleted = await GhiChuKiemTraDonHang.findByIdAndDelete(req.params.id).select('_id').lean();
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy dòng ghi chú.' });
+    }
+    res.json({ success: true, data: { _id: deleted._id } });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.get('/api/orders/check-notes/danh-sach-ktdv', requireAuth, requirePermission('view_orders'), async (req, res) => {
+  try {
+    await chuanHoaDuLieuGhiChuNhanh();
+    const kyInfo = chuanHoaKyGhiChu(req.query);
+    if (!kyInfo) {
+      return res.status(400).json({ success: false, message: 'Kỳ tháng/năm không hợp lệ.' });
+    }
+    const q = String(req.query.q || '').trim().slice(0, 80);
+    const chiCoDonThang = req.query.chiCoDonThang === '1';
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 100));
+
+    const accessUser = await getAccessUser(req);
+    const boLocDon = {
+      ...buildOrderFilter({ year: String(kyInfo.nam), month: String(kyInfo.thang) }, { scopeUser: accessUser }),
+      'TÌNH TRẠNG': { $not: /hủy|huỷ/i }
+    };
+    const filter = { type: 'KTDV', isActive: { $ne: false } };
+    if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
+      filter.$or = [{ name: rx }, { code: rx }, { company: rx }, { mst: rx }, { phone: rx }];
+    }
+
+    const [dsHienCo, nhomTenDon] = await Promise.all([
+      GhiChuKiemTraDonHang.find({ ky: kyInfo.ky }).select('ten').limit(1000).lean(),
+      DonHang.aggregate([
+        { $match: boLocDon },
+        { $group: { _id: null, tenKhach: { $addToSet: '$Tên Khách Hàng' }, tenCongTy: { $addToSet: '$Tên Công Ty ' } } }
+      ]).option({ maxTimeMS: 15000 })
+    ]);
+
+    const tenDaCo = new Set(dsHienCo.map(item => String(item.ten || '').trim().toLowerCase()).filter(Boolean));
+    const tenTrongThang = new Set();
+    (nhomTenDon[0]?.tenKhach || []).forEach(v => {
+      const s = String(v || '').trim().toLowerCase();
+      if (s) tenTrongThang.add(s);
+    });
+    (nhomTenDon[0]?.tenCongTy || []).forEach(v => {
+      const s = String(v || '').trim().toLowerCase();
+      if (s) tenTrongThang.add(s);
+    });
+
+    const khopDonThang = kh => {
+      const cacTen = [kh.name, kh.company, ...(Array.isArray(kh.tenTruoc) ? kh.tenTruoc : [])];
+      return cacTen.some(t => tenTrongThang.has(String(t || '').trim().toLowerCase()));
+    };
+
+    let rawItems = [];
+    let total = 0;
+    if (chiCoDonThang) {
+      const tatCa = await Customer.find(filter)
+        .select('_id name code company phone tenTruoc')
+        .sort({ name: 1 })
+        .limit(2000)
+        .lean();
+      const daLoc = tatCa.filter(khopDonThang);
+      total = daLoc.length;
+      rawItems = daLoc.slice((page - 1) * limit, page * limit);
+    } else {
+      const [trangHienTai, tong] = await Promise.all([
+        Customer.find(filter)
+          .select('_id name code company phone tenTruoc')
+          .sort({ name: 1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean(),
+        Customer.countDocuments(filter)
+      ]);
+      rawItems = trangHienTai;
+      total = tong;
+    }
+
+    const items = rawItems.map(kh => ({
+      _id: kh._id,
+      name: kh.name,
+      code: kh.code || '',
+      company: kh.company || '',
+      phone: kh.phone || '',
+      daCoTrongDanhSach: tenDaCo.has(String(kh.name || '').trim().toLowerCase()),
+      coDonTrongThang: khopDonThang(kh)
+    }));
+
+    res.json({
+      success: true,
+      data: {
+        ky: kyInfo.ky,
+        items,
+        meta: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) }
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/orders/check-notes/dong-bo-ktdv', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    await chuanHoaDuLieuGhiChuNhanh();
+    const kyInfo = chuanHoaKyGhiChu(req.body);
+    if (!kyInfo) {
+      return res.status(400).json({ success: false, message: 'Kỳ tháng/năm không hợp lệ.' });
+    }
+    const nguoiThucHien = req.auth?.username || 'Hệ thống';
+
+    if (Array.isArray(req.body.khachHangs)) {
+      const dsChon = req.body.khachHangs;
+      if (!dsChon.length || dsChon.length > 500) {
+        return res.status(400).json({ success: false, message: 'Vui lòng chọn từ 1 đến 500 khách hàng.' });
+      }
+      const dsHienCo = await GhiChuKiemTraDonHang.find({ ky: kyInfo.ky }).select('ten').limit(1000).lean();
+      const tenDaCo = new Set(dsHienCo.map(item => String(item.ten || '').trim().toLowerCase()).filter(Boolean));
+      const ops = [];
+      let hopLe = 0;
+
+      for (const muc of dsChon) {
+        const ten = String(muc?.ten || '').trim();
+        if (!ten || ten.length > 120) continue;
+        const khachHangId = muc?.id && mongoose.isValidObjectId(muc.id) ? muc.id : null;
+        hopLe += 1;
+        const key = ten.toLowerCase();
+        if (tenDaCo.has(key)) continue;
+        tenDaCo.add(key);
+        ops.push({
+          updateOne: {
+            filter: { ky: kyInfo.ky, ten },
+            update: {
+              $setOnInsert: {
+                ky: kyInfo.ky,
+                ten,
+                khachHangId,
+                noiDung: '',
+                trangThai: 'chua_check',
+                daKiemTra: false,
+                nguon: 'ktdv_thang',
+                capNhatBoi: nguoiThucHien
+              }
+            },
+            upsert: true
+          }
+        });
+      }
+
+      let themMoi = 0;
+      if (ops.length) {
+        const kq = await GhiChuKiemTraDonHang.bulkWrite(ops, { ordered: false });
+        themMoi = kq.upsertedCount || 0;
+      }
+      return res.json({
+        success: true,
+        data: {
+          ky: kyInfo.ky,
+          tongChon: hopLe,
+          themMoi,
+          daTonTai: Math.max(0, hopLe - themMoi)
+        }
+      });
+    }
+
+    const accessUser = await getAccessUser(req);
+    const boLocDon = {
+      ...buildOrderFilter({ year: String(kyInfo.nam), month: String(kyInfo.thang) }, { scopeUser: accessUser }),
+      'TÌNH TRẠNG': { $not: /hủy|huỷ/i }
+    };
+
+    const [dsKtdv, nhomTenDon, dsHienCo] = await Promise.all([
+      Customer.find({ type: 'KTDV', isActive: { $ne: false } })
+        .select('_id name company tenTruoc')
+        .limit(2000)
+        .lean(),
+      DonHang.aggregate([
+        { $match: boLocDon },
+        { $group: { _id: null, tenKhach: { $addToSet: '$Tên Khách Hàng' }, tenCongTy: { $addToSet: '$Tên Công Ty ' } } }
+      ]).option({ maxTimeMS: 15000 }),
+      GhiChuKiemTraDonHang.find({ ky: kyInfo.ky }).select('ten').limit(1000).lean()
+    ]);
+
+    const tenTrongThang = new Set();
+    (nhomTenDon[0]?.tenKhach || []).forEach(v => {
+      const s = String(v || '').trim().toLowerCase();
+      if (s) tenTrongThang.add(s);
+    });
+    (nhomTenDon[0]?.tenCongTy || []).forEach(v => {
+      const s = String(v || '').trim().toLowerCase();
+      if (s) tenTrongThang.add(s);
+    });
+
+    const khachKhop = dsKtdv.filter(kh => {
+      const cacTen = [kh.name, kh.company, ...(Array.isArray(kh.tenTruoc) ? kh.tenTruoc : [])];
+      return cacTen.some(t => tenTrongThang.has(String(t || '').trim().toLowerCase()));
+    });
+
+    const tenDaCo = new Set(dsHienCo.map(item => String(item.ten || '').trim().toLowerCase()).filter(Boolean));
+    let themMoi = 0;
+    const ops = [];
+    khachKhop.forEach(kh => {
+      const ten = String(kh.name || '').trim();
+      const key = ten.toLowerCase();
+      if (!ten || tenDaCo.has(key)) return;
+      tenDaCo.add(key);
+      ops.push({
+        updateOne: {
+          filter: { ky: kyInfo.ky, ten },
+          update: {
+            $setOnInsert: {
+              ky: kyInfo.ky,
+              ten,
+              khachHangId: kh._id,
+              noiDung: '',
+              trangThai: 'chua_check',
+              daKiemTra: false,
+              nguon: 'ktdv_thang',
+              capNhatBoi: nguoiThucHien
+            }
+          },
+          upsert: true
+        }
+      });
+    });
+    if (ops.length) {
+      const kq = await GhiChuKiemTraDonHang.bulkWrite(ops, { ordered: false });
+      themMoi = kq.upsertedCount || 0;
+    }
+
+    res.json({
+      success: true,
+      data: {
+        ky: kyInfo.ky,
+        tongKtdvThang: khachKhop.length,
+        themMoi,
+        daTonTai: khachKhop.length - themMoi
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+app.post('/api/orders/check-notes/sao-chep-thang-truoc', requireAuth, requirePermission('manage_orders'), async (req, res) => {
+  try {
+    await chuanHoaDuLieuGhiChuNhanh();
+    const kyInfo = chuanHoaKyGhiChu(req.body);
+    if (!kyInfo) {
+      return res.status(400).json({ success: false, message: 'Kỳ tháng/năm không hợp lệ.' });
+    }
+    const tuKy = req.body?.tuKy
+      ? (chuanHoaKyGhiChu({ ky: req.body.tuKy })?.ky || null)
+      : tinhKyTruoc(kyInfo.ky);
+    if (!tuKy) {
+      return res.status(400).json({ success: false, message: 'Kỳ nguồn không hợp lệ.' });
+    }
+
+    const [dsNguon, dsHienCo] = await Promise.all([
+      GhiChuKiemTraDonHang.find({ ky: tuKy }).select('ten khachHangId').limit(500).lean(),
+      GhiChuKiemTraDonHang.find({ ky: kyInfo.ky }).select('ten').limit(1000).lean()
+    ]);
+    if (!dsNguon.length) {
+      return res.status(400).json({ success: false, message: `Kỳ ${tuKy} chưa có danh sách để sao chép.` });
+    }
+
+    const tenDaCo = new Set(dsHienCo.map(item => String(item.ten || '').trim().toLowerCase()).filter(Boolean));
+    const nguoiThucHien = req.auth?.username || 'Hệ thống';
+    const ops = [];
+    dsNguon.forEach(item => {
+      const ten = String(item.ten || '').trim();
+      const key = ten.toLowerCase();
+      if (!ten || tenDaCo.has(key)) return;
+      tenDaCo.add(key);
+      ops.push({
+        updateOne: {
+          filter: { ky: kyInfo.ky, ten },
+          update: {
+            $setOnInsert: {
+              ky: kyInfo.ky,
+              ten,
+              khachHangId: item.khachHangId || null,
+              noiDung: '',
+              trangThai: 'chua_check',
+              daKiemTra: false,
+              nguon: 'sao_chep',
+              capNhatBoi: nguoiThucHien
+            }
+          },
+          upsert: true
+        }
+      });
+    });
+    let themMoi = 0;
+    if (ops.length) {
+      const kq = await GhiChuKiemTraDonHang.bulkWrite(ops, { ordered: false });
+      themMoi = kq.upsertedCount || 0;
+    }
+
+    res.json({
+      success: true,
+      data: {
+        ky: kyInfo.ky,
+        tuKy,
+        themMoi,
+        daTonTai: dsNguon.length - themMoi
+      }
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

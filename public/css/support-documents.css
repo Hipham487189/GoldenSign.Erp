@@ -797,3 +797,266 @@ body.tl-doc-editing { overflow:hidden; }
   .tl-reader-actions { width:100%; margin-left:0; }
   .tl-article-footer { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Dark Mode for Hướng Dẫn Hỗ Trợ */
+html[data-theme="dark"] body .tl-hub {
+  background: #0b1324;
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #f1f5f9;
+  box-shadow: 0 18px 40px rgba(2, 6, 23, 0.45);
+}
+html[data-theme="dark"] body .tl-hub-header {
+  background: #0f172a;
+  border-top-color: rgba(148, 163, 184, 0.2);
+}
+html[data-theme="dark"] body .tl-hub-brand strong { color: #f8fafc; }
+html[data-theme="dark"] body .tl-hub-brand small { color: #94a3b8; }
+html[data-theme="dark"] body .tl-hub-header .support-documents-search .form-input {
+  background: #131f36;
+  border-color: rgba(148, 163, 184, 0.26);
+  color: #f8fafc;
+}
+html[data-theme="dark"] body .tl-hub-header .support-documents-search .form-input:focus {
+  background: #162440;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+}
+html[data-theme="dark"] body .tl-hub-header kbd {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #94a3b8;
+}
+html[data-theme="dark"] body .tl-hub-actions .btn-secondary {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+html[data-theme="dark"] body .tl-hub-actions .btn-secondary:hover {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.5);
+  color: #93c5fd;
+}
+
+/* Cột trái: Chủ đề & danh sách */
+html[data-theme="dark"] body .tl-sidebar {
+  background: #0d1628;
+  border-right-color: rgba(148, 163, 184, 0.2);
+}
+html[data-theme="dark"] body .tl-sidebar-heading { color: #94a3b8; }
+html[data-theme="dark"] body .tl-sidebar-heading button,
+html[data-theme="dark"] body .tl-sidebar-footer button {
+  background: #131f36;
+  border-color: rgba(148, 163, 184, 0.26);
+  color: #cbd5e1;
+}
+html[data-theme="dark"] body .tl-sidebar-heading button:hover,
+html[data-theme="dark"] body .tl-sidebar-footer button:hover:not(:disabled) {
+  color: #60a5fa;
+  border-color: rgba(96, 165, 250, 0.5);
+}
+html[data-theme="dark"] body .tl-topic-item { color: #cbd5e1; }
+html[data-theme="dark"] body .tl-topic-item:hover { background: rgba(148, 163, 184, 0.1); }
+html[data-theme="dark"] body .tl-topic-item > i:first-child { color: #60a5fa; }
+html[data-theme="dark"] body .tl-topic-item em {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+html[data-theme="dark"] body .tl-topic-item.active {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.42);
+  color: #93c5fd;
+  box-shadow: inset 3px 0 0 #3b82f6;
+}
+html[data-theme="dark"] body .tl-topic-item.active em {
+  background: rgba(59, 130, 246, 0.28);
+  color: #bfdbfe;
+}
+html[data-theme="dark"] body .tl-document-list { border-top-color: rgba(148, 163, 184, 0.18); }
+html[data-theme="dark"] body .tl-document-list-title { color: #94a3b8; }
+html[data-theme="dark"] body .tl-document-link { color: #cbd5e1; }
+html[data-theme="dark"] body .tl-document-link:hover { background: rgba(148, 163, 184, 0.1); }
+html[data-theme="dark"] body .tl-document-link.active {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+html[data-theme="dark"] body .tl-document-link.active i { color: #60a5fa; }
+html[data-theme="dark"] body .tl-sidebar-footer {
+  border-top-color: rgba(148, 163, 184, 0.18);
+  color: #94a3b8;
+}
+
+/* Cột giữa: Nội dung tài liệu */
+html[data-theme="dark"] body .tl-reader { background: #0b1324; }
+html[data-theme="dark"] body .tl-article {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.22);
+  box-shadow: 0 14px 32px rgba(2, 6, 23, 0.45);
+}
+html[data-theme="dark"] body .tl-article-badge {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+html[data-theme="dark"] body .tl-article-meta { color: #94a3b8; }
+html[data-theme="dark"] body .tl-reader-action {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.36);
+  color: #93c5fd;
+}
+html[data-theme="dark"] body .tl-reader-action:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+html[data-theme="dark"] body .tl-reader-action.is-danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #fca5a5;
+}
+html[data-theme="dark"] body .tl-reader-action.is-danger:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+html[data-theme="dark"] body .tl-article-breadcrumb { color: #60a5fa; }
+html[data-theme="dark"] body .tl-article-breadcrumb i { color: #64748b; }
+html[data-theme="dark"] body .tl-article h1 { color: #f8fafc; }
+html[data-theme="dark"] body .tl-article-intro { color: #94a3b8; }
+html[data-theme="dark"] body .tl-article-content {
+  border-top-color: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+}
+html[data-theme="dark"] body .tl-article-content h1,
+html[data-theme="dark"] body .tl-article-content h2,
+html[data-theme="dark"] body .tl-article-content h3,
+html[data-theme="dark"] body .tl-article-content h4 { color: #f1f5f9; }
+html[data-theme="dark"] body .tl-article-content a { color: #60a5fa; }
+html[data-theme="dark"] body .tl-doc-rich td,
+html[data-theme="dark"] body .tl-doc-rich th { border-color: rgba(148, 163, 184, 0.25); }
+html[data-theme="dark"] body .tl-doc-rich th { background: #131f36; color: #f8fafc; }
+html[data-theme="dark"] body .tl-doc-rich blockquote {
+  background: rgba(20, 184, 166, 0.12);
+  border-left-color: #14b8a6;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] body .tl-doc-rich hr { border-top-color: rgba(148, 163, 184, 0.24); }
+html[data-theme="dark"] body .tl-article-footer {
+  border-top-color: rgba(148, 163, 184, 0.2);
+  color: #94a3b8;
+}
+html[data-theme="dark"] body .tl-article-footer .btn-secondary {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+html[data-theme="dark"] body .tl-article-footer .btn-secondary:hover {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: rgba(96, 165, 250, 0.5);
+  color: #93c5fd;
+}
+html[data-theme="dark"] body .trang-tai-lieu .support-document-empty { color: #94a3b8; }
+html[data-theme="dark"] body .trang-tai-lieu .support-document-empty i {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.35);
+  color: #60a5fa;
+}
+
+/* Khối quy trình & hộp ghi chú trong bài viết */
+html[data-theme="dark"] body .tl-process-flow {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.1) 0%, #131f36 35%);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+html[data-theme="dark"] body .tl-process-title { color: #34d399; }
+html[data-theme="dark"] body .tl-process-step {
+  background: #0f172a;
+  border-color: rgba(56, 189, 248, 0.3);
+  box-shadow: 0 6px 16px rgba(2, 6, 23, 0.35);
+}
+html[data-theme="dark"] body .tl-process-text { color: #f1f5f9; }
+html[data-theme="dark"] body .tl-process-arrow { color: #34d399; }
+html[data-theme="dark"] body .tl-process-end {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+html[data-theme="dark"] body .tl-process-flow-cards .tl-process-step {
+  background: linear-gradient(160deg, rgba(59, 130, 246, 0.12), #0f172a);
+  border-color: rgba(96, 165, 250, 0.32);
+}
+html[data-theme="dark"] body .tl-process-flow-timeline {
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.12), #131f36 35%);
+  border-color: rgba(167, 139, 250, 0.35);
+}
+html[data-theme="dark"] body .tl-process-flow-timeline .tl-process-step {
+  background: transparent;
+  box-shadow: none;
+}
+html[data-theme="dark"] body .tl-process-flow-checklist .tl-process-step {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.32);
+}
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-info { background: rgba(14, 165, 233, 0.12); border-color: rgba(56, 189, 248, 0.4); }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-info .tl-text-box-icon,
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-info .tl-text-box-body > b { color: #38bdf8; }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-success { background: rgba(16, 185, 129, 0.12); border-color: rgba(52, 211, 153, 0.4); }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-success .tl-text-box-icon,
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-success .tl-text-box-body > b { color: #34d399; }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-warning { background: rgba(245, 158, 11, 0.12); border-color: rgba(251, 191, 36, 0.4); }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-warning .tl-text-box-icon,
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-warning .tl-text-box-body > b { color: #fbbf24; }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-danger { background: rgba(239, 68, 68, 0.12); border-color: rgba(248, 113, 113, 0.4); }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-danger .tl-text-box-icon,
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-danger .tl-text-box-body > b { color: #f87171; }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-purple { background: rgba(139, 92, 246, 0.12); border-color: rgba(167, 139, 250, 0.4); }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-purple .tl-text-box-icon,
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-purple .tl-text-box-body > b { color: #a78bfa; }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-neutral { background: rgba(148, 163, 184, 0.12); border-color: rgba(148, 163, 184, 0.35); }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-neutral .tl-text-box-icon,
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-neutral .tl-text-box-body > b { color: #cbd5e1; }
+html[data-theme="dark"] body .tl-doc-rich .tl-text-box-body > p { color: #e2e8f0; }
+
+/* Cột phải: Mục lục, Thông tin, Người đã xem, Lịch sử cập nhật */
+html[data-theme="dark"] body .tl-document-aside {
+  background: #0d1628;
+  border-left-color: rgba(148, 163, 184, 0.2);
+}
+html[data-theme="dark"] body .tl-aside-card { border-bottom-color: rgba(148, 163, 184, 0.18); }
+html[data-theme="dark"] body .tl-aside-title { color: #f1f5f9; }
+html[data-theme="dark"] body .tl-aside-title i {
+  background: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+}
+html[data-theme="dark"] body .tl-outline-item {
+  border-left-color: rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+}
+html[data-theme="dark"] body .tl-outline-item:hover {
+  background: rgba(59, 130, 246, 0.15);
+  border-left-color: #60a5fa;
+  color: #93c5fd;
+}
+html[data-theme="dark"] body .tl-outline-empty { color: #94a3b8; }
+html[data-theme="dark"] body .tl-document-info dt { color: #94a3b8; }
+html[data-theme="dark"] body .tl-document-info dd { color: #e2e8f0; }
+html[data-theme="dark"] body .tl-view-summary { color: #94a3b8; }
+html[data-theme="dark"] body .tl-view-summary strong { color: #60a5fa; }
+html[data-theme="dark"] body .tl-view-avatar {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.35);
+  color: #93c5fd;
+}
+html[data-theme="dark"] body .tl-view-row strong { color: #e2e8f0; }
+html[data-theme="dark"] body .tl-view-row small { color: #94a3b8; }
+html[data-theme="dark"] body .tl-history-row { color: #94a3b8; }
+html[data-theme="dark"] body .tl-history-row:not(:last-child)::before { background: rgba(148, 163, 184, 0.25); }
+html[data-theme="dark"] body .tl-history-dot {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+html[data-theme="dark"] body .tl-history-row.is-latest .tl-history-dot {
+  background: #3b82f6;
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+}
+html[data-theme="dark"] body .tl-history-row strong { color: #cbd5e1; }
+html[data-theme="dark"] body .tl-history-row.is-latest strong { color: #93c5fd; }
+html[data-theme="dark"] body .tl-history-row small { color: #94a3b8; }

@@ -1,6 +1,7 @@
 .app-toast {
   top: 1rem;
   right: 1rem;
+  z-index: 100000 !important;
   border: 1px solid rgba(20, 184, 166, 0.32);
   border-radius: var(--ui-radius-md);
   background: var(--bg-card-solid);
@@ -9,6 +10,8 @@
 
 .app-toast-title,
 .app-toast-icon { color: var(--brand-teal-500); }
+
+.app-alert-backdrop { z-index: 99999 !important; }
 
 .app-alert-dialog {
   border: 1px solid var(--border-strong);

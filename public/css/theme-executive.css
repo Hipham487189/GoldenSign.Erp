@@ -323,7 +323,7 @@ html[data-theme] body .top-banner span { color: var(--primary); }
 html[data-theme] body .overview-period-bar,
 html[data-theme] body .overview-period-bar * { box-shadow: none; }
 html[data-theme] body .overview-period-bar { background: var(--surface-2); border: 1px solid var(--border); color: var(--text-secondary); border-radius: var(--radius-lg); }
-html[data-theme] body .app-alert-backdrop { background: rgba(2, 8, 5, 0.55); }
+html[data-theme] body .app-alert-backdrop { z-index: 99999 !important; background: rgba(2, 8, 5, 0.55); }
 html[data-theme] body .app-alert-dialog { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
 html[data-theme] body .app-alert-head { color: var(--text); border-bottom-color: var(--border); }
 html[data-theme] body .app-alert-body { color: var(--text-secondary); }

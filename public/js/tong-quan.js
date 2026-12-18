@@ -976,6 +976,7 @@
 
   async function renderOverviewDashboard() {
     const yeuCauId = ++tongQuanYeuCauId;
+    capNhatBoChonKyTongQuan();
     document.querySelectorAll('.overview-period-btn').forEach(button => {
       button.classList.toggle('active', button.dataset.period === overviewPeriod);
     });
@@ -987,7 +988,11 @@
 
     let stats;
     try {
-      const response = await fetch(`${API_URL}/stats?period=${encodeURIComponent(overviewPeriod)}`);
+      const thamSo = new URLSearchParams({ period: overviewPeriod });
+      if (['month', 'quarter', 'year'].includes(overviewPeriod)) {
+        thamSo.set('thangTongQuan', `${ngayTongQuan.getFullYear()}-${String(ngayTongQuan.getMonth() + 1).padStart(2, '0')}`);
+      }
+      const response = await fetch(`${API_URL}/stats?${thamSo}`);
       const result = await response.json();
       if (yeuCauId !== tongQuanYeuCauId || currentTab !== 'overview') return;
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể tải thống kê tổng quan');
