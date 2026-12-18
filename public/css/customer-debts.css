@@ -465,3 +465,27 @@ body:not(.light-mode) .cd-drawer-head {
   .cd-drawer-section .cd-table th,
   .cd-drawer-section .cd-table td { padding: 9px 10px; }
 }
+
+.cd-ded-actions { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cd-ded-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: .72rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--cd-border);
+  background: var(--cd-surface);
+  color: var(--cd-text);
+  transition: all .15s ease;
+}
+.cd-ded-action-btn:disabled { opacity: .6; cursor: not-allowed; }
+.cd-ded-edit-btn:hover:not(:disabled) { border-color: #0f766e; color: #0f766e; background: rgba(15, 118, 110, .08); }
+.cd-ded-delete-btn { color: #b91c1c; border-color: rgba(185, 28, 28, .25); }
+.cd-ded-delete-btn:hover:not(:disabled) { background: rgba(220, 38, 38, .1); border-color: #dc2626; }
+body.dark-mode .cd-ded-action-btn { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .14); color: #e2e8f0; }
+body.dark-mode .cd-ded-edit-btn:hover:not(:disabled) { border-color: #2dd4bf; color: #2dd4bf; background: rgba(45, 212, 191, .12); }
+body.dark-mode .cd-ded-delete-btn { color: #fca5a5; border-color: rgba(248, 113, 113, .3); }
+body.dark-mode .cd-ded-delete-btn:hover:not(:disabled) { background: rgba(239, 68, 68, .18); border-color: #f87171; }

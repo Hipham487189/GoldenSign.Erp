@@ -1006,7 +1006,7 @@ router.get('/khach-hang/detail', async (req, res) => {
         ...(employeeName ? { nhanVienPhuTrach: employeeName } : {}),
         ...(dieuKienThoiGianKhauTru(range) || {})
       })
-        .select('loai soTien ngayPhatSinh kyApDung ghiChu maPhieuGop trangThai nguoiGui nguoiDuyet lyDoTuChoi createdAt')
+        .select('loai soTien ngayPhatSinh kyApDung ghiChu maPhieuGop trangThai nguoiGui nguoiDuyet lyDoTuChoi tep.ten createdAt')
         .sort({ ngayPhatSinhDate: -1, createdAt: -1 })
         .limit(50)
         .lean(),

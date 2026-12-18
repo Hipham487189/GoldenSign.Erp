@@ -5,7 +5,7 @@ const KhoaSoCongNoKhach = require('../models/KhoaSoCongNoKhach');
 const { TRANG_THAI_KICH_HOAT } = require('../services/chiTietDonHang');
 const { tongHopDongKichHoat } = require('../services/tongHopChiTietDonHang');
 const { kiemTraTepUnc } = require('../services/quanLyPhieuUncNhieuSanPham');
-const { luuTepUnc, docTepUnc } = require('../services/tepUncMongo');
+const { luuTepUnc, docTepUnc, xoaTepUnc } = require('../services/tepUncMongo');
 const {
   loiNghiepVu,
   tinhConNoDonHang,
@@ -413,6 +413,79 @@ module.exports = function taoRouterUncGopKhach(h) {
     }
   });
 
+  router.put('/khau-tru/:id', async (req, res) => {
+    try {
+      const quyen = await layQuyen(req, res, 'gui');
+      if (!quyen) return;
+      if (!mongoose.isValidObjectId(req.params.id)) throw loiNghiepVu('Mã khoản khấu trừ không hợp lệ.');
+      const doc = await h.KhauTruCongNoKhach.findById(req.params.id).lean();
+      if (!doc) throw loiNghiepVu('Không tìm thấy khoản khấu trừ.', 404);
+      if (!quyen.isAdmin) {
+        if (doc.trangThai !== 'Chờ Duyệt' || doc.nguoiGui !== String(req.auth?.username || '').trim()) {
+          throw loiNghiepVu('Bạn chỉ có thể chỉnh sửa khoản khấu trừ đang chờ duyệt do mình tạo.', 403);
+        }
+      }
+
+      const loai = String(req.body?.loai || '').trim();
+      if (!loai || loai.length > 120) throw loiNghiepVu('Vui lòng chọn hoặc nhập loại khấu trừ.');
+      const soTien = Number(req.body?.soTien);
+      if (!Number.isSafeInteger(soTien) || soTien <= 0) throw loiNghiepVu('Số tiền khấu trừ phải là số nguyên dương.');
+      const ngayPhatSinh = String(req.body?.ngayPhatSinh || '').trim();
+      if (!kiemTraNgay(ngayPhatSinh)) throw loiNghiepVu('Ngày phát sinh không hợp lệ.');
+
+      const namCu = Number(String(doc.ngayPhatSinh || '').slice(0, 4));
+      const namMoi = Number(ngayPhatSinh.slice(0, 4));
+      const cacNamKiemTra = [...new Set([namCu, namMoi].filter(n => Number.isInteger(n) && n >= 2000 && n <= 2100))];
+      for (const namKt of cacNamKiemTra) {
+        const daKhoaSo = await KhoaSoCongNoKhach.exists({ tenKhachHang: doc.tenKhachHang, nam: namKt });
+        if (daKhoaSo) {
+          throw loiNghiepVu(`Công nợ năm ${namKt} của khách hàng "${doc.tenKhachHang}" đã khóa sổ, không thể chỉnh sửa khoản khấu trừ.`, 409);
+        }
+      }
+
+      const kyApDung = String(req.body?.kyApDung || ngayPhatSinh.slice(0, 7)).trim();
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(kyApDung)) throw loiNghiepVu('Kỳ áp dụng không hợp lệ.');
+      const ghiChu = String(req.body?.ghiChu || '').trim().slice(0, 500);
+
+      let tepMoi = null;
+      if (req.body?.tep?.duLieu) {
+        kiemTraTepUnc(req.body.tep.duLieu);
+        const tenTep = String(req.body.tep.ten || 'chung-tu').trim().slice(0, 255);
+        tepMoi = await luuTepUnc(h.Order, { ten: tenTep, duLieu: req.body.tep.duLieu });
+      }
+
+      const updateFields = {
+        loai,
+        soTien,
+        ngayPhatSinh,
+        kyApDung,
+        ngayPhatSinhDate: new Date(`${ngayPhatSinh}T00:00:00.000Z`),
+        ghiChu,
+        ...(tepMoi ? { tep: tepMoi } : {})
+      };
+
+      let updated;
+      try {
+        updated = await h.KhauTruCongNoKhach.findByIdAndUpdate(
+          req.params.id,
+          { $set: updateFields },
+          { new: true }
+        ).lean();
+      } catch (err) {
+        if (tepMoi) xoaTepUnc(h.Order, tepMoi).catch(() => {});
+        throw err;
+      }
+
+      if (tepMoi && (doc.tep?.thamChieu || doc.tep?.maTep)) {
+        xoaTepUnc(h.Order, doc.tep).catch(() => {});
+      }
+
+      return res.json({ success: true, data: updated });
+    } catch (loi) {
+      return baoLoi(res, loi);
+    }
+  });
+
   router.delete('/khau-tru/:id', async (req, res) => {
     try {
       const quyen = await layQuyen(req, res, 'gui');
@@ -425,7 +498,17 @@ module.exports = function taoRouterUncGopKhach(h) {
           throw loiNghiepVu('Bạn chỉ có thể xóa khoản khấu trừ đang chờ duyệt do mình tạo.', 403);
         }
       }
+      const namPhatSinh = Number(String(doc.ngayPhatSinh || '').slice(0, 4));
+      if (Number.isInteger(namPhatSinh) && namPhatSinh >= 2000 && namPhatSinh <= 2100) {
+        const daKhoaSo = await KhoaSoCongNoKhach.exists({ tenKhachHang: doc.tenKhachHang, nam: namPhatSinh });
+        if (daKhoaSo) {
+          throw loiNghiepVu(`Công nợ năm ${namPhatSinh} của khách hàng "${doc.tenKhachHang}" đã khóa sổ, không thể xóa khoản khấu trừ.`, 409);
+        }
+      }
       await h.KhauTruCongNoKhach.deleteOne({ _id: req.params.id });
+      if (doc.tep?.thamChieu || doc.tep?.maTep) {
+        xoaTepUnc(h.Order, doc.tep).catch(() => {});
+      }
       return res.json({ success: true });
     } catch (loi) {
       return baoLoi(res, loi);

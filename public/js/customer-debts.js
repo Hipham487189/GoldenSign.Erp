@@ -22,7 +22,10 @@
     collapsedTables: Object.create(null),
     options: { employees: [], customers: [] },
     isAdmin: false,
+    username: '',
     coQuyenSuaTaiChinh: false,
+    detailDeductions: [],
+    detailEmployeeName: '',
     employeeSelfId: '',
     employeeSelfName: ''
   };
@@ -1038,6 +1041,8 @@
     state.detailYear = Number(data.year) || new Date().getFullYear();
     state.detailKhoaSo = data.khoaSo || null;
     state.detailLockedYears = [...lockedYears];
+    state.detailDeductions = Array.isArray(data.deductions) ? data.deductions : [];
+    state.detailEmployeeName = String(data.customer?.employee || '');
     const coTheSuaDonHang = order => state.coQuyenSuaTaiChinh && !lockedYears.has(layNamDonHang(order.date)) && (!state.employeeSelfName || order.employee === state.employeeSelfName);
     const paymentHistory = data.orders.flatMap(order => (order.paymentHistory || []).map(payment => ({ ...payment, orderCode: order.orderCode })));
     state.detailPaymentHistory = paymentHistory;
@@ -1117,11 +1122,19 @@
       </section>
       <section class="cd-drawer-section cd-deductions-section">
         <div class="cd-drawer-section-heading"><div><span class="cd-section-eyebrow">ĐỐI SOÁT</span><h4>Khoản khấu trừ / Phí khác</h4><p>Các khoản trả tiền hồ sơ, phí khác hoặc điều chỉnh công nợ của khách (chỉ khoản Đã Duyệt mới trừ vào Còn nợ).</p></div><span class="cd-section-count">${(data.deductions || []).length} khoản</span></div>
-        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Ngày phát sinh</th><th>Loại khấu trừ</th><th>Số tiền</th><th>Ghi chú</th><th>Trạng thái</th><th>Người gửi</th></tr></thead>
+        <div class="cd-table-scroll"><table class="cd-table"><thead><tr><th>Ngày phát sinh</th><th>Loại khấu trừ</th><th>Số tiền</th><th>Ghi chú</th><th>Trạng thái</th><th>Người gửi</th>${state.coQuyenGuiUnc ? '<th>Thao tác</th>' : ''}</tr></thead>
         <tbody>${(data.deductions || []).length ? data.deductions.map(kt => {
           const badgeCls = kt.trangThai === 'Đã Duyệt' ? 'cd-badge-clear' : kt.trangThai === 'Từ Chối' ? 'cd-badge-open' : 'cd-badge-open';
-          return `<tr><td>${escapeHtml(kt.ngayPhatSinh || '—')}</td><td>${escapeHtml(kt.loai || '—')}</td><td><strong>${money(kt.soTien)}</strong></td><td>${escapeHtml(kt.ghiChu || '—')}${kt.maPhieuGop ? ` <small>(${escapeHtml(kt.maPhieuGop)})</small>` : ''}</td><td><span class="cd-badge ${badgeCls}">${escapeHtml(kt.trangThai || '')}</span></td><td>${escapeHtml(kt.nguoiGui || '—')}</td></tr>`;
-        }).join('') : '<tr><td colspan="6" class="cd-empty">Chưa có khoản khấu trừ / phí khác nào trong kỳ.</td></tr>'}</tbody></table></div>
+          const namKt = Number(String(kt.ngayPhatSinh || '').slice(0, 4));
+          const biKhoaSo = Number.isInteger(namKt) && lockedYears.has(namKt);
+          const coTheSuaXoa = !biKhoaSo && (state.isAdmin || (kt.trangThai === 'Chờ Duyệt' && kt.nguoiGui === state.username));
+          const thaoTacTd = state.coQuyenGuiUnc
+            ? `<td>${coTheSuaXoa
+              ? `<div class="cd-ded-actions"><button type="button" class="cd-ded-action-btn cd-ded-edit-btn" data-edit-deduction="${escapeHtml(kt._id)}" title="Chỉnh sửa khoản khấu trừ"><i class="fa-solid fa-pen-to-square"></i><span>Sửa</span></button><button type="button" class="cd-ded-action-btn cd-ded-delete-btn" data-delete-deduction="${escapeHtml(kt._id)}" title="Xóa khoản khấu trừ"><i class="fa-solid fa-trash-can"></i><span>Xóa</span></button></div>`
+              : (biKhoaSo ? `<span class="cd-muted" title="Đã khóa sổ năm ${namKt}"><i class="fa-solid fa-lock"></i></span>` : '—')}</td>`
+            : '';
+          return `<tr><td>${escapeHtml(kt.ngayPhatSinh || '—')}</td><td>${escapeHtml(kt.loai || '—')}</td><td><strong>${money(kt.soTien)}</strong></td><td>${escapeHtml(kt.ghiChu || '—')}${kt.maPhieuGop ? ` <small>(${escapeHtml(kt.maPhieuGop)})</small>` : ''}</td><td><span class="cd-badge ${badgeCls}">${escapeHtml(kt.trangThai || '')}</span></td><td>${escapeHtml(kt.nguoiGui || '—')}</td>${thaoTacTd}</tr>`;
+        }).join('') : `<tr><td colspan="${state.coQuyenGuiUnc ? 7 : 6}" class="cd-empty">Chưa có khoản khấu trừ / phí khác nào trong kỳ.</td></tr>`}</tbody></table></div>
       </section>`;
   }
 
@@ -1524,6 +1537,8 @@
   function handleDrawerClick(event) {
     const batchUncButton = event.target.closest('[data-open-batch-unc]');
     const deductionButton = event.target.closest('[data-open-deduction]');
+    const editDeductionButton = event.target.closest('[data-edit-deduction]');
+    const deleteDeductionButton = event.target.closest('[data-delete-deduction]');
     const lockBookButton = event.target.closest('[data-open-lock-book]');
     const historyButton = event.target.closest('[data-open-payment-history]');
     const exportButton = event.target.closest('[data-export-customer]');
@@ -1546,6 +1561,20 @@
           await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
         }
       });
+    } else if (editDeductionButton) {
+      const id = editDeductionButton.dataset.editDeduction;
+      const kt = (state.detailDeductions || []).find(item => String(item._id) === String(id));
+      if (!kt) return;
+      window.UncGopKhach?.openDeductionModal({
+        customerName: state.customerLabel,
+        employeeName: state.detailEmployeeName || '',
+        deduction: kt,
+        onSuccess: async () => {
+          await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
+        }
+      });
+    } else if (deleteDeductionButton) {
+      xoaKhoanKhauTru(deleteDeductionButton);
     } else if (lockBookButton) {
       moModalKhoaSo();
     } else if (historyButton) {
@@ -1572,6 +1601,33 @@
     }
   }
 
+  async function xoaKhoanKhauTru(button) {
+    const id = button?.dataset?.deleteDeduction;
+    if (!id) return;
+    const kt = (state.detailDeductions || []).find(item => String(item._id) === String(id));
+    const moTa = kt ? `${kt.loai || 'Khấu trừ'} (${money(kt.soTien)})` : 'khoản khấu trừ này';
+    if (!window.confirm(`Xác nhận xóa ${moTa}?`)) return;
+    const originalHtml = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    try {
+      const baseUrl = window.API_BASE_URL || '';
+      const response = await fetch(`${baseUrl}/api/unc-gop-khach/khau-tru/${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Không thể xóa khoản khấu trừ.');
+      }
+      if (typeof window.showToast === 'function') window.showToast('Đã xóa khoản khấu trừ.', 'success');
+      await Promise.all([openCustomerDetail(state.customerLabel), loadReport()]);
+    } catch (error) {
+      window.alert(error.message || 'Không thể xóa khoản khấu trừ.');
+      button.disabled = false;
+      button.innerHTML = originalHtml;
+    }
+  }
+
   async function init(user) {
     if (!root) return;
     document.getElementById('customerDebtHeaderTabs')?.remove();
@@ -1581,6 +1637,7 @@
     state.initialized = true;
     state.tab = 'customer';
     state.isAdmin = user?.role?.name === 'Admin';
+    state.username = String(user?.username || '').trim();
     const quyen = user?.role?.permissions || [];
     state.coQuyenGuiUnc = state.isAdmin || quyen.includes('manage_orders');
     state.coQuyenSuaTaiChinh = quyen.includes('manage_orders') && (
