@@ -329,6 +329,63 @@ router.post('/files', requirePermission('support:create'), async (req, res) => {
   }
 });
 
+router.put('/files/:id', requirePermission('support:edit'), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Mã tài liệu không hợp lệ.' });
+    }
+    const body = req.body || {};
+    const update = {};
+
+    if (Object.prototype.hasOwnProperty.call(body, 'folderId')) {
+      const rawFolderId = body.folderId;
+      if (!rawFolderId || rawFolderId === 'none' || rawFolderId === 'all') {
+        update.folderId = null;
+      } else {
+        if (!mongoose.Types.ObjectId.isValid(rawFolderId)) {
+          return res.status(400).json({ success: false, message: 'Mã bộ tài liệu không hợp lệ.' });
+        }
+        const exists = await SupportFolder.exists({ _id: rawFolderId });
+        if (!exists) {
+          return res.status(404).json({ success: false, message: 'Không tìm thấy bộ tài liệu.' });
+        }
+        update.folderId = rawFolderId;
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'name')) {
+      const name = String(body.name || '').trim();
+      if (!name || name.length > 200 || /\.(html?|xhtml|svg|m?js)$/i.test(name)) {
+        return res.status(400).json({ success: false, message: 'Tên tài liệu không hợp lệ.' });
+      }
+      update.name = name;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'description')) {
+      update.description = String(body.description || '').trim().slice(0, 500);
+    }
+
+    if (!Object.keys(update).length) {
+      return res.status(400).json({ success: false, message: 'Không có thông tin cần cập nhật.' });
+    }
+
+    const updated = await SupportFile.findByIdAndUpdate(
+      req.params.id,
+      { $set: update },
+      { new: true, runValidators: true }
+    )
+      .select('-fileData')
+      .lean();
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy tài liệu.' });
+    }
+    return res.json({ success: true, data: updated });
+  } catch (error) {
+    return res.status(400).json({ success: false, message: error.message });
+  }
+});
+
 router.delete('/files/:id', requirePermission('support:delete'), async (req, res) => {
   try {
     const file = await SupportFile.findByIdAndDelete(req.params.id);

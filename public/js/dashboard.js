@@ -232,6 +232,7 @@
   function taoHtmlSkeleton() {
     return `
       <div class="db-page" aria-busy="true">
+        <div class="db-skeleton-hero"></div>
         <div class="db-skeleton-grid">
           <div class="db-skeleton-card"></div>
           <div class="db-skeleton-card"></div>
@@ -848,6 +849,10 @@
     const tongDtThang = theoNgay.reduce((s, item) => s + Number(item.doanhThu || 0), 0);
     const ngayCaoNhat = theoNgay.reduce((max, item) => (Number(item.doanhThu || 0) > Number(max.doanhThu || 0) ? item : max), { ngay: '', doanhThu: 0 });
     const tbNgay = tongDtThang / soNgayDaQua;
+    const bienDongDtThang = tinhPhanTramThayDoi(thangNay.doanhThu, thangTruoc.doanhThu);
+    const bienDongDonThang = tinhPhanTramThayDoi(thangNay.soDon, thangTruoc.soDon);
+    const nhanNgayCaoNhat = ngayCaoNhat.ngay ? `Ngày ${ngayCaoNhat.ngay.slice(8, 10)}/${ngayCaoNhat.ngay.slice(5, 7)}` : '--';
+    let pulseLoiNhuanData = null;
 
     const tbDonHomNay = Number(homNay.soDon || 0) > 0 ? Number(homNay.doanhThu || 0) / Number(homNay.soDon || 1) : 0;
     const bienLnHomNay = tinhTyLe(homNay.loiNhuan, homNay.doanhThu);
@@ -960,6 +965,7 @@
       const tongLn12 = theoThang.reduce((s, i) => s + Number(i.loiNhuan || 0), 0);
       const bienLn12 = tinhTyLe(tongLn12, tongDt12);
       const dongTienMacDinh = layDuLieuDonutDongTien(lThangNay, mau);
+      pulseLoiNhuanData = { tongDt12, tongLn12, bienLn12, tyLeThuThang, soThang: theoThang.length };
 
       const heroLoiNhuan = [
         taoTheHero({
@@ -1079,39 +1085,123 @@
       ? new Date(data.capNhatLuc).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
       : new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
     const laTabLoiNhuan = tabPhuDangMo === 'loinhuan';
+    const tieuDeThang = `${ngayHienTai.getMonth() + 1}/${ngayHienTai.getFullYear()}`;
+    const metaTabs = {
+      hoatdong: {
+        title: `Toàn cảnh hoạt động hôm nay & tháng ${tieuDeThang}`,
+        sub: 'Số liệu nổi bật trong ngày đối chiếu với hôm qua và nhịp độ lũy kế toàn tháng.',
+        scopeIcon: 'fa-shield-halved',
+        scopeText: 'Theo phạm vi quyền xem đơn hàng'
+      },
+      loinhuan: {
+        title: `Phân tích lợi nhuận & dòng tiền tháng ${tieuDeThang}`,
+        sub: 'Lợi nhuận tạm tính = Doanh thu - Thực đóng công ty (chi phí NCC); đối chiếu theo tháng & chuỗi 12 tháng.',
+        scopeIcon: 'fa-lock-open',
+        scopeText: 'Dữ liệu tài chính quản trị'
+      }
+    };
+    const metaHienTai = laTabLoiNhuan ? metaTabs.loinhuan : metaTabs.hoatdong;
 
     return `
       <div class="db-page">
-        <div class="db-topbar">
-          <div class="db-tabs" role="tablist" aria-label="Dashboard">
-            <button type="button" role="tab" id="dashboardTabHoatDong" class="db-tab-btn" aria-selected="${!laTabLoiNhuan}" data-dashboard-tab="hoatdong">
-              <i class="fa-solid fa-calendar-day"></i><span>Hoạt động hàng ngày</span>
-            </button>
-            <button type="button" role="tab" id="dashboardTabLoiNhuan" class="db-tab-btn" aria-selected="${laTabLoiNhuan}" data-dashboard-tab="loinhuan">
-              <i class="fa-solid fa-chart-line"></i><span>Lợi nhuận hàng tháng</span>
-            </button>
-          </div>
-          <div class="db-meta-actions">
-            <span class="db-meta-pill"><i class="fa-regular fa-calendar"></i> Hôm nay: <strong>${esc(ngayHienTai.toLocaleDateString('vi-VN'))}</strong></span>
-            <span class="db-meta-pill"><i class="fa-regular fa-clock"></i> Cập nhật: <strong>${esc(thoiGianCapNhat)}</strong></span>
-            <button type="button" class="db-refresh-btn" id="btnDashboardRefresh" title="Làm mới số liệu Dashboard">
-              <i class="fa-solid fa-arrows-rotate"></i><span>Làm mới</span>
-            </button>
-          </div>
-        </div>
+        <header class="db-hero-header ${laTabLoiNhuan ? 'is-profit-mode' : ''}" id="dbHeroHeader">
+          <div class="db-hero-header-main">
+            <div class="db-hero-brand">
+              <div class="db-hero-kicker-row">
+                <span class="db-hero-kicker"><span class="db-live-dot" aria-hidden="true"></span> Trung tâm điều hành · DATAGS</span>
+                <span class="db-hero-scope" id="dbHeroScope"><i class="fa-solid ${metaHienTai.scopeIcon}"></i><span>${esc(metaHienTai.scopeText)}</span></span>
+              </div>
+              <h2 class="db-hero-title" id="dbHeroTitle">${esc(metaHienTai.title)}</h2>
+              <p class="db-hero-sub" id="dbHeroSub">${esc(metaHienTai.sub)}</p>
+            </div>
 
-        <section class="db-panel" id="dashboardPanelHoatDong" role="tabpanel" aria-labelledby="dashboardHoatDongTitle" ${laTabLoiNhuan ? 'hidden' : ''}>
-          <div class="db-panel-banner">
-            <div class="db-panel-heading">
-              <span class="db-panel-badge"><i class="fa-solid fa-bolt"></i></span>
-              <div>
-                <h2 class="db-panel-title" id="dashboardHoatDongTitle">Toàn cảnh hoạt động hôm nay &amp; tháng ${ngayHienTai.getMonth() + 1}/${ngayHienTai.getFullYear()}</h2>
-                <p class="db-panel-sub">Số liệu nổi bật trong ngày đối chiếu với hôm qua và nhịp độ lũy kế toàn tháng.</p>
+            <div class="db-hero-controls">
+              <div class="db-tabs" role="tablist" aria-label="Dashboard">
+                <button type="button" role="tab" id="dashboardTabHoatDong" class="db-tab-btn" aria-selected="${!laTabLoiNhuan}" data-dashboard-tab="hoatdong">
+                  <i class="fa-solid fa-calendar-day"></i><span>Hoạt động hàng ngày</span>
+                </button>
+                <button type="button" role="tab" id="dashboardTabLoiNhuan" class="db-tab-btn" aria-selected="${laTabLoiNhuan}" data-dashboard-tab="loinhuan">
+                  <i class="fa-solid fa-chart-line"></i><span>Lợi nhuận hàng tháng</span>
+                </button>
+              </div>
+              <div class="db-meta-actions">
+                <span class="db-meta-pill"><i class="fa-regular fa-calendar"></i> Hôm nay: <strong>${esc(ngayHienTai.toLocaleDateString('vi-VN'))}</strong></span>
+                <span class="db-meta-pill"><i class="fa-regular fa-clock"></i> Cập nhật: <strong>${esc(thoiGianCapNhat)}</strong></span>
+                <button type="button" class="db-refresh-btn" id="btnDashboardRefresh" title="Làm mới số liệu Dashboard">
+                  <i class="fa-solid fa-arrows-rotate"></i><span>Làm mới</span>
+                </button>
               </div>
             </div>
-            <span class="db-scope-note"><i class="fa-solid fa-shield-halved"></i> Theo phạm vi quyền xem đơn hàng</span>
           </div>
 
+          <div class="db-hero-pulse" id="dbPulseHoatDong" ${laTabLoiNhuan ? 'hidden' : ''}>
+            <div class="db-pulse-item">
+              <span class="db-pulse-label">Lũy kế DT tháng</span>
+              <div class="db-pulse-row">
+                <strong>${esc(dinhDangTienVnd(thangNay.doanhThu))}</strong>
+                <span class="db-pulse-delta ${bienDongDtThang.lop}">${esc(bienDongDtThang.nhan)}</span>
+              </div>
+              <span class="db-pulse-sub">Tháng trước: ${esc(dinhDangTrucTien(thangTruoc.doanhThu))}</span>
+            </div>
+            <div class="db-pulse-item">
+              <span class="db-pulse-label">Tổng đơn tháng</span>
+              <div class="db-pulse-row">
+                <strong>${esc(dinhDangSo(thangNay.soDon))} đơn</strong>
+                <span class="db-pulse-delta ${bienDongDonThang.lop}">${esc(bienDongDonThang.nhan)}</span>
+              </div>
+              <span class="db-pulse-sub">Tháng trước: ${esc(dinhDangSo(thangTruoc.soDon))} đơn</span>
+            </div>
+            <div class="db-pulse-item">
+              <span class="db-pulse-label">TB doanh thu / ngày</span>
+              <div class="db-pulse-row">
+                <strong>${esc(dinhDangTienVnd(tbNgay))}</strong>
+              </div>
+              <span class="db-pulse-sub">${esc(dinhDangSo(soNgayDaQua))} ngày phát sinh</span>
+            </div>
+            <div class="db-pulse-item">
+              <span class="db-pulse-label">Ngày cao nhất</span>
+              <div class="db-pulse-row">
+                <strong>${esc(nhanNgayCaoNhat)}</strong>
+              </div>
+              <span class="db-pulse-sub">${ngayCaoNhat.ngay ? esc(dinhDangTrucTien(ngayCaoNhat.doanhThu)) : 'Chưa có dữ liệu'}</span>
+            </div>
+          </div>
+
+          ${pulseLoiNhuanData ? `
+            <div class="db-hero-pulse" id="dbPulseLoiNhuan" ${laTabLoiNhuan ? '' : 'hidden'}>
+              <div class="db-pulse-item">
+                <span class="db-pulse-label">Tổng DT 12 tháng</span>
+                <div class="db-pulse-row">
+                  <strong>${esc(dinhDangTrucTien(pulseLoiNhuanData.tongDt12))}</strong>
+                </div>
+                <span class="db-pulse-sub">${esc(dinhDangSo(pulseLoiNhuanData.soThang))} tháng gần nhất</span>
+              </div>
+              <div class="db-pulse-item">
+                <span class="db-pulse-label">Tổng LN 12 tháng</span>
+                <div class="db-pulse-row">
+                  <strong>${esc(dinhDangTrucTien(pulseLoiNhuanData.tongLn12))}</strong>
+                </div>
+                <span class="db-pulse-sub">Lợi nhuận lũy kế</span>
+              </div>
+              <div class="db-pulse-item">
+                <span class="db-pulse-label">Biên LN TB 12T</span>
+                <div class="db-pulse-row">
+                  <strong>${esc(dinhDangPhanTram(pulseLoiNhuanData.bienLn12, 1))}</strong>
+                </div>
+                <span class="db-pulse-sub">Hiệu suất biên lợi nhuận</span>
+              </div>
+              <div class="db-pulse-item">
+                <span class="db-pulse-label">Tỷ lệ thu hồi tháng</span>
+                <div class="db-pulse-row">
+                  <strong>${esc(dinhDangPhanTram(pulseLoiNhuanData.tyLeThuThang, 1))}</strong>
+                </div>
+                <span class="db-pulse-sub">Đã thu / Tổng phải thu</span>
+              </div>
+            </div>
+          ` : ''}
+        </header>
+
+        <section class="db-panel" id="dashboardPanelHoatDong" role="tabpanel" aria-labelledby="dashboardTabHoatDong" ${laTabLoiNhuan ? 'hidden' : ''}>
           <div class="db-hero-grid ${coTaiChinh ? '' : 'db-hero-grid--2'}">${heroHoatDong}</div>
           <div class="db-mini-grid">${miniHoatDong}</div>
 
@@ -1186,17 +1276,7 @@
           </div>
         </section>
 
-        <section class="db-panel" id="dashboardPanelLoiNhuan" role="tabpanel" aria-labelledby="dashboardLoiNhuanTitle" ${laTabLoiNhuan ? '' : 'hidden'}>
-          <div class="db-panel-banner">
-            <div class="db-panel-heading">
-              <span class="db-panel-badge"><i class="fa-solid fa-chart-line"></i></span>
-              <div>
-                <h2 class="db-panel-title" id="dashboardLoiNhuanTitle">Phân tích lợi nhuận &amp; dòng tiền hàng tháng</h2>
-                <p class="db-panel-sub">Lợi nhuận tạm tính = Doanh thu - Thực đóng công ty (chi phí NCC); đối chiếu theo tháng và chuỗi 12 tháng.</p>
-              </div>
-            </div>
-            <span class="db-scope-note"><i class="fa-solid fa-lock-open"></i> Dữ liệu tài chính quản trị</span>
-          </div>
+        <section class="db-panel" id="dashboardPanelLoiNhuan" role="tabpanel" aria-labelledby="dashboardTabLoiNhuan" ${laTabLoiNhuan ? '' : 'hidden'}>
           ${htmlLoiNhuan}
         </section>
       </div>
@@ -1209,10 +1289,39 @@
         const chonTab = nut.dataset.dashboardTab === 'loinhuan' ? 'loinhuan' : 'hoatdong';
         if (tabPhuDangMo === chonTab) return;
         tabPhuDangMo = chonTab;
+        const laLoiNhuan = chonTab === 'loinhuan';
         const panelHoatDong = document.getElementById('dashboardPanelHoatDong');
         const panelLoiNhuan = document.getElementById('dashboardPanelLoiNhuan');
-        if (panelHoatDong) panelHoatDong.hidden = chonTab === 'loinhuan';
-        if (panelLoiNhuan) panelLoiNhuan.hidden = chonTab !== 'loinhuan';
+        if (panelHoatDong) panelHoatDong.hidden = laLoiNhuan;
+        if (panelLoiNhuan) panelLoiNhuan.hidden = !laLoiNhuan;
+
+        const heroHeader = document.getElementById('dbHeroHeader');
+        const heroTitle = document.getElementById('dbHeroTitle');
+        const heroSub = document.getElementById('dbHeroSub');
+        const heroScope = document.getElementById('dbHeroScope');
+        const pulseHoatDong = document.getElementById('dbPulseHoatDong');
+        const pulseLoiNhuan = document.getElementById('dbPulseLoiNhuan');
+        const now = new Date();
+        const tieuDeThang = `${now.getMonth() + 1}/${now.getFullYear()}`;
+        if (heroHeader) heroHeader.classList.toggle('is-profit-mode', laLoiNhuan);
+        if (heroTitle) {
+          heroTitle.textContent = laLoiNhuan
+            ? `Phân tích lợi nhuận & dòng tiền tháng ${tieuDeThang}`
+            : `Toàn cảnh hoạt động hôm nay & tháng ${tieuDeThang}`;
+        }
+        if (heroSub) {
+          heroSub.textContent = laLoiNhuan
+            ? 'Lợi nhuận tạm tính = Doanh thu - Thực đóng công ty (chi phí NCC); đối chiếu theo tháng & chuỗi 12 tháng.'
+            : 'Số liệu nổi bật trong ngày đối chiếu với hôm qua và nhịp độ lũy kế toàn tháng.';
+        }
+        if (heroScope) {
+          heroScope.innerHTML = laLoiNhuan
+            ? '<i class="fa-solid fa-lock-open"></i><span>Dữ liệu tài chính quản trị</span>'
+            : '<i class="fa-solid fa-shield-halved"></i><span>Theo phạm vi quyền xem đơn hàng</span>';
+        }
+        if (pulseHoatDong) pulseHoatDong.hidden = laLoiNhuan;
+        if (pulseLoiNhuan) pulseLoiNhuan.hidden = !laLoiNhuan;
+
         container.querySelectorAll('[data-dashboard-tab]').forEach(n => {
           n.setAttribute('aria-selected', String(n === nut));
         });

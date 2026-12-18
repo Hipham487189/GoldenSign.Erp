@@ -70,6 +70,18 @@
   let customerTimer;
   let productTimer;
   let archiveTimer;
+  let lastEditorRange = null;
+
+  document.addEventListener('selectionchange', () => {
+    const preview = document.getElementById('contractTemplatePreview');
+    if (!preview || preview.hidden) return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if (preview.contains(range.commonAncestorContainer)) {
+      lastEditorRange = range.cloneRange();
+    }
+  });
 
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const tien = value => `${Math.round(Number(value || 0)).toLocaleString('vi-VN')} đ`;
@@ -413,6 +425,7 @@
   }
 
   function veTrang() {
+    lastEditorRange = null;
     const box = document.getElementById('mainContainerBox');
     if (!box) return;
     const cfg = modeConfig();
@@ -555,7 +568,7 @@
 
               <div class="contract-config-actions">
                 ${canManage() ? `<button type="button" class="contract-btn contract-btn-primary" onclick="luuHoSoBayNgay(true)"><i class="fa-solid fa-floppy-disk"></i> ${state.editingArchiveId ? (cfg.isCustoms ? 'Cập nhật phiếu' : 'Cập nhật lưu') : (cfg.isCustoms ? 'Lưu phiếu Hải Quan' : 'Lưu 7 ngày')}</button>` : ''}
-                <button type="button" class="contract-btn contract-btn-white" onclick="xuatWordBoHoSo()"><i class="fa-solid fa-file-word"></i> Xuất Word</button>
+                <button type="button" class="contract-btn contract-btn-danger" onclick="xoaThongTinHoSo()"><i class="fa-solid fa-eraser"></i> Xóa thông tin</button>
               </div>
             </aside>
 
@@ -1111,6 +1124,42 @@
     state.editingSinglePreview = false;
     state.fields.soTaiLieu = `${modeConfig().docPrefix}-${new Date().getFullYear()}-${String(Math.floor(100 + Math.random() * 900))}`;
     veTrang();
+  };
+
+  window.xoaThongTinHoSo = function () {
+    if (!window.confirm('Xóa toàn bộ thông tin đang nhập trên biểu mẫu?')) return;
+    state.editingArchiveId = null;
+    state.editingArchiveMeta = null;
+    state.customContents = {};
+    state.editingSinglePreview = false;
+    state.items = [];
+    Object.assign(state.fields, {
+      soTaiLieu: `${modeConfig().docPrefix}-${new Date().getFullYear()}-001`,
+      ngayLap: new Date().toISOString().slice(0, 10),
+      khachHang: '',
+      chucVu: 'Giám đốc',
+      cccd: '',
+      congTy: '',
+      mst: '',
+      diaChi: '',
+      dienThoai: '',
+      email: '',
+      soTaiKhoan: '',
+      nganHang: '',
+      noiDung: '',
+      nguoiLap: currentUser?.employee?.name || currentUser?.username || '',
+      maDoanhNghiep: '',
+      tenDangNhapHaiQuan: '',
+      matKhauHaiQuan: '',
+      dinhDanhMayTram: '',
+      khoaTruyCapMayTram: '',
+      taiKhoanQuanTri: '',
+      matKhauQuanTri: '',
+      soSerialCks: '',
+      ngayHetHieuLucCks: ''
+    });
+    veTrang();
+    notify('Đã xóa toàn bộ thông tin đang nhập.', 'Xóa thông tin');
   };
 
   function taiLieuHtmlNhieuPhieu(papersHtmlList, title = 'BoHoSo') {
@@ -1836,47 +1885,52 @@ p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
             </label>
 
             <div class="contract-template-editor-head">
-              <b>Nội dung mẫu</b>
+              <div>
+                <b>Nội dung mẫu</b>
+                <small class="contract-editor-hint">Bấm trực tiếp vào biến {{...}} để sửa, xóa hoặc chọn biến mới ở thanh bên dưới</small>
+              </div>
               <div class="contract-template-tabs">
                 <button type="button" class="active" onclick="chuyenCheDoMauTaiLieu('preview',this)">Chỉnh trực tiếp</button>
+                <button type="button" onclick="chuyenCheDoMauTaiLieu('sample',this)">Xem dữ liệu mẫu</button>
                 <button type="button" onclick="chuyenCheDoMauTaiLieu('html',this)">Xem HTML</button>
               </div>
             </div>
 
             <div class="contract-visual-toolbar">
-              <button type="button" onclick="dinhDangMauTaiLieu('undo')" title="Hoàn tác"><i class="fa-solid fa-rotate-left"></i></button>
-              <button type="button" onclick="dinhDangMauTaiLieu('redo')" title="Làm lại"><i class="fa-solid fa-rotate-right"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('undo')" title="Hoàn tác"><i class="fa-solid fa-rotate-left"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('redo')" title="Làm lại"><i class="fa-solid fa-rotate-right"></i></button>
               <span></span>
-              <button type="button" onclick="dinhDangMauTaiLieu('bold')" title="In đậm"><i class="fa-solid fa-bold"></i></button>
-              <button type="button" onclick="dinhDangMauTaiLieu('italic')" title="In nghiêng"><i class="fa-solid fa-italic"></i></button>
-              <button type="button" onclick="dinhDangMauTaiLieu('underline')" title="Gạch chân"><i class="fa-solid fa-underline"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('bold')" title="In đậm"><i class="fa-solid fa-bold"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('italic')" title="In nghiêng"><i class="fa-solid fa-italic"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('underline')" title="Gạch chân"><i class="fa-solid fa-underline"></i></button>
               <span></span>
               <select onchange="dinhDangMauTaiLieu('fontName',this.value)" title="Phông chữ"><option value="">Phông chữ</option><option value="Times New Roman">Times New Roman</option><option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Calibri">Calibri</option></select>
               <select onchange="dinhDangMauTaiLieu('fontSize',this.value)" title="Cỡ chữ"><option value="">Cỡ chữ</option><option value="2">10pt</option><option value="3">12pt</option><option value="4">13pt</option><option value="5">18pt</option><option value="6">24pt</option></select>
               <label class="contract-color-tool" title="Màu chữ"><i class="fa-solid fa-font"></i><input type="color" value="#172033" onchange="dinhDangMauTaiLieu('foreColor',this.value)"></label>
               <span></span>
-              <button type="button" onclick="dinhDangMauTaiLieu('justifyLeft')" title="Căn trái"><i class="fa-solid fa-align-left"></i></button>
-              <button type="button" onclick="dinhDangMauTaiLieu('justifyCenter')" title="Căn giữa"><i class="fa-solid fa-align-center"></i></button>
-              <button type="button" onclick="dinhDangMauTaiLieu('justifyRight')" title="Căn phải"><i class="fa-solid fa-align-right"></i></button>
-              <button type="button" onclick="dinhDangMauTaiLieu('justifyFull')" title="Căn đều"><i class="fa-solid fa-align-justify"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('justifyLeft')" title="Căn trái"><i class="fa-solid fa-align-left"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('justifyCenter')" title="Căn giữa"><i class="fa-solid fa-align-center"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('justifyRight')" title="Căn phải"><i class="fa-solid fa-align-right"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('justifyFull')" title="Căn đều"><i class="fa-solid fa-align-justify"></i></button>
               <span></span>
-              <button type="button" onclick="dinhDangMauTaiLieu('insertUnorderedList')" title="Danh sách"><i class="fa-solid fa-list-ul"></i></button>
-              <button type="button" onclick="dinhDangMauTaiLieu('insertOrderedList')" title="Đánh số"><i class="fa-solid fa-list-ol"></i></button>
-              <button type="button" onclick="document.getElementById('contractInsertLogo').click()" title="Chèn logo / hình ảnh"><i class="fa-solid fa-image"></i></button>
-              <button type="button" onclick="chenBangMauTaiLieu()" title="Chèn bảng"><i class="fa-solid fa-table"></i></button>
-              <button type="button" onclick="chenCheckboxMauTaiLieu()" title="Chèn ô tick chọn (☐)"><i class="fa-regular fa-square-check"></i></button>
-              <button type="button" onclick="dinhDangMauTaiLieu('insertHorizontalRule')" title="Đường kẻ"><i class="fa-solid fa-minus"></i></button>
-              <button type="button" onclick="dinhDangMauTaiLieu('removeFormat')" title="Xóa định dạng"><i class="fa-solid fa-eraser"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('insertUnorderedList')" title="Danh sách"><i class="fa-solid fa-list-ul"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('insertOrderedList')" title="Đánh số"><i class="fa-solid fa-list-ol"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="document.getElementById('contractInsertLogo').click()" title="Chèn logo / hình ảnh"><i class="fa-solid fa-image"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="chenBangMauTaiLieu()" title="Chèn bảng"><i class="fa-solid fa-table"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="chenCheckboxMauTaiLieu()" title="Chèn ô tick chọn (☐)"><i class="fa-regular fa-square-check"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('insertHorizontalRule')" title="Đường kẻ"><i class="fa-solid fa-minus"></i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="dinhDangMauTaiLieu('removeFormat')" title="Xóa định dạng"><i class="fa-solid fa-eraser"></i></button>
               <input id="contractInsertLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onchange="chenHinhMauTaiLieu(event,'logo')">
             </div>
 
             <div class="contract-var-bar" id="contractVarBar">
               <span>Chèn nhanh biến:</span>
-              ${bienMauLoc.map(v => `<button type="button" onclick="chenBienVaoMau('${v.key}')" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}
+              ${bienMauLoc.map(v => `<button type="button" onmousedown="event.preventDefault()" onclick="chenBienVaoMau('${v.key}')" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}
             </div>
 
             <div class="contract-template-preview fullpage" id="contractTemplatePreview" contenteditable="true" spellcheck="false">${mau?.noiDung || ''}</div>
-            <label class="contract-template-code contract-field" id="contractTemplateCode" hidden>Nội dung HTML<textarea name="noiDung" rows="18" required oninput="capNhatXemTruocMauTaiLieu()">${esc(mau?.noiDung || '')}</textarea></label>
+            <div class="contract-template-preview contract-template-sample fullpage" id="contractTemplateSample" hidden></div>
+            <label class="contract-template-code contract-field" id="contractTemplateCode" hidden>Nội dung HTML<textarea name="noiDung" rows="18" required oninput="danhDauCanDongBoXemTruocMau()">${esc(mau?.noiDung || '')}</textarea></label>
           </form>
         </section>
       </div>`;
@@ -1985,7 +2039,7 @@ p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
     const varBar = document.getElementById('contractVarBar');
     if (varBar) {
       const bienMauLoc = state.bienMau.filter(v => !v.nhom || v.nhom === 'chung' || (loaiMoi === 'PHIEU_HAI_QUAN' ? v.nhom === 'hai_quan' : v.nhom === 'hop_dong'));
-      varBar.innerHTML = `<span>Chèn nhanh biến:</span>${bienMauLoc.map(v => `<button type="button" onclick="chenBienVaoMau('${v.key}')" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}`;
+      varBar.innerHTML = `<span>Chèn nhanh biến:</span>${bienMauLoc.map(v => `<button type="button" onmousedown="event.preventDefault()" onclick="chenBienVaoMau('${v.key}')" title="${esc(v.label)}">{{${v.key}}}</button>`).join('')}`;
     }
     const nhomInput = document.querySelector('.contract-template-form input[name="nhomPhieu"]');
     if (nhomInput && ['Hợp đồng', 'Bảng giá', 'Báo giá', 'Phiếu Hải Quan', ''].includes(nhomInput.value.trim())) {
@@ -2074,8 +2128,32 @@ p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
     notify('Đã chuyển sang tạo mẫu mới từ bản sao. Hãy chỉnh sửa và bấm Lưu mẫu.', 'Nhân bản mẫu');
   };
 
+  function restoreOrEndRange(editor) {
+    const sel = window.getSelection();
+    if (!sel) return null;
+    if (sel.rangeCount > 0) {
+      const current = sel.getRangeAt(0);
+      if (editor.contains(current.commonAncestorContainer)) {
+        return current.cloneRange();
+      }
+    }
+    if (lastEditorRange && editor.contains(lastEditorRange.commonAncestorContainer)) {
+      const cloned = lastEditorRange.cloneRange();
+      sel.removeAllRanges();
+      sel.addRange(cloned);
+      return cloned;
+    }
+    const endRange = document.createRange();
+    endRange.selectNodeContents(editor);
+    endRange.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(endRange);
+    return endRange;
+  }
+
   window.chenBienVaoMau = function (key) {
     const codeBox = document.getElementById('contractTemplateCode');
+    const preview = document.getElementById('contractTemplatePreview');
     const token = `{{${key}}}`;
     if (codeBox && !codeBox.hidden) {
       const textarea = codeBox.querySelector('textarea');
@@ -2083,10 +2161,56 @@ p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
       const end = textarea.selectionEnd || 0;
       textarea.value = textarea.value.slice(0, start) + token + textarea.value.slice(end);
       textarea.focus();
-      capNhatXemTruocMauTaiLieu(true);
-    } else {
-      dinhDangMauTaiLieu('insertText', token);
+      textarea.setSelectionRange(start + token.length, start + token.length);
+      if (preview) preview.dataset.editing = '0';
+      return;
     }
+    if (!preview) return;
+    if (preview.hidden) {
+      chuyenCheDoMauTaiLieu('preview', document.querySelector('.contract-template-tabs button'));
+    }
+    preview.focus();
+    const range = restoreOrEndRange(preview);
+    if (!range) return;
+
+    const getChip = node => (node?.nodeType === 1 ? node.closest('[data-var-chip]') : node?.parentElement?.closest('[data-var-chip]'));
+    const startChip = getChip(range.startContainer);
+    const endChip = getChip(range.endContainer);
+
+    if (range.collapsed && startChip && preview.contains(startChip)) {
+      const preRange = document.createRange();
+      preRange.selectNodeContents(startChip);
+      preRange.setEnd(range.startContainer, range.startOffset);
+      const offset = preRange.toString().length;
+      const len = (startChip.textContent || '').length;
+      if (offset === 0) {
+        range.setStartBefore(startChip);
+        range.collapse(true);
+      } else if (offset >= len) {
+        range.setStartAfter(startChip);
+        range.collapse(true);
+      } else {
+        range.selectNode(startChip);
+      }
+    } else if (!range.collapsed && startChip && startChip === endChip && preview.contains(startChip)) {
+      range.selectNode(startChip);
+    }
+
+    const newChip = taoChipBien(key);
+    range.deleteContents();
+    range.insertNode(newChip);
+
+    const afterRange = document.createRange();
+    afterRange.setStartAfter(newChip);
+    afterRange.collapse(true);
+    const sel = window.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(afterRange);
+    }
+    lastEditorRange = afterRange.cloneRange();
+    preview.dataset.editing = '1';
+    dongBoHtmlTuXemTruocMau();
   };
 
   window.moSuaMauTaiLieu = async function (id) {
@@ -2102,18 +2226,32 @@ p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
 
   window.chuyenCheDoMauTaiLieu = function (mode, button) {
     const preview = document.getElementById('contractTemplatePreview');
+    const sampleBox = document.getElementById('contractTemplateSample');
     const code = document.getElementById('contractTemplateCode');
+    if (preview && !preview.hidden && mode !== 'preview') {
+      dongBoHtmlTuXemTruocMau();
+    }
     if (preview) preview.hidden = mode !== 'preview';
+    if (sampleBox) sampleBox.hidden = mode !== 'sample';
     if (code) code.hidden = mode !== 'html';
-    button.closest('.contract-template-tabs').querySelectorAll('button').forEach(item => item.classList.toggle('active', item === button));
-    if (mode === 'preview') capNhatXemTruocMauTaiLieu(true);
+    button?.closest('.contract-template-tabs')?.querySelectorAll('button').forEach(item => item.classList.toggle('active', item === button));
     document.querySelector('.contract-visual-toolbar')?.classList.toggle('is-hidden', mode !== 'preview');
+    document.getElementById('contractVarBar')?.classList.toggle('is-hidden', mode === 'sample');
+    if (mode === 'preview') capNhatXemTruocMauTaiLieu(true);
+    else if (mode === 'sample') capNhatXemDuLieuMau();
   };
 
   window.dinhDangMauTaiLieu = function (command, value = null) {
     const editor = document.getElementById('contractTemplatePreview');
-    editor?.focus();
+    if (!editor) return;
+    editor.focus();
+    restoreOrEndRange(editor);
     document.execCommand(command, false, value);
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      lastEditorRange = sel.getRangeAt(0).cloneRange();
+    }
+    editor.dataset.editing = '1';
     dongBoHtmlTuXemTruocMau();
   };
 
@@ -2147,23 +2285,91 @@ p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
     dinhDangMauTaiLieu('insertHTML', '<span class="docx-checkbox" data-checked="0" title="Bấm để đánh dấu / bỏ chọn">☐</span>&nbsp;');
   };
 
+  function taoChipBien(key) {
+    const info = state.bienMau.find(v => v.key === key);
+    const span = document.createElement('span');
+    span.className = info ? 'contract-var-chip' : 'contract-var-chip is-unknown';
+    span.setAttribute('data-var-chip', '1');
+    span.title = info
+      ? `Biến: ${info.label} ({{${key}}}) — Bấm trực tiếp để sửa, xóa hoặc bấm biến ở thanh trên để thay thế`
+      : `Biến tùy chỉnh ({{${key}}}) — Bấm trực tiếp để sửa hoặc xóa`;
+    span.textContent = `{{${key}}}`;
+    return span;
+  }
+
+  function bocBienTrongEditor(rootEl) {
+    if (!rootEl) return;
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let current;
+    while ((current = walker.nextNode())) {
+      if (current.parentElement?.closest('[data-var-chip]')) continue;
+      if (/\{\{[a-zA-Z0-9_]+\}\}/.test(current.nodeValue || '')) nodes.push(current);
+    }
+    nodes.forEach(textNode => {
+      const parts = String(textNode.nodeValue || '').split(/(\{\{[a-zA-Z0-9_]+\}\})/g);
+      if (parts.length <= 1) return;
+      const frag = document.createDocumentFragment();
+      parts.forEach(part => {
+        if (!part) return;
+        const match = part.match(/^\{\{([a-zA-Z0-9_]+)\}\}$/);
+        if (match) {
+          frag.appendChild(taoChipBien(match[1]));
+        } else {
+          frag.appendChild(document.createTextNode(part));
+        }
+      });
+      textNode.replaceWith(frag);
+    });
+  }
+
   function dongBoHtmlTuXemTruocMau() {
     const preview = document.getElementById('contractTemplatePreview');
     const textarea = document.querySelector('.contract-template-form textarea[name="noiDung"]');
-    if (!preview || !textarea) return;
+    if (!preview || !textarea || preview.hidden) return;
     const clone = preview.cloneNode(true);
-    clone.querySelectorAll('[data-contract-placeholder]').forEach(node => {
-      const key = node.getAttribute('data-contract-placeholder');
-      node.replaceWith(document.createTextNode(`{{${key}}}`));
+    clone.querySelectorAll('[data-var-chip]').forEach(node => {
+      const frag = document.createDocumentFragment();
+      while (node.firstChild) frag.appendChild(node.firstChild);
+      node.replaceWith(frag);
     });
+    clone.querySelectorAll('[data-contract-placeholder]').forEach(node => {
+      node.replaceWith(document.createTextNode(node.textContent || ''));
+    });
+    clone.normalize();
     textarea.value = clone.innerHTML;
   }
+
+  window.danhDauCanDongBoXemTruocMau = function () {
+    const preview = document.getElementById('contractTemplatePreview');
+    if (preview) preview.dataset.editing = '0';
+  };
 
   window.capNhatXemTruocMauTaiLieu = function (force = false) {
     const textarea = document.querySelector('.contract-template-form textarea[name="noiDung"]');
     const preview = document.getElementById('contractTemplatePreview');
     if (!textarea || !preview) return;
     if (!force && preview.dataset.editing === '1') return;
+    preview.innerHTML = textarea.value || '';
+    bocBienTrongEditor(preview);
+    chuanHoaCheckboxTrongDom(preview);
+    preview.dataset.editing = '0';
+    if (!preview.dataset.checkboxBound) {
+      preview.dataset.checkboxBound = '1';
+      preview.addEventListener('click', event => {
+        const cb = event.target.closest('.docx-checkbox');
+        if (!cb) return;
+        event.preventDefault();
+        doiTrangThaiCheckbox(cb);
+        dongBoHtmlTuXemTruocMau();
+      });
+    }
+  };
+
+  window.capNhatXemDuLieuMau = function () {
+    const textarea = document.querySelector('.contract-template-form textarea[name="noiDung"]');
+    const sampleBox = document.getElementById('contractTemplateSample');
+    if (!textarea || !sampleBox) return;
     const tong = tongTienHienTai();
     const sample = {
       soTaiLieu: state.fields.soTaiLieu,
@@ -2182,9 +2388,9 @@ p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
       nganHang: state.fields.nganHang || 'Vietcombank',
       noiDung: state.fields.noiDung || 'Nội dung điều khoản mẫu.',
       nguoiLap: state.fields.nguoiLap || 'Nhân viên GoldenSign',
-      maDoanhNghiep: state.fields.maDoanhNghiep || '0100000000',
+      maDoanhNghiep: state.fields.mst || state.fields.maDoanhNghiep || '0100000000',
       tenDangNhapHaiQuan: state.fields.tenDangNhapHaiQuan || 'U0000001',
-      matKhauHaiQuan: state.fields.matKhauHaiQuan || '',
+      matKhauHaiQuan: state.fields.matKhauHaiQuan || '********',
       dinhDanhMayTram: state.fields.dinhDanhMayTram || 'X0000A',
       khoaTruyCapMayTram: state.fields.khoaTruyCapMayTram || 'MA_KHOA_MAU_16KT',
       taiKhoanQuanTri: state.fields.taiKhoanQuanTri || '0100000000',
@@ -2195,22 +2401,11 @@ p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
       tongTien: tien(tong),
       tongTienChu: docSoTienBangChu(tong)
     };
-    preview.innerHTML = textarea.value.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_, key) => {
+    sampleBox.innerHTML = (textarea.value || '').replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_, key) => {
       if (sample[key] === undefined) return `{{${key}}}`;
-      const tag = key === 'bangSanPham' ? 'div' : 'span';
-      return `<${tag} data-contract-placeholder="${key}">${sample[key]}</${tag}>`;
+      return key === 'bangSanPham' ? sample[key] : esc(sample[key]);
     });
-    chuanHoaCheckboxTrongDom(preview);
-    if (!preview.dataset.checkboxBound) {
-      preview.dataset.checkboxBound = '1';
-      preview.addEventListener('click', event => {
-        const cb = event.target.closest('.docx-checkbox');
-        if (!cb) return;
-        event.preventDefault();
-        doiTrangThaiCheckbox(cb);
-        dongBoHtmlTuXemTruocMau();
-      });
-    }
+    chuanHoaCheckboxTrongDom(sampleBox);
   };
 
   window.nhapMauTuWord = async function (event) {
@@ -2250,7 +2445,18 @@ p { margin: 3pt 0; font-family: "Times New Roman", Times, serif; }
 
   document.addEventListener('input', event => {
     if (event.target?.id !== 'contractTemplatePreview') return;
-    event.target.dataset.editing = '1';
+    const preview = event.target;
+    preview.dataset.editing = '1';
+    preview.querySelectorAll('[data-var-chip]').forEach(chip => {
+      const match = (chip.textContent || '').trim().match(/^\{\{([a-zA-Z0-9_]+)\}\}$/);
+      if (match) {
+        const isKnown = state.bienMau.some(v => v.key === match[1]);
+        chip.classList.add('contract-var-chip');
+        chip.classList.toggle('is-unknown', !isKnown);
+      } else {
+        chip.classList.remove('contract-var-chip', 'is-unknown');
+      }
+    });
     dongBoHtmlTuXemTruocMau();
   });
 

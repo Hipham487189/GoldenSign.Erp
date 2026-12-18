@@ -155,49 +155,109 @@
     if (!state.host) return;
     updateHeaderStats();
 
-    const kitsHtml = state.folders.length
+    const activeEl = document.activeElement;
+    const preserveSearchFocus = activeEl && activeEl.id === 'shSearchInput';
+    const selStart = preserveSearchFocus ? activeEl.selectionStart : null;
+    const selEnd = preserveSearchFocus ? activeEl.selectionEnd : null;
+
+    const activeFolder = state.folderId !== 'all' && state.folderId !== 'none'
+      ? state.folders.find(f => String(f._id) === String(state.folderId)) || null
+      : null;
+
+    const folderItemsHtml = state.folders.length
       ? state.folders.map((folder, index) => {
           const isActive = String(state.folderId) === String(folder._id);
-          const formatsText = (folder.formats || []).slice(0, 2).join(' + ');
-          const metaLabel = `${folder.fileCount || 0} tài liệu • ${formatSize(folder.totalSize || 0)}${formatsText ? ` • ${formatsText}` : ''}`;
+          const dragAttrs = state.perms.canCreate
+            ? `ondragover="SupportHub.onDragOver(event)" ondragleave="SupportHub.onDragLeave(event)" ondrop="SupportHub.onDropToFolder(event, '${folder._id}')"`
+            : '';
           return `
-            <article class="sh-kit-card ${isActive ? 'active' : ''}">
-              <div class="sh-kit-top">
-                <span class="sh-kit-code ${kitTone(index)}">${esc(folder.kitCode || `KIT-${index + 1}`)}</span>
-                <div class="sh-kit-meta">
-                  <span>${esc(metaLabel)}</span>
-                  ${(state.perms.canEdit || state.perms.canDelete) ? `
-                    <span class="sh-kit-manage">
-                      ${state.perms.canEdit ? `<button class="sh-icon-mini" title="Sửa bộ tài liệu" onclick="SupportHub.openFolderModal('${folder._id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
-                      ${state.perms.canDelete ? `<button class="sh-icon-mini danger" title="Xóa bộ tài liệu" onclick="SupportHub.deleteFolder('${folder._id}')"><i class="fa-solid fa-trash"></i></button>` : ''}
-                    </span>
-                  ` : ''}
-                </div>
-              </div>
-              <h3 class="sh-kit-title" onclick="SupportHub.selectFolder('${folder._id}')">${esc(folder.name)}</h3>
-              <p class="sh-kit-desc">${esc(folder.description || 'Bộ tài liệu hỗ trợ chuẩn dành cho khách hàng theo tình huống.')}</p>
-              <div class="sh-kit-actions">
-                <button class="sh-btn-zalo" onclick="SupportHub.openSendModal('zalo', { folderId: '${folder._id}' })">
-                  <i class="fa-solid fa-comment-dots"></i> Gửi Zalo
-                </button>
-                <button class="sh-btn-email" onclick="SupportHub.openSendModal('email', { folderId: '${folder._id}' })">
-                  ${GMAIL_ICON} Gửi Gmail
-                </button>
-              </div>
-            </article>
+            <div class="sh-folder-item ${isActive ? 'active' : ''}" role="button" tabindex="0"
+              onclick="SupportHub.selectFolder('${folder._id}')"
+              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();SupportHub.selectFolder('${folder._id}');}"
+              ${dragAttrs}>
+              <span class="sh-folder-icon ${kitTone(index)}"><i class="fa-solid fa-folder"></i></span>
+              <span class="sh-folder-name" title="${esc(folder.name)}">${esc(folder.name)}</span>
+              ${(state.perms.canEdit || state.perms.canDelete) ? `
+                <span class="sh-folder-actions" onclick="event.stopPropagation()">
+                  ${state.perms.canEdit ? `<button type="button" class="sh-icon-mini" title="Sửa danh mục" onclick="SupportHub.openFolderModal('${folder._id}')"><i class="fa-solid fa-pen"></i></button>` : ''}
+                  ${state.perms.canDelete ? `<button type="button" class="sh-icon-mini danger" title="Xóa danh mục" onclick="SupportHub.deleteFolder('${folder._id}')"><i class="fa-solid fa-trash"></i></button>` : ''}
+                </span>
+              ` : ''}
+              <span class="sh-count-badge">${folder.fileCount || 0}</span>
+            </div>
           `;
         }).join('')
-      : `<div class="sh-empty-box" style="grid-column:1/-1;"><i class="fa-solid fa-layer-group"></i>Chưa có bộ tài liệu tình huống nào. ${state.perms.canCreate ? 'Bấm "+ Bộ tài liệu" để tạo bộ gửi nhanh.' : ''}</div>`;
+      : `<div class="sh-sidebar-empty">Chưa có bộ tài liệu nào.${state.perms.canCreate ? ' Bấm + để tạo mới.' : ''}</div>`;
 
-    const pillsHtml = [
-      `<button class="sh-pill ${state.folderId === 'all' ? 'active' : ''}" onclick="SupportHub.selectFolder('all')">Tất cả (${state.meta.totalFiles || 0})</button>`,
-      ...state.folders.map(folder => `
-        <button class="sh-pill ${String(state.folderId) === String(folder._id) ? 'active' : ''}" onclick="SupportHub.selectFolder('${folder._id}')">
-          ${esc(folder.name)} (${folder.fileCount || 0})
-        </button>
-      `),
-      `<button class="sh-pill ${state.folderId === 'none' ? 'active' : ''}" onclick="SupportHub.selectFolder('none')">Chưa phân loại (${state.meta.unassignedCount || 0})</button>`
-    ].join('');
+    let heroHtml = '';
+    if (activeFolder) {
+      const formatsText = (activeFolder.formats || []).slice(0, 3).join(' • ');
+      const metaSummary = `${activeFolder.fileCount || 0} tài liệu • ${formatSize(activeFolder.totalSize || 0)}${formatsText ? ` • ${formatsText}` : ''}`;
+      const emptyFolder = !(activeFolder.fileCount > 0);
+      heroHtml = `
+        <div class="sh-folder-hero">
+          <div class="sh-folder-hero-info">
+            <div class="sh-folder-hero-top">
+              <span class="sh-kit-code tone-emerald">${esc(activeFolder.kitCode || 'KIT')}</span>
+              <span class="sh-folder-hero-meta">${esc(metaSummary)}</span>
+            </div>
+            <h2 class="sh-folder-hero-title">${esc(activeFolder.name)}</h2>
+            <p class="sh-folder-hero-desc">${esc(activeFolder.description || 'Bộ tài liệu hỗ trợ chuẩn dành cho khách hàng theo tình huống.')}</p>
+          </div>
+          <div class="sh-folder-hero-actions">
+            <button type="button" class="sh-btn-zalo" ${emptyFolder ? 'disabled title="Bộ tài liệu chưa có tệp"' : ''} onclick="SupportHub.openSendModal('zalo', { folderId: '${activeFolder._id}' })">
+              <i class="fa-solid fa-comment-dots"></i> Gửi Zalo cả bộ
+            </button>
+            <button type="button" class="sh-btn-email" ${emptyFolder ? 'disabled title="Bộ tài liệu chưa có tệp"' : ''} onclick="SupportHub.openSendModal('email', { folderId: '${activeFolder._id}' })">
+              ${GMAIL_ICON} Gửi Gmail cả bộ
+            </button>
+            ${state.perms.canCreate ? `
+              <button type="button" class="sh-btn-ghost" onclick="SupportHub.triggerUpload()">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Tải tệp vào bộ
+              </button>
+            ` : ''}
+            ${state.perms.canEdit ? `
+              <button type="button" class="sh-btn-row-icon" title="Sửa danh mục" onclick="SupportHub.openFolderModal('${activeFolder._id}')">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    } else if (state.folderId === 'none') {
+      heroHtml = `
+        <div class="sh-folder-hero">
+          <div class="sh-folder-hero-info">
+            <div class="sh-folder-hero-top">
+              <span class="sh-kit-code tone-amber">CHƯA PHÂN LOẠI</span>
+              <span class="sh-folder-hero-meta">${state.meta.unassignedCount || 0} tài liệu</span>
+            </div>
+            <h2 class="sh-folder-hero-title">Tài liệu chưa phân loại</h2>
+            <p class="sh-folder-hero-desc">Chọn danh mục ở cột “Phân loại” trên từng dòng bên dưới để chuyển tệp vào đúng bộ tài liệu.</p>
+          </div>
+        </div>
+      `;
+    } else {
+      heroHtml = `
+        <div class="sh-folder-hero">
+          <div class="sh-folder-hero-info">
+            <div class="sh-folder-hero-top">
+              <span class="sh-kit-code tone-sky">TỔNG HỢP</span>
+              <span class="sh-folder-hero-meta">${state.meta.totalFiles || 0} tài liệu • ${state.folders.length} danh mục</span>
+            </div>
+            <h2 class="sh-folder-hero-title">Tất cả tài liệu</h2>
+            <p class="sh-folder-hero-desc">Chọn nhanh danh mục ở cột “Phân loại” để sắp xếp tài liệu vào đúng bộ.</p>
+          </div>
+          ${state.meta.unassignedCount > 0 ? `
+            <div class="sh-folder-hero-actions">
+              <button type="button" class="sh-unassigned-alert-btn" onclick="SupportHub.selectFolder('none')">
+                <i class="fa-solid fa-inbox"></i> ${state.meta.unassignedCount} tệp chưa phân loại
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
 
     let tbodyHtml = '';
     if (state.loading) {
@@ -207,47 +267,65 @@
     } else if (!state.files.length) {
       tbodyHtml = `<tr><td colspan="5"><div class="sh-empty-box"><i class="fa-regular fa-folder-open"></i>Không tìm thấy tài liệu phù hợp.</div></td></tr>`;
     } else {
-      tbodyHtml = state.files.map((file, idx) => `
-        <tr>
-          <td>
-            <div class="sh-doc-cell">
-              <span class="sh-doc-code">${esc(docCode(file, idx))}</span>
-              <div>
-                <div class="sh-doc-name" onclick="viewSupportFile('${file._id}')">${esc(file.name)}</div>
-                ${file.description ? `<div class="sh-doc-desc">${esc(file.description)}</div>` : ''}
+      tbodyHtml = state.files.map((file, idx) => {
+        const currentFolderId = file.folderId ? String(file.folderId) : '';
+        const catCellHtml = state.perms.canEdit
+          ? `
+            <select
+              class="sh-cat-select ${!currentFolderId ? 'is-unassigned' : ''}"
+              aria-label="Phân loại tài liệu ${esc(file.name)}"
+              data-prev="${esc(currentFolderId)}"
+              onchange="SupportHub.moveFileFolder('${file._id}', this.value, this)">
+              <option value="" ${!currentFolderId ? 'selected' : ''}>Chưa phân loại</option>
+              ${state.folders.map(f => `<option value="${esc(f._id)}" ${currentFolderId === String(f._id) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
+            </select>
+          `
+          : `<span class="sh-cat-badge ${!currentFolderId ? 'is-unassigned' : ''}">${esc(folderNameById(file.folderId))}</span>`;
+
+        return `
+          <tr>
+            <td>
+              <div class="sh-doc-cell">
+                <span class="sh-doc-code">${esc(docCode(file, idx))}</span>
+                <div>
+                  <div class="sh-doc-name" onclick="viewSupportFile('${file._id}')">${esc(file.name)}</div>
+                  ${file.description ? `<div class="sh-doc-desc">${esc(file.description)}</div>` : ''}
+                </div>
               </div>
-            </div>
-          </td>
-          <td class="sh-muted">${esc(folderNameById(file.folderId))}</td>
-          <td class="sh-muted">${esc(formatLabel(file.mimeType, file.name))} • ${esc(formatSize(file.size))}</td>
-          <td class="sh-muted">${esc(formatDate(file.updatedAt || file.createdAt))}</td>
-          <td>
-            <div class="sh-row-actions">
-              <button class="sh-btn-row-zalo" title="Gửi qua Zalo" onclick="SupportHub.openSendModal('zalo', { fileId: '${file._id}' })">
-                <i class="fa-solid fa-comment-dots"></i> Zalo
-              </button>
-              <button class="sh-btn-row-email" title="Gửi qua Gmail" onclick="SupportHub.openSendModal('email', { fileId: '${file._id}' })">
-                ${GMAIL_ICON} Gmail
-              </button>
-              <button class="sh-btn-row-icon" title="Sao chép liên kết tải" onclick="SupportHub.copyShareLink('${file._id}')">
-                <i class="fa-solid fa-link"></i>
-              </button>
-              <button class="sh-btn-row-icon" title="Xem tài liệu" onclick="viewSupportFile('${file._id}')">
-                <i class="fa-regular fa-eye"></i>
-              </button>
-              <button class="sh-btn-row-icon" title="Tải về máy" onclick="downloadSupportFile('${file._id}')">
-                <i class="fa-solid fa-download"></i>
-              </button>
-              ${state.perms.canDelete ? `
-                <button class="sh-btn-row-icon danger" title="Xóa tài liệu" onclick="SupportHub.deleteFile('${file._id}')">
-                  <i class="fa-solid fa-trash"></i>
+            </td>
+            <td>${catCellHtml}</td>
+            <td class="sh-muted">${esc(formatLabel(file.mimeType, file.name))} • ${esc(formatSize(file.size))}</td>
+            <td class="sh-muted">${esc(formatDate(file.updatedAt || file.createdAt))}</td>
+            <td>
+              <div class="sh-row-actions">
+                <button class="sh-btn-row-zalo" title="Gửi qua Zalo" onclick="SupportHub.openSendModal('zalo', { fileId: '${file._id}' })">
+                  <i class="fa-solid fa-comment-dots"></i> Zalo
                 </button>
-              ` : ''}
-            </div>
-          </td>
-        </tr>
-      `).join('');
+                <button class="sh-btn-row-email" title="Gửi qua Gmail" onclick="SupportHub.openSendModal('email', { fileId: '${file._id}' })">
+                  ${GMAIL_ICON} Gmail
+                </button>
+                <button class="sh-btn-row-icon" title="Sao chép liên kết tải" onclick="SupportHub.copyShareLink('${file._id}')">
+                  <i class="fa-solid fa-link"></i>
+                </button>
+                <button class="sh-btn-row-icon" title="Xem tài liệu" onclick="viewSupportFile('${file._id}')">
+                  <i class="fa-regular fa-eye"></i>
+                </button>
+                <button class="sh-btn-row-icon" title="Tải về máy" onclick="downloadSupportFile('${file._id}')">
+                  <i class="fa-solid fa-download"></i>
+                </button>
+                ${state.perms.canDelete ? `
+                  <button class="sh-btn-row-icon danger" title="Xóa tài liệu" onclick="SupportHub.deleteFile('${file._id}')">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
+
+    const dropTargetLabel = activeFolder ? activeFolder.name : 'Chưa phân loại';
 
     state.host.innerHTML = `
       <div class="sh-shell">
@@ -256,7 +334,7 @@
             <div class="sh-brand-badge"><i class="fa-solid fa-layer-group"></i></div>
             <div>
               <h2 class="sh-brand-title">DATAGS Hỗ Trợ</h2>
-              <p class="sh-brand-sub">Điều phối &amp; gửi tài liệu khách hàng</p>
+              <p class="sh-brand-sub">Kho tài liệu &amp; gửi nhanh cho khách</p>
             </div>
           </div>
           <div class="sh-search-wrap">
@@ -273,73 +351,103 @@
           </div>
           <div class="sh-topbar-actions">
             ${state.perms.canCreate ? `
-              <button class="sh-btn-ghost" onclick="SupportHub.openFolderModal()">
-                <i class="fa-solid fa-folder-plus"></i> Bộ tài liệu
+              <button type="button" class="sh-btn-ghost" onclick="SupportHub.openFolderModal()">
+                <i class="fa-solid fa-folder-plus"></i> Danh mục
               </button>
-              <button class="sh-btn-ghost" onclick="SupportHub.triggerUpload()">
+              <button type="button" class="sh-btn-cta" onclick="SupportHub.triggerUpload()">
                 <i class="fa-solid fa-cloud-arrow-up"></i> Tải tệp lên
               </button>
               <input type="file" id="shFileInput" multiple style="display:none;" onchange="SupportHub.handleFileInput(event)">
-            ` : ''}
-            <button class="sh-btn-cta" onclick="SupportHub.openQuickSend()">
-              <i class="fa-solid fa-paper-plane"></i> Gửi nhanh cho khách
-            </button>
+            ` : `
+              <button type="button" class="sh-btn-cta" onclick="SupportHub.openQuickSend()">
+                <i class="fa-solid fa-paper-plane"></i> Gửi nhanh cho khách
+              </button>
+            `}
           </div>
         </header>
 
-        <section>
-          <div class="sh-section-head">
-            <div>
-              <h3 class="sh-section-title">Bộ tài liệu gửi nhanh theo tình huống</h3>
-              <p class="sh-section-sub">Gửi trọn bộ hướng dẫn chuẩn cho khách hàng chỉ với 1 lần bấm qua Zalo hoặc Email.</p>
+        <div class="sh-workspace">
+          <aside class="sh-sidebar" aria-label="Danh mục tài liệu">
+            <div class="sh-sidebar-head">
+              <span>Danh mục (${state.folders.length})</span>
+              ${state.perms.canCreate ? `
+                <button type="button" class="sh-icon-mini" title="Tạo danh mục mới" onclick="SupportHub.openFolderModal()">
+                  <i class="fa-solid fa-plus"></i>
+                </button>
+              ` : ''}
             </div>
-            <span class="sh-section-badge">${state.folders.length} bộ tài liệu sẵn sàng</span>
-          </div>
-          <div class="sh-kits-grid">${kitsHtml}</div>
-        </section>
+            <div class="sh-nav-group">
+              <div class="sh-folder-item ${state.folderId === 'all' ? 'active' : ''}" role="button" tabindex="0"
+                onclick="SupportHub.selectFolder('all')"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();SupportHub.selectFolder('all');}">
+                <span class="sh-folder-icon tone-sky"><i class="fa-solid fa-layer-group"></i></span>
+                <span class="sh-folder-name">Tất cả tài liệu</span>
+                <span class="sh-count-badge">${state.meta.totalFiles || 0}</span>
+              </div>
+              <div class="sh-folder-item ${state.folderId === 'none' ? 'active' : ''}" role="button" tabindex="0"
+                onclick="SupportHub.selectFolder('none')"
+                onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();SupportHub.selectFolder('none');}">
+                <span class="sh-folder-icon tone-amber"><i class="fa-solid fa-inbox"></i></span>
+                <span class="sh-folder-name">Chưa phân loại</span>
+                <span class="sh-count-badge ${(state.meta.unassignedCount || 0) > 0 ? 'is-warn' : ''}">${state.meta.unassignedCount || 0}</span>
+              </div>
+            </div>
+            <div class="sh-sidebar-divider">Bộ tài liệu gửi nhanh</div>
+            <div class="sh-folder-list">${folderItemsHtml}</div>
+          </aside>
 
-        <section class="sh-filter-bar">
-          <div class="sh-pills">${pillsHtml}</div>
-          <span class="sh-total-count">${state.total} tài liệu</span>
-        </section>
+          <main class="sh-main">
+            ${heroHtml}
 
-        <section class="sh-table-card" id="shDropzone"
-          ondragover="SupportHub.onDragOver(event)"
-          ondragleave="SupportHub.onDragLeave(event)"
-          ondrop="SupportHub.onDrop(event)">
-          ${state.perms.canCreate ? `
-            <div class="sh-drop-strip">
-              <span><i class="fa-solid fa-cloud-arrow-up"></i> Kéo thả tệp vào bảng này để tải lên vào <strong>${esc(state.folderId === 'all' || state.folderId === 'none' ? 'Chưa phân loại' : folderNameById(state.folderId))}</strong> (tối đa 15MB/tệp).</span>
-              <span>Hỗ trợ PDF, Word, Excel, Ảnh, Video</span>
-            </div>
-          ` : ''}
-          <div class="sh-table-scroll">
-            <table class="sh-table">
-              <thead>
-                <tr>
-                  <th>Mã &amp; Tên tài liệu</th>
-                  <th>Phân hệ / Bộ</th>
-                  <th>Định dạng</th>
-                  <th>Cập nhật</th>
-                  <th style="text-align:right;">Chuyển cho khách</th>
-                </tr>
-              </thead>
-              <tbody>${tbodyHtml}</tbody>
-            </table>
-          </div>
-          <div class="sh-pagination">
-            <span>Trang ${state.page} / ${state.totalPages} (${state.total} tài liệu)</span>
-            <div class="sh-page-controls">
-              <select class="sh-page-select" aria-label="Số dòng mỗi trang" onchange="SupportHub.changeLimit(this.value)">
-                ${[20, 50, 100].map(n => `<option value="${n}" ${state.limit === n ? 'selected' : ''}>${n} / trang</option>`).join('')}
-              </select>
-              <button class="sh-btn-ghost" style="height:30px;padding:0 .65rem;" ${state.page <= 1 ? 'disabled' : ''} onclick="SupportHub.changePage(-1)">Trước</button>
-              <button class="sh-btn-ghost" style="height:30px;padding:0 .65rem;" ${state.page >= state.totalPages ? 'disabled' : ''} onclick="SupportHub.changePage(1)">Sau</button>
-            </div>
-          </div>
-        </section>
+            <section class="sh-table-card" id="shDropzone"
+              ondragover="SupportHub.onDragOver(event)"
+              ondragleave="SupportHub.onDragLeave(event)"
+              ondrop="SupportHub.onDrop(event)">
+              ${state.perms.canCreate ? `
+                <div class="sh-drop-strip">
+                  <span><i class="fa-solid fa-cloud-arrow-up"></i> Kéo thả tệp vào bảng này để tải lên vào <strong>${esc(dropTargetLabel)}</strong> (hoặc thả vào danh mục bên trái, tối đa 15MB/tệp).</span>
+                  <span>Hỗ trợ PDF, Word, Excel, Ảnh, Video</span>
+                </div>
+              ` : ''}
+              <div class="sh-table-scroll">
+                <table class="sh-table">
+                  <thead>
+                    <tr>
+                      <th>Mã &amp; Tên tài liệu</th>
+                      <th>Phân loại</th>
+                      <th>Định dạng</th>
+                      <th>Cập nhật</th>
+                      <th style="text-align:right;">Chuyển cho khách</th>
+                    </tr>
+                  </thead>
+                  <tbody>${tbodyHtml}</tbody>
+                </table>
+              </div>
+              <div class="sh-pagination">
+                <span>Trang ${state.page} / ${state.totalPages} (${state.total} tài liệu)</span>
+                <div class="sh-page-controls">
+                  <select class="sh-page-select" aria-label="Số dòng mỗi trang" onchange="SupportHub.changeLimit(this.value)">
+                    ${[20, 50, 100].map(n => `<option value="${n}" ${state.limit === n ? 'selected' : ''}>${n} / trang</option>`).join('')}
+                  </select>
+                  <button class="sh-btn-ghost" style="height:30px;padding:0 .65rem;" ${state.page <= 1 ? 'disabled' : ''} onclick="SupportHub.changePage(-1)">Trước</button>
+                  <button class="sh-btn-ghost" style="height:30px;padding:0 .65rem;" ${state.page >= state.totalPages ? 'disabled' : ''} onclick="SupportHub.changePage(1)">Sau</button>
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
       </div>
     `;
+
+    if (preserveSearchFocus) {
+      const nextInput = document.getElementById('shSearchInput');
+      if (nextInput) {
+        nextInput.focus();
+        if (selStart !== null && selEnd !== null) {
+          try { nextInput.setSelectionRange(selStart, selEnd); } catch (_) {}
+        }
+      }
+    }
   }
 
   function onSearchInput(val) {
@@ -375,11 +483,13 @@
     document.getElementById('shFileInput')?.click();
   }
 
-  async function uploadFiles(fileList) {
+  async function uploadFiles(fileList, overrideFolderId) {
     if (!state.perms.canCreate) return;
     const files = Array.from(fileList || []);
     if (!files.length) return;
-    const targetFolder = state.folderId && state.folderId !== 'all' && state.folderId !== 'none' ? state.folderId : null;
+    const targetFolder = overrideFolderId !== undefined
+      ? (overrideFolderId && overrideFolderId !== 'all' && overrideFolderId !== 'none' ? overrideFolderId : null)
+      : (state.folderId && state.folderId !== 'all' && state.folderId !== 'none' ? state.folderId : null);
     try {
       for (const file of files) {
         if (file.size > 15 * 1024 * 1024) {
@@ -433,6 +543,36 @@
     event.preventDefault();
     event.currentTarget.classList.remove('dragover');
     await uploadFiles(event.dataTransfer?.files);
+  }
+
+  async function onDropToFolder(event, folderId) {
+    if (!state.perms.canCreate) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.classList.remove('dragover');
+    await uploadFiles(event.dataTransfer?.files, folderId);
+  }
+
+  async function moveFileFolder(fileId, nextFolderId, selectEl) {
+    if (!state.perms.canEdit) return;
+    const prevValue = selectEl?.dataset?.prev ?? '';
+    if (selectEl) selectEl.disabled = true;
+    try {
+      await requestJson(`${apiBase()}/files/${encodeURIComponent(fileId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folderId: nextFolderId || null })
+      });
+      const label = nextFolderId ? folderNameById(nextFolderId) : 'Chưa phân loại';
+      showToast(`Đã chuyển tài liệu sang "${label}".`);
+      await refreshAll();
+    } catch (error) {
+      if (selectEl) {
+        selectEl.value = prevValue;
+        selectEl.disabled = false;
+      }
+      alert(error.message);
+    }
   }
 
   async function deleteFile(fileId) {
@@ -897,6 +1037,8 @@
     onDragOver,
     onDragLeave,
     onDrop,
+    onDropToFolder,
+    moveFileFolder,
     deleteFile,
     deleteFolder,
     openFolderModal,

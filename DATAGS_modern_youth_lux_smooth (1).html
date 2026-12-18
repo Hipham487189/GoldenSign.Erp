@@ -4034,7 +4034,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 .mst-tax-status.is-inactive { background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; }</style>
   <link rel="stylesheet" href="public/css/tokens.css">
   <link rel="stylesheet" href="public/css/token-management.css?v=token-12">
-  <link rel="stylesheet" href="public/css/contracts.css?v=contract-14">
+  <link rel="stylesheet" href="public/css/contracts.css?v=contract-15">
   <link rel="stylesheet" href="public/css/layout.css">
   <link rel="stylesheet" href="public/css/components.css?v=goku-quick-3">
   <link rel="stylesheet" href="public/css/forms.css">
@@ -4043,11 +4043,11 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <link rel="stylesheet" href="public/css/feedback.css">
 <link rel="stylesheet" href="public/css/login.css?v=login-hide-quick-1">
   <link rel="stylesheet" href="public/css/theme-executive.css?v=dark-pay-1">
-  <link rel="stylesheet" href="public/css/dashboard.css?v=dashboard-v2-1">
+  <link rel="stylesheet" href="public/css/dashboard.css?v=dashboard-v3-1">
 <link rel="stylesheet" href="public/css/unc-upload.css?v=unc-dup-1">
 <link rel="stylesheet" href="public/css/order-check.css?v=order-check-dark-1">
 <link rel="stylesheet" href="public/css/support-documents.css?v=docs-text-box-1">
-<link rel="stylesheet" href="public/css/support-hub.css">
+<link rel="stylesheet" href="public/css/support-hub.css?v=sh-v2-1">
 <link rel="stylesheet" href="public/css/giao-nhan.css">
 <link rel="stylesheet" href="public/css/cap-nhat-tt-khach-hang.css">
 <link rel="stylesheet" href="public/css/tools-menu.css">
@@ -4246,7 +4246,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.0.95</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.0.96</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4301,7 +4301,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.95</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.0.96</span></div>
     </div>
   </div>
 
@@ -6887,6 +6887,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.querySelector('.main-content')?.classList.toggle('trang-chat', tab === 'chat');
       document.querySelector('.main-content')?.classList.toggle('trang-token', tab === 'tokens');
       document.querySelector('.main-content')?.classList.toggle('trang-hop-dong', tab === 'contracts' || tab === 'quotes');
+      document.querySelector('.main-content')?.classList.toggle('trang-dashboard', tab === 'dashboard');
       document.querySelector('.main-content')?.classList.toggle('trang-ho-tro', tab === 'support');
       document.querySelector('.main-content')?.classList.toggle('trang-tai-lieu', tab === 'support-documents');
       if (tab !== 'overview') {
@@ -17680,7 +17681,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/unc-tam-ung-nhan-vien.js?v=ugk-1"></script>
   <script src="public/js/unc-gop-khach.js?v=ugk-5"></script>
   <script src="public/js/token-management.js?v=token-8"></script>
-  <script src="public/js/contracts.js?v=contract-17"></script>
+  <script src="public/js/contracts.js?v=contract-19"></script>
   <script src="public/js/unc-upload.js?v=unc-dup-1"></script>
   <script src="public/js/order-check.js?v=order-check-pay-sync-2"></script>
   <script src="public/js/payment-date.js?v=payment-date-sync-1"></script>
@@ -17690,12 +17691,12 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/cong-no-kl-cu.js"></script>
   <script src="public/js/doi-soat-ncc.js?v=11"></script>
   <script src="public/js/support-documents.js?v=docs-text-box-1"></script>
-  <script src="public/js/support-hub.js"></script>
+  <script src="public/js/support-hub.js?v=sh-v2-1"></script>
   <script src="public/js/employee-profile.js?v=profile-self-edit-2"></script>
   <script src="public/js/add-order-full-page.js"></script>
   <script src="public/js/ai-agent-chat.js?v=goku-brand-4"></script>
   <script src="public/js/system-config.js?v=1"></script>
-  <script src="public/js/dashboard.js?v=dashboard-v2-2"></script>
+  <script src="public/js/dashboard.js?v=dashboard-v3-1"></script>
   <script src="public/js/tong-quan.js?v=tq-2"></script>
   <script src="public/js/loi-nhuan.js?v=ln-1"></script>
   <script src="public/js/lich-admin.js?v=la-1"></script>
