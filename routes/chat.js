@@ -15,8 +15,13 @@ function truyVanKenh(maKenh) {
     : { maKenh };
 }
 
+function laKenhGokuRieng(username, maKenh) {
+  return Boolean(username && maKenh === `ai-goku:${username}`);
+}
+
 async function duocTruyCapKenh(username, maKenh) {
   if (maKenh === GENERAL_CHANNEL) return true;
+  if (laKenhGokuRieng(username, maKenh)) return true;
   return Boolean(await KenhChat.exists({ maKenh, tenThanhVien: username }));
 }
 
@@ -267,6 +272,55 @@ router.post('/create', async (req, res) => {
   }
 });
 
+router.post('/goku-reply', async (req, res) => {
+  try {
+    const username = String(req.auth?.username || '').trim();
+    const maKenh = String(req.body.channelKey || GENERAL_CHANNEL).trim();
+    if (!await duocTruyCapKenh(username, maKenh)) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền gửi tin vào kênh này' });
+    }
+    const text = String(req.body.text || '').trim();
+    if (!text) return res.status(400).json({ success: false, message: 'Nội dung phản hồi của Goku không được để trống' });
+    if (text.length > 4000) return res.status(400).json({ success: false, message: 'Nội dung phản hồi của Goku tối đa 4.000 ký tự' });
+
+    const replyToInput = req.body.replyTo && typeof req.body.replyTo === 'object' ? req.body.replyTo : {};
+    const replyTo = {
+      messageId: String(replyToInput.messageId || '').trim().slice(0, 50),
+      senderUsername: String(replyToInput.senderUsername || '').trim().slice(0, 100),
+      text: String(replyToInput.text || '').trim().slice(0, 300)
+    };
+
+    const rawAction = req.body.aiAction;
+    let aiAction = null;
+    if (rawAction && typeof rawAction === 'object' && !Array.isArray(rawAction)
+      && typeof rawAction.type === 'string'
+      && rawAction.data && typeof rawAction.data === 'object' && !Array.isArray(rawAction.data)) {
+      const serialized = JSON.stringify({
+        type: rawAction.type.trim().slice(0, 50),
+        summary: String(rawAction.summary || '').trim().slice(0, 300),
+        data: rawAction.data
+      });
+      if (serialized.length <= 20000) {
+        aiAction = JSON.parse(serialized);
+      }
+    }
+
+    const message = await ChatMessage.create({
+      senderUsername: 'Goku',
+      maKenh,
+      text,
+      traLoi: replyTo,
+      aiAction
+    });
+    const messageObj = message.toObject();
+    delete messageObj.attachmentData;
+    messageObj.coTepDinhKem = false;
+    res.status(201).json({ success: true, data: messageObj });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
 router.post('/:id/reaction', async (req, res) => {
   try {
     const emoji = String(req.body.emoji || '').trim();
@@ -327,10 +381,22 @@ router.post('/:id/view', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
-    const message = await ChatMessage.findOneAndDelete({ _id: req.params.id, senderUsername: req.auth.username });
-    if (!message) return res.status(404).json({ success: false, message: 'Không tìm thấy tin nhắn của bạn' });
-    if (laThamChieuTep(message.attachmentData)) {
-      xoaTepNang(message.attachmentData).catch(() => {});
+    const username = String(req.auth?.username || '').trim();
+    const isAdmin = Boolean(req.auth?.isSuperAdmin || req.auth?.userRecord?.roleId?.name === 'Admin');
+    const existing = await ChatMessage.findById(req.params.id).lean();
+    if (!existing) return res.status(404).json({ success: false, message: 'Không tìm thấy tin nhắn' });
+    if (!await duocTruyCapKenh(username, existing.maKenh || GENERAL_CHANNEL)) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền thao tác ở kênh này' });
+    }
+    const isOwner = existing.senderUsername === username;
+    const isOwnGokuChannel = laKenhGokuRieng(username, existing.maKenh);
+    const canDeleteGoku = existing.senderUsername === 'Goku' && (isAdmin || existing.traLoi?.senderUsername === username || isOwnGokuChannel);
+    if (!isOwner && !canDeleteGoku && !isOwnGokuChannel) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền xóa tin nhắn này' });
+    }
+    await ChatMessage.deleteOne({ _id: existing._id });
+    if (laThamChieuTep(existing.attachmentData)) {
+      xoaTepNang(existing.attachmentData).catch(() => {});
     }
     res.json({ success: true });
   } catch (error) {

@@ -4,6 +4,8 @@ const {
   layThueSuatChiuThueTheoNgay,
   layKyHieuHoaDon,
   xacDinhNhomThueSanPham,
+  chuanHoaThueSuatDong,
+  chuyenThueSuatSangMaSmartSign,
   chuanHoaMstHoaDon,
   xayDungDuLieuHoaDonSmartSign
 } = require('../services/hoaDonSmartSign');
@@ -72,16 +74,19 @@ assert.equal(hd10Truoc.summary.tongThanhToan, 1100000);
 const hdKct = xayDungDuLieuHoaDonSmartSign({
   mst: '0315505043',
   tenCongTy: 'Công ty Test',
+  tenKhachHang: 'Chị Thùy Lưu',
   diaChi: 'TP.HCM',
   ngayLap: '2027-01-15',
   items: [{ tenSanPham: 'Phần mềm HĐĐT 300 số', loaiSanPham: 'HĐĐT', soLuong: 1, giaNhap: 550000 }]
 });
-assert.equal(hdKct.payload.DSHHDVu.HHDVu[0].TSuat, 'KCT');
+assert.equal(hdKct.payload.NMua.HVTNMHang, '');
+assert.equal(hdKct.payload.DSHHDVu.HHDVu[0].TSuat, -1);
 assert.equal(hdKct.payload.TToan.TgTTTKCThue, '550000');
 assert.equal(hdKct.payload.TToan.TgTSKCThue, '550000');
 assert.equal(hdKct.payload.TToan.TgTTTThue0, '0');
 assert.equal(hdKct.payload.TToan.TgTSTCThue0, '0');
-assert.equal(hdKct.payload.TToan.TSuat, 'KCT');
+assert.equal(hdKct.payload.TToan.TSuat, '-1');
+assert.equal(hdKct.summary.items[0].thueSuat, 'KCT');
 
 // 7. Hóa đơn nhiều dòng kết hợp 10% + KCT
 const hdHonHop = xayDungDuLieuHoaDonSmartSign({
@@ -96,6 +101,8 @@ const hdHonHop = xayDungDuLieuHoaDonSmartSign({
   ]
 });
 assert.equal(hdHonHop.summary.coNhieuThueSuat, true);
+assert.equal(hdHonHop.payload.DSHHDVu.HHDVu[0].TSuat, 10);
+assert.equal(hdHonHop.payload.DSHHDVu.HHDVu[1].TSuat, -1);
 assert.equal(hdHonHop.payload.TToan.TSuat, '');
 assert.equal(hdHonHop.payload.TToan.TgTTTThue10, '2000000');
 assert.equal(hdHonHop.payload.TToan.TgTThue10, '200000');
@@ -105,5 +112,16 @@ assert.equal(hdHonHop.payload.TToan.TgTCThue, '2700000');
 assert.equal(hdHonHop.payload.TToan.TgTThue, '200000');
 assert.equal(hdHonHop.payload.TToan.TgTTTBSo, '2900000');
 assert.equal(hdHonHop.payload.TToan.TgTTTBChu, 'Hai triệu chín trăm nghìn đồng');
+
+// 8. Chuyển đổi mã thuế SmartSign và đọc ngược -1 / '-1' -> 'KCT'
+assert.equal(chuyenThueSuatSangMaSmartSign('KCT'), -1);
+assert.equal(chuyenThueSuatSangMaSmartSign(-1), -1);
+assert.equal(chuyenThueSuatSangMaSmartSign('-1'), -1);
+assert.equal(chuyenThueSuatSangMaSmartSign(0), 0);
+assert.equal(chuyenThueSuatSangMaSmartSign(5), 5);
+assert.equal(chuyenThueSuatSangMaSmartSign(8), 8);
+assert.equal(chuyenThueSuatSangMaSmartSign(10), 10);
+assert.equal(chuanHoaThueSuatDong(-1), 'KCT');
+assert.equal(chuanHoaThueSuatDong('-1'), 'KCT');
 
 console.log('Đạt: toàn bộ kiểm thử chuẩn hóa thuế suất 8%->10% / KCT, ký hiệu C26TAA/C27TAA, nhập giá sau/trước thuế và hóa đơn hỗn hợp.');

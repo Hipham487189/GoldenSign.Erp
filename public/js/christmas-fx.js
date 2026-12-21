@@ -41,35 +41,36 @@
     const segW = w / segments;
     let wirePath = 'M0 2';
     const dots = [];
-    const palette = ['#fef08a', '#fffbeb', '#fcd34d', '#e0f2fe'];
+    const palette = ['#fde047', '#fca5a5', '#86efac', '#fef3c7', '#fdba74'];
 
     for (let i = 0; i < segments; i++) {
       const x1 = i * segW;
       const xm = x1 + segW / 2;
       const x2 = x1 + segW;
-      wirePath += ` Q ${xm.toFixed(1)} 14 ${x2.toFixed(1)} 2`;
+      wirePath += ` Q ${xm.toFixed(1)} 16 ${x2.toFixed(1)} 2`;
       const p1x = x1 + segW * 0.25;
       const p2x = xm;
       const p3x = x1 + segW * 0.75;
       [
-        { x: p1x, y: 6.5, idx: i * 3 },
-        { x: p2x, y: 8.5, idx: i * 3 + 1 },
-        { x: p3x, y: 6.5, idx: i * 3 + 2 }
+        { x: p1x, y: 7.5, idx: i * 3 },
+        { x: p2x, y: 10, idx: i * 3 + 1 },
+        { x: p3x, y: 7.5, idx: i * 3 + 2 }
       ].forEach(pt => {
         const color = palette[pt.idx % palette.length];
         const delayCls = ['', ' d2', ' d3', ' d4'][pt.idx % 4];
         dots.push(
           `<g class="xmas-fairy-dot${delayCls}">` +
-          `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.8" fill="${color}" fill-opacity="0.22"/>` +
-          `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="2" fill="${color}"/>` +
+          `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="5.2" fill="${color}" fill-opacity="0.24"/>` +
+          `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="2.2" fill="${color}"/>` +
+          `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="0.8" fill="#fffbeb" fill-opacity="0.88"/>` +
           `</g>`
         );
       });
     }
 
     lightsBar.innerHTML = `
-      <svg viewBox="0 0 ${w} 22" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="${wirePath}" stroke="rgba(251, 191, 36, 0.28)" stroke-width="1" fill="none"/>
+      <svg viewBox="0 0 ${w} 24" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="${wirePath}" stroke="rgba(217, 119, 6, 0.35)" stroke-width="1.2" fill="none"/>
         ${dots.join('')}
       </svg>
     `;
@@ -89,7 +90,7 @@
     if (footer && !footer.querySelector('.xmas-sidebar-ribbon')) {
       footer.insertAdjacentHTML(
         'beforeend',
-        '<div class="xmas-sidebar-ribbon" aria-hidden="true"><i class="fa-solid fa-snowflake"></i><span>Merry Christmas</span></div>'
+        '<div class="xmas-sidebar-ribbon" aria-hidden="true"><span aria-hidden="true">🎄</span><span>Merry Christmas</span></div>'
       );
     }
   }
@@ -104,13 +105,13 @@
     if (brand && !panel.querySelector('.xmas-login-badge')) {
       brand.insertAdjacentHTML(
         'afterend',
-        '<div class="xmas-login-badge" aria-hidden="true"><i class="fa-solid fa-sparkles"></i><span>Holiday Edition 2026</span></div>'
+        '<div class="xmas-login-badge" aria-hidden="true"><span aria-hidden="true">🎄</span><span>Merry Christmas 2026</span></div>'
       );
     }
     if (!panel.querySelector('.xmas-login-footer')) {
       panel.insertAdjacentHTML(
         'beforeend',
-        '<div class="xmas-login-footer" aria-hidden="true"><span>GoldenSign · Season\'s Greetings</span></div>'
+        '<div class="xmas-login-footer" aria-hidden="true"><span>✨ GoldenSign · Chúc Mùa Giáng Sinh An Lành &amp; Hạnh Phúc ✨</span></div>'
       );
     }
     const visual = document.getElementById('lgVisual');
@@ -118,28 +119,39 @@
       visual.insertAdjacentHTML(
         'beforeend',
         '<div class="lg-hero xmas-login-hero">' +
-          '<div class="lg-hero-kicker xmas-hero-kicker"><i class="fa-solid fa-snowflake"></i> <span>MÙA LỄ HỘI 2026 · GOLDENSIGN</span></div>' +
-          '<h2 class="lg-hero-title xmas-hero-title">Giáng Sinh An Lành<br>&amp; Ấm Áp</h2>' +
-          '<p class="lg-hero-intro xmas-hero-intro">Chúc đội ngũ GoldenSign một mùa Giáng Sinh rực rỡ, tràn đầy năng lượng, gắn kết và bứt phá thành công trong năm mới.</p>' +
-          '<div class="xmas-hero-sign">Merry Christmas &amp; Happy New Year</div>' +
+          '<div class="lg-hero-kicker xmas-hero-kicker"><span aria-hidden="true">🎄</span> <span>MÙA GIÁNG SINH 2026 · GOLDENSIGN</span></div>' +
+          '<h2 class="lg-hero-title xmas-hero-title">Giáng Sinh Ấm Áp<br><span>&amp; Rộn Ràng Niềm Vui</span></h2>' +
+          '<p class="lg-hero-intro xmas-hero-intro">Chúc đại gia đình GoldenSign một mùa Giáng Sinh tràn ngập tiếng cười, ấm áp yêu thương và bứt phá rực rỡ trong năm mới.</p>' +
+          '<div class="xmas-hero-sign">🎄 Merry Christmas &amp; Happy New Year 2027 ✨</div>' +
         '</div>'
       );
     }
   }
 
-  /* Canvas bokeh & tuyết mịn CHỈ chạy trên màn hình Đăng nhập */
+  /* Canvas bokeh vàng champagne dịu, tuyết kem & sao vàng nhỏ CHỈ chạy trên màn hình Đăng nhập */
   function initLoginParticles() {
-    loginParticles = Array.from({ length: 34 }, (_, i) => {
-      const isBokeh = i < 10;
+    const bokehColors = [
+      '254, 243, 199',
+      '253, 230, 138'
+    ];
+    loginParticles = Array.from({ length: 40 }, (_, i) => {
+      const kind = i < 10 ? 'bokeh' : (i < 34 ? 'snow' : 'star');
       return {
         x: Math.random() * window.innerWidth,
         y: Math.random() * window.innerHeight,
-        r: isBokeh ? (8 + Math.random() * 18) : (1.1 + Math.random() * 2.1),
-        vy: isBokeh ? (0.12 + Math.random() * 0.22) : (0.32 + Math.random() * 0.55),
-        vx: (Math.random() - 0.5) * 0.28,
+        r: kind === 'bokeh'
+          ? (12 + Math.random() * 20)
+          : (kind === 'snow' ? (1.1 + Math.random() * 2.1) : (1.8 + Math.random() * 2)),
+        vy: kind === 'bokeh'
+          ? (0.08 + Math.random() * 0.16)
+          : (kind === 'snow' ? (0.24 + Math.random() * 0.44) : (0.03 + Math.random() * 0.1)),
+        vx: (Math.random() - 0.5) * 0.24,
         phase: Math.random() * Math.PI * 2,
-        alpha: isBokeh ? (0.06 + Math.random() * 0.1) : (0.35 + Math.random() * 0.45),
-        isBokeh
+        alpha: kind === 'bokeh'
+          ? (0.06 + Math.random() * 0.08)
+          : (kind === 'snow' ? (0.34 + Math.random() * 0.4) : (0.38 + Math.random() * 0.36)),
+        color: bokehColors[i % bokehColors.length],
+        kind
       };
     });
   }
@@ -168,16 +180,35 @@
       if (p.x < -24) p.x = loginCanvas.width + 24;
       if (p.x > loginCanvas.width + 24) p.x = -24;
 
-      if (p.isBokeh) {
+      if (p.kind === 'bokeh') {
         const g = loginCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
-        g.addColorStop(0, `rgba(254, 240, 138, ${p.alpha})`);
-        g.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        g.addColorStop(0, `rgba(${p.color}, ${p.alpha})`);
+        g.addColorStop(1, `rgba(${p.color}, 0)`);
         loginCtx.fillStyle = g;
         loginCtx.beginPath();
         loginCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         loginCtx.fill();
+      } else if (p.kind === 'star') {
+        const pulse = 0.45 + 0.55 * Math.abs(Math.sin(p.phase * 1.8));
+        const len = p.r * (0.9 + pulse * 0.6);
+        loginCtx.save();
+        loginCtx.translate(p.x, p.y);
+        loginCtx.strokeStyle = `rgba(254, 243, 199, ${p.alpha * pulse})`;
+        loginCtx.lineWidth = 1.25;
+        loginCtx.lineCap = 'round';
+        loginCtx.beginPath();
+        loginCtx.moveTo(-len, 0);
+        loginCtx.lineTo(len, 0);
+        loginCtx.moveTo(0, -len);
+        loginCtx.lineTo(0, len);
+        loginCtx.stroke();
+        loginCtx.fillStyle = `rgba(254, 240, 138, ${p.alpha * pulse})`;
+        loginCtx.beginPath();
+        loginCtx.arc(0, 0, 1.3, 0, Math.PI * 2);
+        loginCtx.fill();
+        loginCtx.restore();
       } else {
-        loginCtx.fillStyle = `rgba(240, 249, 255, ${p.alpha})`;
+        loginCtx.fillStyle = `rgba(255, 251, 235, ${p.alpha})`;
         loginCtx.beginPath();
         loginCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         loginCtx.fill();
@@ -218,7 +249,7 @@
     document.querySelectorAll('.xmas-toggle-btn').forEach(btn => {
       btn.setAttribute('aria-pressed', String(enabled));
       btn.title = enabled ? 'Tắt hiệu ứng Giáng Sinh' : 'Bật hiệu ứng Giáng Sinh';
-      btn.innerHTML = `<span aria-hidden="true">✨</span><span>${enabled ? 'Noel: Bật' : 'Noel: Tắt'}</span>`;
+      btn.innerHTML = `<span aria-hidden="true">🎄</span><span>${enabled ? 'Noel: Bật' : 'Noel: Tắt'}</span>`;
     });
   }
 

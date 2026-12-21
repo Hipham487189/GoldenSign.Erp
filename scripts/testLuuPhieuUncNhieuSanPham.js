@@ -10,7 +10,7 @@ const dong = {
   thanhToanKhach: [], thanhToanNcc: []
 };
 const saoChep = value => JSON.parse(JSON.stringify(value));
-let don = { _id: 'don-1', chiTietSanPham: [dong] };
+let don = { _id: 'don-1', 'TÌNH TRẠNG': 'Soạn Hồ Sơ', chiTietSanPham: [dong] };
 let gayXungDot = false;
 const Order = {
   db: kho.db,
@@ -55,6 +55,7 @@ async function kiemTra() {
   assert.equal(don.chiTietSanPham[0].thanhToanKhach[0].soTien, 600);
   assert.equal(don['KH Thanh Toán'], 600);
   assert.equal(don['Còn lại'], 400);
+  assert.equal(don['TÌNH TRẠNG'], 'Soạn Hồ Sơ');
   await assert.rejects(() => luuKetQuaDuyetUnc(Order, { _id: 'don-1' }, phieu.maPhieu, 'Đã Duyệt'), /chờ duyệt/);
   await assert.rejects(() => luuPhieuUnc(Order, { _id: 'khac' }, thongTin), error => error.statusCode === 404);
   gayXungDot = true;

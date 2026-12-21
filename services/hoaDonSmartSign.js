@@ -121,7 +121,7 @@ function xacDinhNhomThueSanPham({ vat, loaiSanPham = '', tenSanPham = '' } = {})
 function chuanHoaThueSuatDong(thueSuatInput, ngayLap = new Date(), cauHinh = {}, loaiSanPham = '', tenSanPham = '') {
   if (thueSuatInput !== undefined && thueSuatInput !== null && String(thueSuatInput).trim() !== '') {
     const norm = chuanHoaChuoiKhongDau(thueSuatInput).replace(/%$/, '').trim();
-    if (norm === 'KCT' || norm.includes('KHONG CHIU THUE') || norm === '0') return 'KCT';
+    if (norm === 'KCT' || norm.includes('KHONG CHIU THUE') || norm === '0' || norm === '-1') return 'KCT';
     if (norm === '10') return 10;
     if (norm === '8') return 8;
     if (norm === 'CHIU_THUE' || norm === 'CHIU THUE' || norm === 'AUTO') {
@@ -129,10 +129,19 @@ function chuanHoaThueSuatDong(thueSuatInput, ngayLap = new Date(), cauHinh = {},
     }
     const num = Number(norm);
     if (num === 10 || num === 8) return num;
-    if (num === 0) return 'KCT';
+    if (num === 0 || num === -1) return 'KCT';
   }
   const nhom = xacDinhNhomThueSanPham({ vat: thueSuatInput, loaiSanPham, tenSanPham });
   return nhom === 'KCT' ? 'KCT' : layThueSuatChiuThueTheoNgay(ngayLap, cauHinh);
+}
+
+function chuyenThueSuatSangMaSmartSign(thueSuat) {
+  if (thueSuat === 'KCT') return -1;
+  const norm = chuanHoaChuoiKhongDau(thueSuat).replace(/%$/, '').trim();
+  if (norm === 'KCT' || norm === '-1') return -1;
+  const num = Number(norm);
+  if (Number.isFinite(num)) return num === -1 ? -1 : num;
+  return -1;
 }
 
 function chuanHoaMstHoaDon(mstRaw) {
@@ -254,7 +263,7 @@ function tinhToanDongHoaDon(item = {}, index = 0, ngayLap = new Date(), cauHinh 
     TLCKhau: 0,
     STCKhau: '0.0',
     ThTien: String(thanhTienTruocThue),
-    TSuat: thueSuat,
+    TSuat: chuyenThueSuatSangMaSmartSign(thueSuat),
     MHHDVu: maSanPham
   };
 
@@ -337,9 +346,10 @@ function xayDungDuLieuHoaDonSmartSign(invoiceData = {}, cauHinh = {}) {
   });
 
   const bangChu = docSoTienBangChu(tongThanhToan);
-  const tSuatTong = distinctRates.size === 1 ? String([...distinctRates][0]) : '';
+  const tSuatTong = distinctRates.size === 1
+    ? String(chuyenThueSuatSangMaSmartSign([...distinctRates][0]))
+    : '';
   const companyName = safeString(invoiceData.tenCongTy || invoiceData.tenKhachHang || 'Công ty', 'Công ty');
-  const buyerName = safeString(invoiceData.tenKhachHang || '', '');
   const normalizedMst = chuanHoaMstHoaDon(invoiceData.mst || '');
 
   const payload = {
@@ -364,7 +374,7 @@ function xayDungDuLieuHoaDonSmartSign(invoiceData = {}, cauHinh = {}) {
       DChi: safeString(invoiceData.diaChi || '', ''),
       SDThoai: safeString(invoiceData.sdt || '', ''),
       DCTDTu: safeString(invoiceData.email || '', ''),
-      HVTNMHang: buyerName,
+      HVTNMHang: '',
       STKNHang: null,
       TNHang: null,
       CMND: safeString(invoiceData.cccd || '', '')
@@ -424,6 +434,7 @@ module.exports = {
   layKyHieuHoaDon,
   xacDinhNhomThueSanPham,
   chuanHoaThueSuatDong,
+  chuyenThueSuatSangMaSmartSign,
   chuanHoaMstHoaDon,
   docSoTienBangChu,
   tinhToanDongHoaDon,

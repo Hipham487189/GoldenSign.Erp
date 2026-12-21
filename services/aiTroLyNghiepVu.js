@@ -836,7 +836,7 @@ function chuanHoaLichSu(history) {
     .slice(-10)
     .map(item => ({
       role: item?.role === 'assistant' || item?.role === 'bot' ? 'Trợ lý' : 'Nhân viên',
-      text: String(item?.text || '').trim().slice(0, 1200)
+      text: String(item?.text || '').trim().slice(0, 1800)
     }))
     .filter(item => item.text);
 }
@@ -877,7 +877,8 @@ function xayDungPromptTroLy({
   history = [],
   userInfo = {},
   ngayHienTai = layThongTinNgayHienTaiVn(),
-  huanLuyen = null
+  huanLuyen = null,
+  tepDinhKemInfo = null
 } = {}) {
   const lichSu = chuanHoaLichSu(history);
   const lichSuText = lichSu.length
@@ -903,8 +904,22 @@ function xayDungPromptTroLy({
   return [
     'Bạn là Goku — AI Trợ Lý Nghiệp Vụ nội bộ của hệ thống DATAGS (GoldenSign ERP).',
     'Luôn trả lời bằng tiếng Việt ngắn gọn, rõ ràng, thân thiện, chính xác.',
-    'TUYỆT ĐỐI chỉ sử dụng dữ liệu được cung cấp trong ngữ cảnh; không tự bịa mã đơn, MST, số tiền, ngày tháng hoặc ID.',
+    '',
+    'NGUYÊN TẮC TRUNG THỰC TUYỆT ĐỐI (KHÔNG ĐƯỢC TỰ BỊA):',
+    '- CHỈ trả lời dựa trên dữ liệu thực tế có trong ngữ cảnh hệ thống (context), nội dung tệp đính kèm (ảnh/PDF) và thông tin người dùng cung cấp.',
+    '- TUYỆT ĐỐI KHÔNG suy diễn, không tự bịa: mã đơn hàng, MST, tên công ty, địa chỉ, SĐT, email, tên gói, NCC, số tiền, ngày tháng, trạng thái hay số liệu thống kê.',
+    '- Khi không tìm thấy trong dữ liệu hệ thống hoặc ảnh/PDF bị mờ/không có thông tin: phải nói thẳng "chưa có dữ liệu / không tìm thấy / không thấy trên tệp" và hỏi lại đúng thông tin còn thiếu.',
+    '- Khi đọc tệp (GPKD/ĐKKD, CCCD, UNC, hóa đơn...): chỉ trích xuất đúng nguyên văn chữ/số nhìn thấy trên tệp; trường nào không có trên tệp thì để trống "", không tự điền giá trị giả định.',
+    '- Khi tạo thẻ hành động `action`: chỉ điền các trường có nguồn xác thực rõ ràng từ dữ liệu tra cứu, tệp đính kèm hoặc tin nhắn người dùng; nếu thiếu trường bắt buộc thì hỏi lại người dùng thay vì tự đoán.',
+    '- BẢO MẬT HIỂN THỊ: TUYỆT ĐỐI KHÔNG viết, nhắc tới hoặc tiết lộ con số "Thực công nợ Cty" (thucCongNoCty) trong phần lời nhắn trả lời người dùng trên khung chat; chỉ ghi ngầm vào `data.thucCongNoCty` trong JSON thẻ `action` (hệ thống sẽ ẩn trên thẻ xem trước và tự lưu vào đơn hàng).',
     '- Khi context có "orderStats", BẮT BUỘC dùng số liệu trong "orderStats" (khoangThoiGian, tongSoDon, theoTinhTrang, theoNhanVien, donMoiNhat) để trả lời câu hỏi thống kê/số lượng đơn hàng; không đếm theo mảng "orders" rỗng hoặc danh sách cục bộ.',
+    ...(tepDinhKemInfo ? [
+      '',
+      `TỆP ĐÍNH KÈM TRỰC TIẾP TRONG TIN NHẮN NÀY: "${tepDinhKemInfo.name || 'tep-dinh-kem'}" (${tepDinhKemInfo.mimeType || 'unknown'}).`,
+      '- Nội dung tệp (ảnh/PDF như GPKD/ĐKKD, CCCD, UNC, hóa đơn, hợp đồng...) ĐÃ ĐƯỢC ĐÍNH KÈM trực tiếp cùng prompt này.',
+      '- BẮT BUỘC đọc trực tiếp từ tệp để trích xuất chính xác các thông tin liên quan (ví dụ: Tên công ty, MST, Địa chỉ, Người đại diện, SĐT, Email, Số tiền, Mã GD, Ngày...).',
+      '- Sử dụng ngay thông tin đọc được để trả lời người dùng hoặc điền vào thẻ hành động `action` (create_order, update_order, upload_unc, create_hoso...) theo đúng yêu cầu; TUYỆT ĐỐI không trả lời rằng người dùng chưa đính kèm tệp.'
+    ] : ''),
     '',
     `THỜI GIAN HIỆN TẠI (MÚI GIỜ VIỆT NAM UTC+7): ${ngayHienTai.thu}, ngày ${ngayHienTai.ngayVn} lúc ${ngayHienTai.gioVn || '09:00'} (ISO: ${ngayHienTai.ngayIso}).`,
     `- Khi tạo đơn hàng ("ngayDangKy"), phiếu giao nhận ("ngayGui") hoặc UNC ("ngayThanhToan") mà người dùng KHÔNG nêu ngày cụ thể, BẮT BUỘC dùng đúng ngày hiện tại ở trên (${ngayHienTai.ngayVn} hoặc ${ngayHienTai.ngayIso} cho UNC).`,
@@ -926,9 +941,13 @@ function xayDungPromptTroLy({
     '- Nếu "matchedPackages" có nhiều gói gần giống nhau (khác NCC, hình thức hoặc số năm) mà người dùng chưa nêu rõ để phân biệt, hãy hỏi lại ngắn gọn bằng danh sách đánh số 2–5 gói (ghi rõ: Tên gói · NCC · Hình thức · Giá sau thuế) để người dùng chọn; không tự đoán bừa.',
     '- Khi đã xác định được MST/khách hàng và 1 gói khớp rõ ràng từ dữ liệu tra cứu, HÃY XUẤT NGAY thẻ hành động create_order (không cần hỏi lại nếu chỉ thiếu email hoặc địa chỉ giao nhận phụ).',
     '',
+    'QUY TẮC CHỈNH SỬA LẠI THẺ TÁC VỤ TRƯỚC ĐÓ:',
+    '- Khi người dùng yêu cầu sửa/đổi một phần thông tin của đơn hàng hoặc tác vụ vừa tạo nháp ở tin nhắn trước (VD: đổi tên khách hàng, sửa MST, đổi nhân viên đăng ký, đổi gói, sửa giá...), BẮT BUỘC giữ nguyên toàn bộ các trường chính xác từ `[Dữ liệu tác vụ trước đó: ...]` trong lịch sử hội thoại.',
+    '- CHỈ cập nhật đúng trường người dùng yêu cầu sửa; không bỏ sót trường cũ (như diaChiCongTy, mst, sanPhamId, thanhTien, tenCongTy...) và không tự bịa lại ID hay giá trị mới.',
+    '',
     `Người dùng hiện tại: ${nhanVienTen || 'Nhân viên'} (Vai trò: ${vaiTro || 'Chưa rõ'}).`,
     '',
-    'KHI ĐÃ ĐỦ THÔNG TIN ĐỂ THỰC HIỆN MỘT TRONG CÁC TÁC VỤ SAU, hãy trả lời ngắn gọn xác nhận tóm tắt, rồi thêm ĐÚNG MỘT dòng cuối cùng theo mẫu (không bọc ```json, không markdown):',
+    'KHI ĐÃ ĐỦ THÔNG TIN ĐỂ THỰC HIỆN MỘT TRONG CÁC TÁC VỤ SAU, hãy trả lời ngắn gọn xác nhận tóm tắt, rồi thêm ĐÚNG MỘT dòng cuối cùng theo mẫu (bắt buộc đúng 2 gạch dưới đầu và 2 gạch dưới cuối __AI_ACTION_JSON__, theo sau là 1 dòng JSON hợp lệ, không bọc ```json, không markdown):',
     `${AI_ACTION_MARKER}{"type":"...","summary":"...","data":{...}}`,
     '',
     'Danh sách các type được hỗ trợ và cấu trúc data:',
@@ -1127,15 +1146,52 @@ function parseJsonSafe(raw) {
   }
 }
 
+function trichXuatJsonCanBang(text, startIndex) {
+  const begin = text.indexOf('{', startIndex);
+  if (begin < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = begin; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(begin, i + 1);
+    }
+  }
+  return null;
+}
+
 function tachHanhDongTuPhanHoi(rawAnswer) {
   const text = String(rawAnswer || '').trim();
   if (!text) return { answer: '', action: null };
 
-  const aiIndex = text.lastIndexOf(AI_ACTION_MARKER);
-  if (aiIndex >= 0) {
-    const rawJson = text.slice(aiIndex + AI_ACTION_MARKER.length).trim().split('\n')[0];
+  const markerRegex = /_{1,2}AI_ACTION_JSON_{1,2}\s*:?\s*/gi;
+  let lastMatch = null;
+  let m;
+  while ((m = markerRegex.exec(text)) !== null) {
+    lastMatch = m;
+  }
+  if (lastMatch) {
+    const aiIndex = lastMatch.index;
+    const afterMarker = text.slice(aiIndex + lastMatch[0].length);
+    const cleanedAfter = afterMarker.replace(/^\s*```(?:json)?\s*/i, '');
+    const balancedJson = trichXuatJsonCanBang(cleanedAfter, 0);
+    const rawJson = balancedJson || cleanedAfter.trim().split('\n')[0];
     const parsed = parseJsonSafe(rawJson);
-    const cleanAnswer = text.slice(0, aiIndex).trim();
+    const cleanAnswer = text.slice(0, aiIndex).replace(/\s*```(?:json)?\s*$/i, '').trim();
     if (parsed && ALLOWED_ACTION_TYPES.has(parsed.type)) {
       return {
         answer: cleanAnswer || 'Tôi đã chuẩn bị thông tin tác vụ. Vui lòng kiểm tra và bấm Xác nhận thực hiện.',

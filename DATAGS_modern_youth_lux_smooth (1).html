@@ -1726,6 +1726,26 @@ td:first-child .cell-main {
   background: #8b5cf6 !important;
   box-shadow: 0 0 8px rgba(139, 92, 246, 0.65) !important;
 }
+.status-badge.payment-status-paid {
+  background: rgba(16, 185, 129, 0.12) !important;
+  color: #059669 !important;
+  border: 1px solid rgba(16, 185, 129, 0.30) !important;
+  font-weight: 700 !important;
+}
+.status-badge.payment-status-paid::before {
+  background: #10b981 !important;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.65) !important;
+}
+.status-badge.payment-status-partial {
+  background: rgba(245, 158, 11, 0.12) !important;
+  color: #d97706 !important;
+  border: 1px solid rgba(245, 158, 11, 0.30) !important;
+  font-weight: 700 !important;
+}
+.status-badge.payment-status-partial::before {
+  background: #f59e0b !important;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.65) !important;
+}
 
 .order-status-select, .order-status-select option, html[data-theme] body .order-status-select, html[data-theme] body .order-status-select option { font-weight: 700 !important; }
 .order-status-select.status-pending, .order-status-select option.status-pending, html[data-theme] body .order-status-select.status-pending, html[data-theme] body .order-status-select option.status-pending { color: #f59e0b !important; }
@@ -4066,7 +4086,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/loi-nhuan.css?v=ln-1">
 <link rel="stylesheet" href="public/css/lich-admin.css?v=la-1">
 <link rel="stylesheet" href="public/css/quan-ly-luong.css?v=qll-1">
-<link rel="stylesheet" href="public/css/christmas-fx.css?v=xmas-7">
+<link rel="stylesheet" href="public/css/christmas-fx.css?v=xmas-9">
 </head>
 <body>
 
@@ -4255,7 +4275,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.1.01</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.1.02</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4310,7 +4330,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.1.01</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.1.02</span></div>
     </div>
   </div>
 
@@ -13398,7 +13418,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const nhanVienVal = order['Nhân Viên Đăng Ký'] || order['Nhân Viên'] || order['NhanVien'] || '--';
         const paymentMethod = String(order['Hình Thức Thanh Toán'] || '').trim();
         const paymentMethodOptions = getOrderPaymentMethodOptions(paymentMethod);
-        const paymentMethodControl = `<span class="status-badge status-clickable ${paymentMethodBadgeClass(paymentMethod)}" onclick="openQuickPaymentMenu(event, this, '${order._id}')" title="Bấm để đổi hình thức thanh toán">${escapeHtml(paymentMethod || '--')}</span>`;
+        const trangThaiThanhToan = tinhTrangThaiThanhToanDon(order);
+        const paymentMethodControl = `<span class="status-badge status-clickable ${trangThaiThanhToan.badgeClass}" onclick="openQuickPaymentMenu(event, this, '${order._id}')" title="${escapeHtml(trangThaiThanhToan.title)}">${escapeHtml(trangThaiThanhToan.nhan)}</span>`;
 
         const isInvoiceIssued = order['Xuất Hóa Đơn'] === true || order['Xuất Hóa Đơn'] === 'Đã xuất' || order['Trạng Thái Hóa Đơn'] === 'Đã xuất' || order['DaXuatHoaDon'] === true || Number(order['SmartSign TTHDon']) >= 1;
         const invoiceStatusLabel = order['Trạng Thái Hóa Đơn'] || (isInvoiceIssued ? 'Đã xuất' : 'Chưa xuất');
@@ -14394,7 +14415,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         const nhanVienVal = order['Nhân Viên Đăng Ký'] || order['Nhân Viên'] || order['NhanVien'] || '--';
         const paymentMethod = String(order['Hình Thức Thanh Toán'] || '').trim();
         const paymentMethodOptions = getOrderPaymentMethodOptions(paymentMethod);
-        const paymentMethodControl = `<span class="status-badge status-clickable ${paymentMethodBadgeClass(paymentMethod)}" onclick="openQuickPaymentMenu(event, this, '${order._id}')" title="Bấm để đổi hình thức thanh toán">${escapeHtml(paymentMethod || '--')}</span>`;
+        const trangThaiThanhToan = tinhTrangThaiThanhToanDon(order);
+        const paymentMethodControl = `<span class="status-badge status-clickable ${trangThaiThanhToan.badgeClass}" onclick="openQuickPaymentMenu(event, this, '${order._id}')" title="${escapeHtml(trangThaiThanhToan.title)}">${escapeHtml(trangThaiThanhToan.nhan)}</span>`;
 
         const isInvoiceIssued = order['Xuất Hóa Đơn'] === true || order['Xuất Hóa Đơn'] === 'Đã xuất' || order['Trạng Thái Hóa Đơn'] === 'Đã xuất' || order['DaXuatHoaDon'] === true || Number(order['SmartSign TTHDon']) >= 1;
         const invoiceStatusLabel = order['Trạng Thái Hóa Đơn'] || (isInvoiceIssued ? 'Đã xuất' : 'Chưa xuất');
@@ -14861,6 +14883,52 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       return options;
     }
 
+    function tinhTrangThaiThanhToanDon(order) {
+      const paymentMethod = String(order?.['Hình Thức Thanh Toán'] || '').trim();
+      const methodNorm = paymentMethod.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const isUnpaidMethod = !paymentMethod || methodNorm.includes('chua thanh toan');
+      let phaiThu = parseMoneyValue(order?.['Thực Thu']);
+      let daThu = parseMoneyValue(order?.['KH Thanh Toán']);
+      if (Array.isArray(order?.chiTietSanPham) && order.chiTietSanPham.length > 0 && phaiThu === 0 && daThu === 0) {
+        order.chiTietSanPham.forEach(dong => {
+          phaiThu += parseMoneyValue(dong?.phaiThuKhach);
+          if (Array.isArray(dong?.thanhToanKhach)) {
+            dong.thanhToanKhach.forEach(lan => { daThu += parseMoneyValue(lan?.soTien); });
+          }
+        });
+      }
+      const conLaiRaw = order?.['Còn lại'];
+      const conLai = (conLaiRaw !== undefined && conLaiRaw !== null && String(conLaiRaw).trim() !== '' && !(Array.isArray(order?.chiTietSanPham) && order.chiTietSanPham.length > 0 && parseMoneyValue(order?.['Thực Thu']) === 0 && parseMoneyValue(order?.['KH Thanh Toán']) === 0))
+        ? Math.max(0, parseMoneyValue(conLaiRaw))
+        : Math.max(0, phaiThu - daThu);
+      if (daThu > 0 && conLai <= 0) {
+        return {
+          nhan: !isUnpaidMethod ? `Đã thanh toán · ${paymentMethod}` : 'Đã thanh toán',
+          badgeClass: 'payment-status-paid',
+          title: 'Đã thanh toán đủ - bấm để đổi hình thức thanh toán'
+        };
+      }
+      if (daThu > 0 && conLai > 0) {
+        return {
+          nhan: !isUnpaidMethod ? `TT một phần · ${paymentMethod}` : 'TT một phần',
+          badgeClass: 'payment-status-partial',
+          title: `Còn nợ ${conLai.toLocaleString('vi-VN')} đ - bấm để đổi hình thức thanh toán`
+        };
+      }
+      if (!isUnpaidMethod) {
+        return {
+          nhan: paymentMethod,
+          badgeClass: paymentMethodBadgeClass(paymentMethod),
+          title: 'Bấm để đổi hình thức thanh toán'
+        };
+      }
+      return {
+        nhan: 'Chưa thanh toán',
+        badgeClass: 'payment-method-unpaid',
+        title: 'Bấm để đổi hình thức thanh toán'
+      };
+    }
+
     function paymentMethodBadgeClass(paymentMethod) {
       const normalized = String(paymentMethod || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       if (normalized.includes('chua thanh toan')) return 'payment-method-unpaid';
@@ -15082,7 +15150,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       if (!order) return;
       const currentStatus = order['TÌNH TRẠNG'] || 'Soạn Hồ Sơ';
       const options = order.laDonNhieuSanPham || Array.isArray(order.chiTietSanPham)
-        ? [...ChiTietSanPhamTaoDon.cacTrangThai] : getProductStatusOptions(order['LOẠI SẢN PHẨM'] || order['Loại Sản Phẩm'] || '');
+        ? [...(ChiTietSanPhamTaoDon.cacTrangThaiChon || ChiTietSanPhamTaoDon.cacTrangThai)] : getProductStatusOptions(order['LOẠI SẢN PHẨM'] || order['Loại Sản Phẩm'] || '');
       if (!options.includes(currentStatus)) options.unshift(currentStatus);
       const menu = document.createElement('div');
       menu.className = 'quick-status-menu';
@@ -16099,7 +16167,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         return sum + (order['Còn lại'] !== undefined ? parseMoneyValue(order['Còn lại']) : total - paid);
       }, 0);
       const statusOptions = currentOrder.laDonNhieuSanPham || Array.isArray(currentOrder.chiTietSanPham)
-        ? [...ChiTietSanPhamTaoDon.cacTrangThai] : getProductStatusOptions(productType);
+        ? [...(ChiTietSanPhamTaoDon.cacTrangThaiChon || ChiTietSanPhamTaoDon.cacTrangThai)] : getProductStatusOptions(productType);
       if (!statusOptions.includes(currentStatus)) statusOptions.unshift(currentStatus);
       const paymentMethodOptions = getOrderPaymentMethodOptions(currentPaymentMethod);
       const hienEmail = canViewColumn('orders', 'Email');
@@ -17046,7 +17114,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
 
     function getProductStatusOptions(productType) {
-      return ['Soạn Hồ Sơ', 'Đã Đăng Ký', 'Đang Xử Lý', 'Đã Duyệt', 'Đã Kích Hoạt', 'Hoàn Tất', 'Đã Thanh Toán', 'Từ Chối', 'Hủy'];
+      return ['Soạn Hồ Sơ', 'Đã Đăng Ký', 'Đang Xử Lý', 'Đã Duyệt', 'Đã Kích Hoạt', 'Hoàn Tất', 'Từ Chối', 'Hủy'];
     }
 
     function updateOrderStatusOptions(productType) {
@@ -17598,7 +17666,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     }
   </script>
   <script src="public/js/support-log.js"></script>
-  <script src="public/js/chat.js?v=trang-chat-15"></script>
+  <script src="public/js/chat.js?v=trang-chat-20"></script>
   <script src="public/js/ncc-registration-list.js"></script>
   <script src="public/js/tools-menu.js?v=goku-train-4"></script>
   <script src="public/js/ghi-nhan-cap-nhat.js"></script>
@@ -17643,7 +17711,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/support-hub.js?v=sh-v2-2"></script>
   <script src="public/js/employee-profile.js?v=profile-self-edit-2"></script>
   <script src="public/js/add-order-full-page.js"></script>
-  <script src="public/js/ai-agent-chat.js?v=goku-brand-4"></script>
+  <script src="public/js/ai-agent-chat.js?v=goku-brand-7"></script>
   <script src="public/js/system-config.js?v=2"></script>
   <script src="public/js/invoice-modal.js?v=inv-std-6"></script>
   <script src="public/js/dashboard.js?v=dashboard-v3-1"></script>
@@ -17652,7 +17720,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/lich-admin.js?v=la-1"></script>
   <script src="public/js/quan-ly-luong.js?v=qll-tam-ung-1"></script>
   <script src="public/js/supplier-group-payment.js?v=sgp-2"></script>
-  <script src="public/js/christmas-fx.js?v=xmas-7"></script>
+  <script src="public/js/christmas-fx.js?v=xmas-9"></script>
   <button class="quick-create-order-float" id="btnQuickCreateOrder" onclick="handleQuickCreateClick(event)" onpointerdown="startQuickCreateDrag(event)" title="Kéo để di chuyển hoặc bấm để tạo đơn"><i class="fa-solid fa-bolt"></i><span>Tạo Đơn Hàng Nhanh</span></button>
   <div class="ai-chat-popup" id="aiChatPopup">
     <div class="chat-header">

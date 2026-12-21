@@ -29,6 +29,22 @@
   });
   let gokuMessages = [gokuInitialMessage()];
   const gokuRepliesByChannel = new Map();
+  const gokuActionByMsgId = new Map();
+  const gokuActionHtmlByMsgId = new Map();
+  const maKenhGokuRieng = () => (currentUser?.username ? `ai-goku:${currentUser.username}` : AI_GOKU_CHANNEL);
+  function dinhDangLichSuChoGoku(messages, limit = 10) {
+    return (Array.isArray(messages) ? messages : [])
+      .slice(-limit)
+      .map(m => {
+        const baseText = String(m?.text || '').trim();
+        const savedAction = m?.aiAction || gokuActionByMsgId.get(String(m?._id || '')) || null;
+        const text = savedAction
+          ? `${baseText}\n[Dữ liệu tác vụ trước đó: ${JSON.stringify(savedAction)}]`
+          : baseText;
+        return { role: m?.senderUsername === 'Goku' ? 'assistant' : 'user', text };
+      })
+      .filter(item => item.text);
+  }
   let danhSachKenhChat = [];
   let thanhVienHeThong = [];
   let nguonNghiepVuDangGan = null;
@@ -338,7 +354,23 @@
         ? `${anhXemTruocHtml}<button type="button" class="chat-file-card chat-file-${loaiTepChat(message.attachmentName, message.attachmentType)}" onclick="taiTepChat('${escape(message._id)}','${encodeURIComponent(message.attachmentName || 'tep-dinh-kem')}')" style="width:100%;text-align:left;cursor:pointer;"><span class="chat-file-card-icon"><i class="fa-solid ${iconTep(message.attachmentName, message.attachmentType)}"></i></span><span class="chat-file-card-copy"><strong>${escape(message.attachmentName || 'Tệp đính kèm')}</strong><small>${escape(message.attachmentType || 'Tài liệu')} · ${formatFileSize(message.attachmentSize)}</small></span><i class="fa-solid fa-download"></i></button>`
         : '';
       const isGokuMsg = message.senderUsername === 'Goku' || message.maKenh === AI_GOKU_CHANNEL;
-      const recall = mine && !isGokuMsg ? `<button class="chat-delete-btn" onclick="recallChatMessage('${escape(message._id)}')" title="Thu hồi tin nhắn"><i class="fa-solid fa-trash-can"></i></button>` : '';
+      const msgIdStr = String(message._id || '');
+      const isAdminUser = Boolean(currentUser?.isSuperAdmin || currentUser?.role?.name === 'Admin');
+      const isLocalGokuMsg = msgIdStr.startsWith('goku_')
+        && msgIdStr !== 'goku_welcome'
+        && !msgIdStr.startsWith('goku_typing_')
+        && !msgIdStr.startsWith('goku_grp_typing_');
+      const canDeleteDbGoku = message.senderUsername === 'Goku'
+        && message.maKenh !== AI_GOKU_CHANNEL
+        && !msgIdStr.startsWith('goku_')
+        && (isAdminUser || message.traLoi?.senderUsername === currentUser?.username || message.maKenh === maKenhGokuRieng());
+      const canRecall = (mine && !isGokuMsg) || isLocalGokuMsg || canDeleteDbGoku;
+      const recall = canRecall ? `<button class="chat-delete-btn" onclick="recallChatMessage('${escape(message._id)}')" title="${isGokuMsg ? 'Xóa tin nhắn Goku' : 'Thu hồi tin nhắn'}"><i class="fa-solid fa-trash-can"></i></button>` : '';
+      let renderedActionHtml = message.aiActionHtml || gokuActionHtmlByMsgId.get(msgIdStr) || '';
+      if (!renderedActionHtml && message.aiAction && window.AiAgentChat?.renderActionCard) {
+        renderedActionHtml = window.AiAgentChat.renderActionCard(message.aiAction, null);
+        if (msgIdStr) gokuActionHtmlByMsgId.set(msgIdStr, renderedActionHtml);
+      }
       const reply = message.traLoi?.messageId
         ? `<span class="chat-reply-quote"><strong>${escape(message.traLoi.senderUsername)}</strong><br>${escape(message.traLoi.text)}</span>`
         : '';
@@ -355,7 +387,7 @@
         ? `<span class="chat-row-avatar chat-avatar-goku">${escape(avatar)}</span>`
         : `<span class="chat-row-avatar" style="background:${mauNhanVien(senderName).nen};color:${mauNhanVien(senderName).chu}">${escape(avatar)}</span>`);
       const heading = `<div class="chat-message-heading"><strong>${escape(mine ? 'Bạn' : senderName)}${isGokuMsg ? ' <span class="chat-goku-badge">AI</span>' : ''}</strong>${message.daGhim ? '<i class="fa-solid fa-thumbtack chat-pinned-icon" title="Đã ghim"></i>' : ''}<span>${formatTime(message.createdAt)}</span></div>`;
-      return `${divider}<div class="chat-message-row ${mine ? 'outgoing' : 'incoming'}">${avatarHtml}<div class="chat-message-wrap">${heading}<div class="chat-message ${mine ? 'outgoing' : 'incoming'}" data-chat-id="${escape(message._id)}" data-chat-search="${escape(`${senderName} ${noiDungHienThi} ${message.attachmentName || ''} ${message.nguonNghiepVu?.mst || ''}`)}">${recall}${reply}${noiDungHienThi ? `<div class="chat-message-text">${formatMessageText(noiDungHienThi)}</div>` : ''}${chipNguon}${attachment}${message.aiActionHtml || ''}${reactions ? `<div class="chat-reactions">${reactions}</div>` : ''}${actions}</div></div></div>`;
+      return `${divider}<div class="chat-message-row ${mine ? 'outgoing' : 'incoming'}">${avatarHtml}<div class="chat-message-wrap">${heading}<div class="chat-message ${mine ? 'outgoing' : 'incoming'}" data-chat-id="${escape(message._id)}" data-chat-search="${escape(`${senderName} ${noiDungHienThi} ${message.attachmentName || ''} ${message.nguonNghiepVu?.mst || ''}`)}">${recall}${reply}${noiDungHienThi ? `<div class="chat-message-text">${formatMessageText(noiDungHienThi)}</div>` : ''}${chipNguon}${attachment}${renderedActionHtml}${reactions ? `<div class="chat-reactions">${reactions}</div>` : ''}${actions}</div></div></div>`;
     }).join('');
     filterChatMessages();
     renderChatSideData();
@@ -494,7 +526,7 @@
     }
   };
 
-  window.moKenhGoku = function () {
+  window.moKenhGoku = async function () {
     kenhChatDangChon = AI_GOKU_CHANNEL;
     chatLoaded = true;
     chatMessages = gokuMessages;
@@ -503,6 +535,28 @@
     const body = document.getElementById('chatBody');
     if (body) body.scrollTop = body.scrollHeight;
     document.getElementById('chatInput')?.focus();
+
+    const channelKey = maKenhGokuRieng();
+    if (!currentUser?.username) return;
+    try {
+      const response = await fetch(`${API_CHAT_URL}/messages?channelKey=${encodeURIComponent(channelKey)}&limit=100`);
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.success && Array.isArray(result.data)) {
+        const dbMsgs = result.data.map(m => {
+          if (m.aiAction && m._id) gokuActionByMsgId.set(String(m._id), m.aiAction);
+          return m;
+        });
+        gokuMessages = [gokuInitialMessage(), ...dbMsgs];
+        if (kenhChatDangChon === AI_GOKU_CHANNEL) {
+          chatMessages = gokuMessages;
+          renderMessages(gokuMessages);
+          const b = document.getElementById('chatBody');
+          if (b) b.scrollTop = b.scrollHeight;
+        }
+      }
+    } catch (error) {
+      console.warn('Không tải được lịch sử kênh Goku:', error.message);
+    }
   };
 
   window.taiDanhSachKenhChat = async function () {
@@ -586,10 +640,16 @@
       } else {
         markChatAsRead(messages);
       }
-      const gokuReplies = gokuRepliesByChannel.get(kenhChatDangChon) || [];
+      const dbIds = new Set(messages.map(m => String(m._id || '')));
+      const enrichedMessages = messages.map(m => {
+        const savedAction = gokuActionByMsgId.get(String(m._id || ''));
+        return savedAction ? { ...m, aiAction: savedAction } : m;
+      });
+      const gokuReplies = (gokuRepliesByChannel.get(kenhChatDangChon) || [])
+        .filter(m => !dbIds.has(String(m._id || '')));
       const mergedMessages = gokuReplies.length
-        ? [...messages, ...gokuReplies].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
-        : messages;
+        ? [...enrichedMessages, ...gokuReplies].sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
+        : enrichedMessages;
       chatMessages = mergedMessages;
       if (dangXemChat) soChuaDocTheoKenh.set(kenhChatDangChon, 0);
       renderMessages(mergedMessages);
@@ -1302,15 +1362,17 @@
       if (sendButton) { sendButton.disabled = true; sendButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
       const nguonGui = nguonNghiepVuDangGan;
       const userText = text
-        || (file ? `Đọc phiếu UNC đính kèm (${file?.name || 'UNC'})` : `Kiểm tra / xử lý ${nguonGui?.nhan || 'đối tượng đính kèm'}`);
+        || (file ? `Đọc tệp đính kèm (${file?.name || 'tệp'}) và trích xuất thông tin giúp tôi` : `Kiểm tra / xử lý ${nguonGui?.nhan || 'đối tượng đính kèm'}`);
       const promptForGoku = nguonGui
         ? `${userText}\n[Đối tượng đính kèm: ${nguonGui.nhan || ''}${nguonGui.ma ? `, mã ${nguonGui.ma}` : ''}${nguonGui.maDoiTuong ? `, orderId=${nguonGui.maDoiTuong}` : ''}${nguonGui.tenCongTy ? `, công ty=${nguonGui.tenCongTy}` : ''}${nguonGui.mst ? `, MST=${nguonGui.mst}` : ''}]`
         : userText;
       const localPreviewUrl = file && /^image\//i.test(file.type || '') ? URL.createObjectURL(file) : '';
+      const gokuChannelKey = maKenhGokuRieng();
+      const tempUserMsgId = `goku_u_${Date.now()}`;
       const userMsg = {
-        _id: `goku_u_${Date.now()}`,
+        _id: tempUserMsgId,
         senderUsername: currentUser?.username || 'Bạn',
-        maKenh: AI_GOKU_CHANNEL,
+        maKenh: gokuChannelKey,
         text: userText,
         attachmentName: file?.name || '',
         attachmentSize: file?.size || 0,
@@ -1342,20 +1404,108 @@
       if (bodyEl) bodyEl.scrollTop = bodyEl.scrollHeight;
 
       try {
-        const recentHistory = gokuMessages
-          .filter(m => m._id !== typingId && m._id !== 'goku_welcome')
-          .slice(-10)
-          .map(m => ({ role: m.senderUsername === 'Goku' ? 'assistant' : 'user', text: m.text || '' }));
+        // Lưu tin nhắn người dùng vào MongoDB để Ctrl+F5 không mất lịch sử
+        let savedUserMsg = null;
+        if (currentUser?.username) {
+          try {
+            let attachmentData = '';
+            if (file && file.size > 0 && file.size <= 5 * 1024 * 1024) {
+              attachmentData = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+              });
+            }
+            const uResp = await fetch(`${API_CHAT_URL}/create`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                channelKey: gokuChannelKey,
+                text: userText,
+                attachmentName: attachmentData ? (file?.name || '') : '',
+                attachmentSize: attachmentData ? (file?.size || 0) : 0,
+                attachmentType: attachmentData ? (file?.type || '') : '',
+                attachmentData,
+                nguonNghiepVu: nguonGui
+              })
+            });
+            const uJson = await uResp.json().catch(() => ({}));
+            if (uResp.ok && uJson.success && uJson.data) {
+              savedUserMsg = uJson.data;
+              if (attachmentData && savedUserMsg._id) {
+                if (boNhoTepChat.size >= 20) boNhoTepChat.delete(boNhoTepChat.keys().next().value);
+                boNhoTepChat.set(String(savedUserMsg._id), {
+                  attachmentName: savedUserMsg.attachmentName,
+                  attachmentType: savedUserMsg.attachmentType,
+                  attachmentSize: savedUserMsg.attachmentSize,
+                  attachmentData
+                });
+              }
+              const idx = gokuMessages.findIndex(m => m._id === tempUserMsgId);
+              if (idx >= 0) gokuMessages[idx] = { ...savedUserMsg, localPreviewUrl };
+            }
+          } catch (_) {
+            // Tiếp tục gọi Goku ngay cả khi lưu lịch sử tạm lỗi
+          }
+        }
+
+        const recentHistory = dinhDangLichSuChoGoku(
+          gokuMessages.filter(m => m._id !== typingId && m._id !== 'goku_welcome'),
+          10
+        );
         const res = await window.AiAgentChat.askAgent({ message: promptForGoku, file, history: recentHistory });
         gokuMessages = gokuMessages.filter(m => m._id !== typingId);
-        gokuMessages.push({
-          _id: `goku_a_${Date.now()}`,
-          senderUsername: 'Goku',
-          maKenh: AI_GOKU_CHANNEL,
-          text: res.answer || 'Đã xử lý xong.',
-          aiActionHtml: res.action ? window.AiAgentChat.renderActionCard(res.action, res.uncFileSnapshot) : '',
-          createdAt: new Date().toISOString()
-        });
+        const answerText = String(res.answer || 'Đã xử lý xong.').trim().slice(0, 4000);
+        const aiActionHtml = res.action ? window.AiAgentChat.renderActionCard(res.action, res.uncFileSnapshot) : '';
+
+        let finalBotMsg = null;
+        if (currentUser?.username) {
+          try {
+            const bResp = await fetch(`${API_CHAT_URL}/goku-reply`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                channelKey: gokuChannelKey,
+                text: answerText,
+                replyTo: savedUserMsg?._id ? {
+                  messageId: String(savedUserMsg._id),
+                  senderUsername: String(savedUserMsg.senderUsername || currentUser.username),
+                  text: String(savedUserMsg.text || userText).slice(0, 300)
+                } : {},
+                aiAction: res.action || null
+              })
+            });
+            const bJson = await bResp.json().catch(() => ({}));
+            if (bResp.ok && bJson.success && bJson.data) {
+              const savedId = String(bJson.data._id || '');
+              if (res.action && savedId) {
+                gokuActionByMsgId.set(savedId, res.action);
+                if (aiActionHtml) gokuActionHtmlByMsgId.set(savedId, aiActionHtml);
+              }
+              finalBotMsg = { ...bJson.data, aiAction: res.action || null, aiActionHtml };
+            }
+          } catch (_) {
+            // Fallback hiển thị cục bộ bên dưới
+          }
+        }
+        if (!finalBotMsg) {
+          const gokuMsgId = `goku_a_${Date.now()}`;
+          if (res.action) {
+            gokuActionByMsgId.set(gokuMsgId, res.action);
+            if (aiActionHtml) gokuActionHtmlByMsgId.set(gokuMsgId, aiActionHtml);
+          }
+          finalBotMsg = {
+            _id: gokuMsgId,
+            senderUsername: 'Goku',
+            maKenh: gokuChannelKey,
+            text: answerText,
+            aiAction: res.action || null,
+            aiActionHtml,
+            createdAt: new Date().toISOString()
+          };
+        }
+        gokuMessages.push(finalBotMsg);
       } catch (error) {
         gokuMessages = gokuMessages.filter(m => m._id !== typingId);
         gokuMessages.push({
@@ -1463,41 +1613,84 @@
       if (/(^|\s)@goku\b/i.test(text) && window.AiAgentChat?.askAgent) {
         const promptText = text.replace(/(^|\s)@goku\b/gi, ' ').trim();
         const typingId = `goku_grp_typing_${Date.now()}`;
-        const addGokuReply = msg => {
+        const replyToSource = result.data?._id
+          ? {
+              messageId: String(result.data._id),
+              senderUsername: String(result.data.senderUsername || currentUser?.username || ''),
+              text: String(result.data.text || text || '').slice(0, 300)
+            }
+          : {};
+        const removeTyping = () => {
+          const list = gokuRepliesByChannel.get(kenhGui) || [];
+          gokuRepliesByChannel.set(kenhGui, list.filter(m => m._id !== typingId));
+        };
+        const renderGokuInView = msg => {
+          if (kenhChatDangChon !== kenhGui) return;
+          const msgId = String(msg._id || '');
+          chatMessages = [...chatMessages.filter(m => m._id !== typingId && String(m._id || '') !== msgId), msg];
+          renderMessages(chatMessages);
+          const b = document.getElementById('chatBody');
+          if (b) b.scrollTop = b.scrollHeight;
+        };
+        const addGokuTemp = msg => {
           const list = gokuRepliesByChannel.get(kenhGui) || [];
           const next = [...list.filter(m => m._id !== typingId), msg].slice(-20);
           gokuRepliesByChannel.set(kenhGui, next);
-          if (kenhChatDangChon === kenhGui) {
-            chatMessages = [...chatMessages.filter(m => m._id !== typingId), msg];
-            renderMessages(chatMessages);
-            const b = document.getElementById('chatBody');
-            if (b) b.scrollTop = b.scrollHeight;
-          }
+          renderGokuInView(msg);
         };
-        addGokuReply({
+        addGokuTemp({
           _id: typingId,
           senderUsername: 'Goku',
           maKenh: kenhGui,
           text: '⏳ Goku đang xử lý và tra cứu dữ liệu...',
           createdAt: new Date().toISOString()
         });
-        const recentHistory = chatMessages
-          .filter(m => m._id !== typingId)
-          .slice(-8)
-          .map(m => ({ role: m.senderUsername === 'Goku' ? 'assistant' : 'user', text: m.text || '' }));
+        const recentHistory = dinhDangLichSuChoGoku(
+          chatMessages.filter(m => m._id !== typingId),
+          8
+        );
         window.AiAgentChat.askAgent({ message: promptText, file, history: recentHistory })
-          .then(res => {
-            addGokuReply({
-              _id: `goku_grp_${Date.now()}`,
-              senderUsername: 'Goku',
-              maKenh: kenhGui,
-              text: res.answer || 'Đã xử lý xong.',
-              aiActionHtml: res.action ? window.AiAgentChat.renderActionCard(res.action, res.uncFileSnapshot) : '',
-              createdAt: new Date().toISOString()
-            });
+          .then(async res => {
+            const answerText = String(res.answer || 'Đã xử lý xong.').trim().slice(0, 4000);
+            const aiActionHtml = res.action ? window.AiAgentChat.renderActionCard(res.action, res.uncFileSnapshot) : '';
+            try {
+              const saveResp = await fetch(`${API_CHAT_URL}/goku-reply`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  channelKey: kenhGui,
+                  text: answerText,
+                  replyTo: replyToSource,
+                  aiAction: res.action || null
+                })
+              });
+              const saveJson = await saveResp.json().catch(() => ({}));
+              if (!saveResp.ok || !saveJson.success || !saveJson.data) {
+                throw new Error(saveJson.message || 'Không lưu được phản hồi của Goku.');
+              }
+              if (res.action && saveJson.data._id) {
+                const savedId = String(saveJson.data._id);
+                gokuActionByMsgId.set(savedId, res.action);
+                if (aiActionHtml) gokuActionHtmlByMsgId.set(savedId, aiActionHtml);
+              }
+              removeTyping();
+              renderGokuInView({ ...saveJson.data, aiActionHtml, aiAction: res.action || null });
+            } catch (_) {
+              const fallbackId = `goku_grp_${Date.now()}`;
+              if (res.action) gokuActionByMsgId.set(fallbackId, res.action);
+              addGokuTemp({
+                _id: fallbackId,
+                senderUsername: 'Goku',
+                maKenh: kenhGui,
+                text: `${answerText}\n\n_(Lưu ý: tạm hiển thị trên máy này do chưa lưu được vào lịch sử nhóm.)_`,
+                aiAction: res.action || null,
+                aiActionHtml,
+                createdAt: new Date().toISOString()
+              });
+            }
           })
           .catch(err => {
-            addGokuReply({
+            addGokuTemp({
               _id: `goku_grp_err_${Date.now()}`,
               senderUsername: 'Goku',
               maKenh: kenhGui,
@@ -1524,13 +1717,29 @@
   };
 
   window.recallChatMessage = async function (messageId) {
-    if (!confirm('Thu hồi tin nhắn này?')) return;
+    const idStr = String(messageId || '');
+    const isLocal = idStr.startsWith('goku_');
+    if (!confirm(isLocal ? 'Xóa tin nhắn này?' : 'Thu hồi tin nhắn này?')) return;
+    if (isLocal) {
+      gokuMessages = gokuMessages.filter(item => String(item._id) !== idStr);
+      gokuActionByMsgId.delete(idStr);
+      gokuActionHtmlByMsgId.delete(idStr);
+      for (const [key, list] of gokuRepliesByChannel.entries()) {
+        gokuRepliesByChannel.set(key, list.filter(item => String(item._id) !== idStr));
+      }
+      chatMessages = chatMessages.filter(item => String(item._id) !== idStr);
+      renderMessages(chatMessages);
+      return;
+    }
     try {
-      const response = await fetch(`${API_CHAT_URL}/${messageId}`, { method: 'DELETE' });
+      const response = await fetch(`${API_CHAT_URL}/${idStr}`, { method: 'DELETE' });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || 'Không thể thu hồi tin nhắn');
-      chatMessages = chatMessages.filter(item => String(item._id) !== String(messageId));
-      boNhoTepChat.delete(String(messageId));
+      gokuMessages = gokuMessages.filter(item => String(item._id) !== idStr);
+      chatMessages = chatMessages.filter(item => String(item._id) !== idStr);
+      boNhoTepChat.delete(idStr);
+      gokuActionByMsgId.delete(idStr);
+      gokuActionHtmlByMsgId.delete(idStr);
       renderMessages(chatMessages);
     } catch (error) {
       alert(`Không thể thu hồi tin nhắn: ${error.message}`);

@@ -29,7 +29,8 @@ const chatMessageSchema = new mongoose.Schema({
     tenGoi: { type: String, default: '' },
     loaiHoSo: { type: String, default: '' },
     maDoiTuong: { type: String, default: '' }
-  }
+  },
+  aiAction: { type: mongoose.Schema.Types.Mixed, default: null }
 }, { collection: 'CHAT_MESSAGES', timestamps: true });
 
 chatMessageSchema.index({ maKenh: 1, createdAt: -1 });

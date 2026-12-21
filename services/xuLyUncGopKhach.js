@@ -341,8 +341,7 @@ function chuanBiCapNhatDonKhiDuyet(don, muc, phieuGop, nguoiDuyet) {
     'KH Thanh Toán': tongDaThanhToan,
     'Còn lại': conLaiMoi,
     'Hình Thức Thanh Toán': 'Chuyển Khoản',
-    'Ngày KH thanh toán': ngayCu || phieuGop.ngayThanhToan,
-    ...(conLaiMoi === 0 ? { 'TÌNH TRẠNG': 'Đã Thanh Toán' } : {})
+    'Ngày KH thanh toán': ngayCu || phieuGop.ngayThanhToan
   };
   const banGhiGop = {
     maPhieuGop: phieuGop.maPhieuGop,

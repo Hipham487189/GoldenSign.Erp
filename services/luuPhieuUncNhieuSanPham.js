@@ -180,7 +180,6 @@ async function luuKetQuaDuyetUnc(Order, boLoc, maPhieu, trangThai, lyDoTuChoi, n
     const tong = tinhTongChiTiet(ketQua.chiTietSanPham).tatCa;
     ketQua['KH Thanh Toán'] = tong.khachDaThanhToan;
     ketQua['Còn lại'] = Math.max(0, tong.phaiThuKhach - tong.khachDaThanhToan);
-    ketQua['TÌNH TRẠNG'] = 'Đã Thanh Toán';
     ketQua['Hình Thức Thanh Toán'] = 'Chuyển Khoản';
     if (don['Thực Thu'] === undefined || don['Thực Thu'] === null || String(don['Thực Thu']).trim() === '') {
       ketQua['Thực Thu'] = phieuDaDuyet.soTien;

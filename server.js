@@ -61,7 +61,7 @@ const {
 const { buildOrderHistoryChanges, filterMeaningfulOrderHistoryChanges } = require('./services/orderHistoryDiff');
 const { phanNhomLichSuDonHang, chuanHoaLichSuGiaoNhan, chuanHoaLichSuHoSo, locLichSuTheoNhom, NHOM_LICH_SU } = require('./services/phanLoaiLichSuDonHang');
 const { tinhQuyTrinhDonHang } = require('./services/quyTrinhDonHang');
-const { docThongTinUncBangAi, goiGeminiInteraction, MAC_DINH_MODELS } = require('./services/docUncAi');
+const { docThongTinUncBangAi, goiGeminiInteraction, tachDataUrlUnc, MAC_DINH_MODELS } = require('./services/docUncAi');
 const { chuanHoaTimKiem } = require('./services/hoso');
 const { taoBoLocThanhToanNcc } = require('./services/locThanhToanNcc');
 const { TRANG_THAI_KICH_HOAT, tinhTongChiTiet, dieuChinhThanhToanKhach, kiemTraNgay } = require('./services/chiTietDonHang');
@@ -264,8 +264,23 @@ app.post('/api/ai/chat', requireAuth, async (req, res) => {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return res.status(503).json({ success: false, message: 'Chưa cấu hình GEMINI_API_KEY trong file .env.' });
     const models = [...new Set([process.env.GEMINI_MODEL, ...MAC_DINH_MODELS].filter(Boolean))];
-    const message = String(req.body.message || '').trim();
-    if (!message) return res.status(400).json({ success: false, message: 'Vui lòng nhập câu hỏi.' });
+    const rawAttachment = req.body.attachment && typeof req.body.attachment === 'object' ? req.body.attachment : null;
+    let tepDinhKem = null;
+    if (rawAttachment?.dataUrl) {
+      const kqTep = tachDataUrlUnc(rawAttachment.dataUrl);
+      if (kqTep.loi) {
+        const thongBaoLoi = String(kqTep.loi).replace(/phiếu UNC|tệp UNC/gi, 'tệp đính kèm');
+        return res.status(400).json({ success: false, message: thongBaoLoi });
+      }
+      tepDinhKem = {
+        name: String(rawAttachment.name || 'tep-dinh-kem').trim().slice(0, 180),
+        mimeType: kqTep.mimeType,
+        base64Data: kqTep.base64Data
+      };
+    }
+    const rawMessage = String(req.body.message || '').trim();
+    const message = rawMessage || (tepDinhKem ? 'Đọc tệp đính kèm và trích xuất thông tin chính.' : '');
+    if (!message) return res.status(400).json({ success: false, message: 'Vui lòng nhập câu hỏi hoặc đính kèm tệp.' });
     if (message.length > 4000) return res.status(400).json({ success: false, message: 'Câu hỏi không được vượt quá 4.000 ký tự.' });
     const rawContext = String(req.body.context || '').slice(0, 12000);
     let parsedContext = {};
@@ -340,16 +355,30 @@ app.post('/api/ai/chat', requireAuth, async (req, res) => {
       history,
       ngayHienTai,
       huanLuyen,
+      tepDinhKemInfo: tepDinhKem ? { name: tepDinhKem.name, mimeType: tepDinhKem.mimeType } : null,
       userInfo: {
         username: req.auth?.username || '',
         role: role?.name || '',
         employeeName: req.auth?.userRecord?.employeeId?.name || ''
       }
     });
+    const geminiInput = tepDinhKem
+      ? [{
+          type: 'user_input',
+          content: [
+            { type: 'text', text: prompt },
+            {
+              type: tepDinhKem.mimeType === 'application/pdf' ? 'document' : 'image',
+              mime_type: tepDinhKem.mimeType,
+              data: tepDinhKem.base64Data
+            }
+          ]
+        }]
+      : prompt;
     const { text: rawAnswer, model } = await goiGeminiInteraction({
       apiKey,
       models,
-      input: prompt
+      input: geminiInput
     });
     const { answer, action: parsedAction } = tachHanhDongTuPhanHoi(rawAnswer);
     const rawAction = chuanHoaActionTuNguCanh(parsedAction, {

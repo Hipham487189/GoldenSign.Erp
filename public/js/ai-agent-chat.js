@@ -248,20 +248,24 @@
     });
   }
 
+  function coYeuCauDocUnc(text) {
+    return /\b(unc|uy nhiem chi|ủy nhiệm chi|chuyen khoan|chuyển khoản|bien lai|biên lai)\b/i.test(String(text || ''));
+  }
+
   async function attachUncFile(file) {
     if (!file) return;
     const isOkType = /^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.type) || file.type === 'application/pdf';
     if (!isOkType) {
-      alert('Chỉ hỗ trợ ảnh (PNG, JPG, WEBP, GIF) hoặc tệp PDF cho phiếu UNC.');
+      alert('Chỉ hỗ trợ ảnh (PNG, JPG, WEBP, GIF) hoặc tệp PDF.');
       return;
     }
     if (file.size > 6 * 1024 * 1024) {
-      alert('Tệp UNC đính kèm tối đa 6MB.');
+      alert('Tệp đính kèm tối đa 6MB.');
       return;
     }
     const dataUrl = await readFileAsDataUrl(file);
     pendingAttachment = {
-      name: file.name || `unc-${Date.now()}.png`,
+      name: file.name || `tep-${Date.now()}.png`,
       mimeType: file.type,
       dataUrl,
       uncExtracted: null
@@ -281,6 +285,18 @@
     const isCreateOrder = action.type === 'create_order';
     const admin = isAdminUser();
     const previewData = { ...(action.data || {}) };
+
+    // Ẩn số liệu nội bộ nhạy cảm khỏi phần xem trước chat (vẫn giữ nguyên trong action.data để ghi nhận vào đơn)
+    delete previewData.thucCongNoCty;
+    delete previewData['THỰC CÔNG NỢ CTY'];
+    delete previewData['Thực Công Nợ Cty'];
+    if (previewData.updates && typeof previewData.updates === 'object' && !Array.isArray(previewData.updates)) {
+      const safeUpdates = { ...previewData.updates };
+      delete safeUpdates.thucCongNoCty;
+      delete safeUpdates['THỰC CÔNG NỢ CTY'];
+      delete safeUpdates['Thực Công Nợ Cty'];
+      previewData.updates = safeUpdates;
+    }
 
     if (isCreateOrder) {
       previewData.nhanVienNhapLieu = 'Ai Goku';
@@ -667,7 +683,7 @@
     const message = input?.value.trim();
     if ((!message && !pendingAttachment) || !body) return;
 
-    const finalMsg = message || `Đọc phiếu UNC đính kèm (${pendingAttachment?.name || 'UNC'}) và chuẩn bị Up UNC.`;
+    const finalMsg = message || `Đọc tệp đính kèm (${pendingAttachment?.name || 'tệp'}) và trích xuất thông tin chính.`;
     const fileSnapshot = pendingAttachment ? { ...pendingAttachment } : null;
 
     body.insertAdjacentHTML(
@@ -682,28 +698,38 @@
 
     try {
       let uncExtracted = null;
-      if (fileSnapshot?.dataUrl) {
-        const uncRes = await fetch(`${baseUrl()}/api/orders/unc/doc-ai`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ duLieuTep: fileSnapshot.dataUrl })
-        });
-        const uncJson = await uncRes.json().catch(() => ({}));
-        if (uncRes.ok && uncJson.success) {
-          uncExtracted = uncJson.data || null;
-        } else {
-          throw new Error(uncJson.message || 'Không thể đọc tệp UNC bằng AI.');
+      if (fileSnapshot?.dataUrl && coYeuCauDocUnc(finalMsg)) {
+        try {
+          const uncRes = await fetch(`${baseUrl()}/api/orders/unc/doc-ai`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ duLieuTep: fileSnapshot.dataUrl })
+          });
+          const uncJson = await uncRes.json().catch(() => ({}));
+          if (uncRes.ok && uncJson.success) {
+            uncExtracted = uncJson.data || null;
+          }
+        } catch (_) {
+          // Tiếp tục gửi trực tiếp tệp đính kèm cho Goku AI đọc
         }
       }
 
       const context = await gatherAgentContext(finalMsg, uncExtracted);
+      const attachment = fileSnapshot?.dataUrl
+        ? {
+            name: fileSnapshot.name || '',
+            mimeType: fileSnapshot.mimeType || '',
+            dataUrl: fileSnapshot.dataUrl
+          }
+        : null;
       const response = await fetch(`${baseUrl()}/api/ai/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: finalMsg,
           context,
-          history: history.slice(-10)
+          history: history.slice(-10),
+          attachment
         })
       });
       const result = await response.json().catch(() => ({}));
@@ -714,7 +740,12 @@
 
       const answerText = result.answer || '';
       history.push({ role: 'user', text: finalMsg });
-      history.push({ role: 'assistant', text: answerText });
+      history.push({
+        role: 'assistant',
+        text: result.action
+          ? `${answerText}\n[Dữ liệu tác vụ trước đó: ${JSON.stringify(result.action)}]`
+          : answerText
+      });
 
       const actionHtml = result.action ? renderActionCard(result.action, fileSnapshot) : '';
       body.insertAdjacentHTML('beforeend', `<div class="ai-chat-message bot">${esc(answerText).replace(/\n/g, '<br>')}${actionHtml}</div>`);
@@ -750,43 +781,53 @@
   }
 
   async function askAgent({ message, file, history: externalHistory } = {}) {
-    const finalMsg = String(message || '').trim() || `Đọc phiếu UNC đính kèm (${file?.name || 'UNC'}) và chuẩn bị Up UNC.`;
+    const finalMsg = String(message || '').trim() || `Đọc tệp đính kèm (${file?.name || 'tệp'}) và trích xuất thông tin chính.`;
     let fileSnapshot = null;
     if (file) {
       if (file.dataUrl) {
         fileSnapshot = { ...file };
       } else {
         const isOkType = /^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.type) || file.type === 'application/pdf';
-        if (!isOkType) throw new Error('Chỉ hỗ trợ ảnh (PNG, JPG, WEBP, GIF) hoặc tệp PDF cho phiếu UNC.');
-        if (file.size > 6 * 1024 * 1024) throw new Error('Tệp UNC đính kèm tối đa 6MB.');
+        if (!isOkType) throw new Error('Chỉ hỗ trợ ảnh (PNG, JPG, WEBP, GIF) hoặc tệp PDF.');
+        if (file.size > 6 * 1024 * 1024) throw new Error('Tệp đính kèm tối đa 6MB.');
         const dataUrl = await readFileAsDataUrl(file);
-        fileSnapshot = { name: file.name || `unc-${Date.now()}.png`, mimeType: file.type, dataUrl };
+        fileSnapshot = { name: file.name || `tep-${Date.now()}.png`, mimeType: file.type, dataUrl };
       }
     }
 
     let uncExtracted = null;
-    if (fileSnapshot?.dataUrl) {
-      const uncRes = await fetch(`${baseUrl()}/api/orders/unc/doc-ai`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ duLieuTep: fileSnapshot.dataUrl })
-      });
-      const uncJson = await uncRes.json().catch(() => ({}));
-      if (uncRes.ok && uncJson.success) {
-        uncExtracted = uncJson.data || null;
-      } else {
-        throw new Error(uncJson.message || 'Không thể đọc tệp UNC bằng AI.');
+    if (fileSnapshot?.dataUrl && coYeuCauDocUnc(finalMsg)) {
+      try {
+        const uncRes = await fetch(`${baseUrl()}/api/orders/unc/doc-ai`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ duLieuTep: fileSnapshot.dataUrl })
+        });
+        const uncJson = await uncRes.json().catch(() => ({}));
+        if (uncRes.ok && uncJson.success) {
+          uncExtracted = uncJson.data || null;
+        }
+      } catch (_) {
+        // Tiếp tục gửi trực tiếp tệp đính kèm cho Goku AI đọc
       }
     }
 
     const context = await gatherAgentContext(finalMsg, uncExtracted);
+    const attachment = fileSnapshot?.dataUrl
+      ? {
+          name: fileSnapshot.name || '',
+          mimeType: fileSnapshot.mimeType || '',
+          dataUrl: fileSnapshot.dataUrl
+        }
+      : null;
     const response = await fetch(`${baseUrl()}/api/ai/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message: finalMsg,
         context,
-        history: (Array.isArray(externalHistory) ? externalHistory : history).slice(-10)
+        history: (Array.isArray(externalHistory) ? externalHistory : history).slice(-10),
+        attachment
       })
     });
     const result = await response.json().catch(() => ({}));

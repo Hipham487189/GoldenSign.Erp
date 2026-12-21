@@ -1,17 +1,21 @@
 /* =========================================================
-   HIỆU ỨNG GIÁNG SINH — LUXURY EXECUTIVE HOLIDAY EDITION
+   HIỆU ỨNG GIÁNG SINH — GENTLE & WARM HOLIDAY EDITION
    ========================================================= */
 
-/* 1. Dây đèn Fairy Lights vòng cung siêu mảnh sát mép trên */
+/* 1. Dây đèn Fairy Lights vòng cung sắc pastel ấm dịu sát mép trên */
 #xmasLightsBar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 22px;
+  height: 24px;
   pointer-events: none;
   z-index: 10001;
   overflow: hidden;
+}
+
+body.light-mode:not(.xmas-fx-off) #xmasLightsBar {
+  filter: drop-shadow(0 1px 4px rgba(120, 113, 108, 0.22));
 }
 
 #xmasLightsBar svg {
@@ -21,20 +25,20 @@
 }
 
 .xmas-fairy-dot {
-  animation: xmasFairyTwinkle 3.4s ease-in-out infinite;
+  animation: xmasFairyTwinkle 3.6s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
 }
-.xmas-fairy-dot.d2 { animation-delay: 0.85s; }
-.xmas-fairy-dot.d3 { animation-delay: 1.7s; }
-.xmas-fairy-dot.d4 { animation-delay: 2.55s; }
+.xmas-fairy-dot.d2 { animation-delay: 0.9s; }
+.xmas-fairy-dot.d3 { animation-delay: 1.8s; }
+.xmas-fairy-dot.d4 { animation-delay: 2.7s; }
 
 @keyframes xmasFairyTwinkle {
-  0%, 100% { opacity: 0.92; transform: scale(1); }
-  50% { opacity: 0.32; transform: scale(0.78); }
+  0%, 100% { opacity: 0.92; transform: scale(1.02); }
+  50% { opacity: 0.42; transform: scale(0.84); }
 }
 
-/* 2. Đoàn Tuần Lộc & Xe Trượt Ông Già Noel ánh kim nền trong suốt */
+/* 2. Đoàn Tuần Lộc & Xe Trượt Ông Già Noel ánh vàng dịu */
 #xmasSantaFlyer {
   position: fixed;
   top: 12px;
@@ -44,7 +48,7 @@
   pointer-events: none;
   z-index: 10002;
   will-change: transform, opacity;
-  animation: xmasSantaFly 34s linear infinite;
+  animation: xmasSantaFly 32s linear infinite;
 }
 
 #xmasSantaFlyer img {
@@ -52,11 +56,11 @@
   height: 100%;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.35));
+  filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.4));
 }
 
 body.light-mode:not(.xmas-on-login) #xmasSantaFlyer img {
-  filter: brightness(0.84) saturate(1.25) drop-shadow(0 2px 5px rgba(180, 120, 20, 0.28));
+  filter: brightness(0.86) saturate(1.18) drop-shadow(0 2px 6px rgba(120, 113, 108, 0.24));
 }
 
 @keyframes xmasSantaFly {
@@ -86,7 +90,7 @@ body.light-mode:not(.xmas-on-login) #xmasSantaFlyer img {
   }
 }
 
-/* 3. Điểm nhấn mùa lễ hội tinh tế ở Sidebar bên trong các trang */
+/* 3. Điểm nhấn mùa lễ hội nhẹ nhàng ở Sidebar bên trong các trang */
 body:not(.xmas-fx-off) .sidebar-header {
   position: relative;
 }
@@ -97,8 +101,9 @@ body:not(.xmas-fx-off) .sidebar-header::after {
   left: 16px;
   right: 16px;
   bottom: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.55), transparent);
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.55), rgba(251, 191, 36, 0.55), rgba(248, 113, 113, 0.42), transparent);
   pointer-events: none;
 }
 
@@ -110,24 +115,30 @@ body:not(.xmas-fx-off) .sidebar-header::after {
   padding: 5px 10px;
   margin-top: 6px;
   border-radius: 999px;
-  border: 1px solid rgba(251, 191, 36, 0.25);
-  background: linear-gradient(90deg, rgba(251, 191, 36, 0.08), rgba(20, 184, 166, 0.08));
-  font-size: 0.7rem;
+  border: 1px solid rgba(253, 230, 138, 0.36);
+  background: linear-gradient(135deg, rgba(20, 83, 45, 0.34), rgba(251, 191, 36, 0.16));
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.05em;
-  color: #fde68a;
+  letter-spacing: 0.04em;
+  color: #fef3c7;
   pointer-events: none;
 }
 
-body.sidebar-collapsed .xmas-sidebar-ribbon span {
+body.light-mode .xmas-sidebar-ribbon {
+  background: linear-gradient(135deg, #f0fdf4, #fffbeb);
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+body.sidebar-collapsed .xmas-sidebar-ribbon span:last-child {
   display: none;
 }
 
-/* 4. Trang Đăng nhập Luxury Holiday (#loginScreen) */
+/* 4. Trang Đăng nhập Gentle & Warm Holiday (#loginScreen) */
 body:not(.xmas-fx-off) #loginScreen .lg-visual {
   background-image:
-    linear-gradient(90deg, rgba(4, 20, 22, 0.18) 0%, rgba(4, 20, 22, 0.32) 52%, rgba(4, 18, 24, 0.58) 100%),
-    url('../img/xmas-login-bg.jpg') !important;
+    linear-gradient(110deg, rgba(16, 42, 38, 0.50) 0%, rgba(28, 52, 44, 0.22) 48%, rgba(14, 36, 34, 0.46) 100%),
+    url('../img/xmas-login-bg.jpg?v=xmas-9') !important;
   background-size: cover !important;
   background-position: center !important;
 }
@@ -147,12 +158,63 @@ body.xmas-on-login:not(.xmas-fx-off) #xmasLoginCanvas {
 }
 
 body:not(.xmas-fx-off) #loginScreen .lg-form-panel {
-  border-color: rgba(253, 230, 138, 0.34);
+  background: linear-gradient(155deg, rgba(18, 42, 40, 0.72), rgba(12, 29, 30, 0.80)) !important;
+  border-color: rgba(253, 230, 138, 0.36) !important;
   box-shadow:
-    0 28px 70px rgba(0, 0, 0, 0.48),
-    0 0 42px rgba(251, 191, 36, 0.12),
-    inset 0 1px 0 rgba(254, 243, 199, 0.28);
+    0 24px 64px rgba(8, 20, 20, 0.48),
+    0 0 36px rgba(251, 191, 36, 0.12),
+    inset 0 1px 0 rgba(254, 243, 199, 0.25) !important;
   overflow: visible;
+}
+
+body:not(.xmas-fx-off) #loginScreen .auth-form-header h3,
+body:not(.xmas-fx-off) #loginScreen .auth-form-header p,
+body:not(.xmas-fx-off) #loginScreen .auth-remember-check {
+  color: #e2e8f0;
+}
+
+body:not(.xmas-fx-off) #loginScreen .auth-label {
+  color: #f1f5f9;
+}
+
+body:not(.xmas-fx-off) #loginScreen .form-input {
+  background: rgba(255, 251, 235, 0.08);
+  border-color: rgba(226, 232, 240, 0.26);
+}
+
+body:not(.xmas-fx-off) #loginScreen .form-input::placeholder {
+  color: rgba(226, 232, 240, 0.58);
+}
+
+body:not(.xmas-fx-off) #loginScreen .form-input:focus {
+  border-color: #34d399 !important;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22) !important;
+}
+
+body:not(.xmas-fx-off) #loginScreen .input-lead-icon,
+body:not(.xmas-fx-off) #loginScreen .input-eye-btn {
+  color: rgba(226, 232, 240, 0.78);
+}
+
+body:not(.xmas-fx-off) #loginScreen .input-eye-btn:hover {
+  color: #fde68a;
+}
+
+body:not(.xmas-fx-off) #loginScreen .auth-quick-link {
+  color: #a7f3d0 !important;
+}
+
+body:not(.xmas-fx-off) #loginScreen .auth-quick-link:hover {
+  color: #fde68a !important;
+}
+
+body:not(.xmas-fx-off) #loginScreen .auth-submit-btn {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28) !important;
+}
+
+body:not(.xmas-fx-off) #loginScreen .auth-submit-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%) !important;
 }
 
 .xmas-login-shimmer {
@@ -162,9 +224,9 @@ body:not(.xmas-fx-off) #loginScreen .lg-form-panel {
   right: 28px;
   height: 2px;
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.9), rgba(255, 255, 255, 0.95), rgba(253, 230, 138, 0.9), transparent);
+  background: linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.85), rgba(255, 255, 255, 0.92), rgba(253, 230, 138, 0.85), transparent);
   background-size: 200% 100%;
-  box-shadow: 0 0 14px rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.42);
   animation: xmasBorderShimmer 5s ease-in-out infinite;
   pointer-events: none;
 }
@@ -180,15 +242,15 @@ body:not(.xmas-fx-off) #loginScreen .lg-form-panel {
   justify-content: center;
   gap: 6px;
   margin: -4px auto 0;
-  padding: 3px 12px;
+  padding: 4px 13px;
   border-radius: 999px;
-  border: 1px solid rgba(253, 230, 138, 0.32);
-  background: rgba(251, 191, 36, 0.1);
-  font-size: 0.66rem;
+  border: 1px solid rgba(253, 230, 138, 0.36);
+  background: linear-gradient(135deg, rgba(20, 83, 45, 0.36), rgba(251, 191, 36, 0.18));
+  font-size: 0.67rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #fde68a;
+  color: #fef3c7;
   pointer-events: none;
 }
 
@@ -196,71 +258,101 @@ body:not(.xmas-fx-off) #loginScreen .lg-form-panel {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   margin-top: 2px;
   padding-top: 10px;
-  border-top: 1px solid rgba(253, 230, 138, 0.16);
+  border-top: 1px solid rgba(253, 230, 138, 0.18);
   font-size: 0.7rem;
   font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: rgba(254, 243, 199, 0.85);
+  letter-spacing: 0.05em;
+  color: rgba(254, 243, 199, 0.9);
+  text-align: center;
   pointer-events: none;
 }
 
-/* Thay nội dung chữ bên trái trang Đăng nhập sang chủ đề Giáng Sinh */
+/* Thay nội dung chữ bên trái trang Đăng nhập sang chủ đề Giáng Sinh dịu ấm */
 body:not(.xmas-fx-off) #lgVisual .lg-hero:not(.xmas-login-hero) {
   display: none !important;
 }
 
-.xmas-hero-kicker {
-  color: #fde68a !important;
-  letter-spacing: 0.14em;
+.xmas-login-hero {
+  padding: 26px 30px;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 20% 45%, rgba(12, 34, 30, 0.52) 0%, rgba(12, 34, 30, 0.24) 58%, transparent 88%);
 }
 
-.xmas-hero-kicker i {
-  color: #fbbf24 !important;
+.xmas-hero-kicker {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(16, 48, 42, 0.56);
+  border: 1px solid rgba(253, 230, 138, 0.38);
+  color: #fef3c7 !important;
+  letter-spacing: 0.12em;
+  backdrop-filter: blur(8px);
 }
 
 .xmas-hero-title {
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+  color: #fffbeb !important;
+  text-shadow: 0 4px 22px rgba(8, 22, 20, 0.65);
+}
+
+.xmas-hero-title span {
+  background: linear-gradient(90deg, #fef9c3 0%, #fde68a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(251, 191, 36, 0.25));
 }
 
 .xmas-hero-intro {
-  color: rgba(248, 250, 252, 0.9) !important;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+  color: rgba(248, 250, 252, 0.94) !important;
+  text-shadow: 0 2px 12px rgba(8, 22, 20, 0.65);
 }
 
 .xmas-hero-sign {
-  margin-top: 14px;
-  font-size: 0.78rem;
+  margin-top: 16px;
+  font-size: 0.82rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgba(253, 230, 138, 0.88);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  letter-spacing: 0.08em;
+  color: #fde68a;
+  text-shadow: 0 2px 10px rgba(8, 22, 20, 0.62);
 }
 
-/* 5. Nút bật/tắt gọn đẹp */
+/* 5. Nút bật/tắt gọn đẹp, dịu mắt */
 .xmas-toggle-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 32px;
-  padding: 0 11px;
+  padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(251, 191, 36, 0.35);
-  background: var(--bg-card);
+  border: 1px solid rgba(253, 230, 138, 0.36);
+  background: linear-gradient(135deg, rgba(20, 83, 45, 0.22), rgba(251, 191, 36, 0.14));
   color: var(--text-main);
   font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 180ms, border-color 180ms, opacity 180ms;
+  transition: background 180ms, border-color 180ms, opacity 180ms, transform 180ms;
 }
 
 .xmas-toggle-btn:hover {
-  background: var(--hover-bg);
+  background: linear-gradient(135deg, rgba(20, 83, 45, 0.32), rgba(251, 191, 36, 0.22));
+  transform: translateY(-1px);
+}
+
+body.light-mode:not(.xmas-fx-off) .xmas-toggle-btn:not(.xmas-login-toggle) {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+body.light-mode:not(.xmas-fx-off) .xmas-toggle-btn:not(.xmas-login-toggle):hover {
+  background: #dcfce7;
+  border-color: #86efac;
 }
 
 .xmas-login-toggle {
@@ -268,9 +360,9 @@ body:not(.xmas-fx-off) #lgVisual .lg-hero:not(.xmas-login-hero) {
   left: 18px;
   bottom: 18px;
   z-index: 10003;
-  background: rgba(8, 24, 34, 0.72);
+  background: rgba(18, 42, 40, 0.76);
   color: #fef3c7;
-  border-color: rgba(253, 230, 138, 0.35);
+  border-color: rgba(253, 230, 138, 0.36);
   backdrop-filter: blur(10px);
   display: none;
 }
@@ -292,7 +384,9 @@ body.xmas-fx-off .xmas-login-hero {
 
 body.xmas-fx-off .xmas-toggle-btn {
   opacity: 0.65;
+  background: var(--bg-card);
   border-color: var(--border-color);
+  color: var(--text-main);
 }
 
 @media (prefers-reduced-motion: reduce) {

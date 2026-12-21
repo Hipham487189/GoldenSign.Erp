@@ -204,7 +204,7 @@ async function testDuyetVaTuChoi() {
   assert.equal(khauTruDb.get('kt1').trangThai, 'Đã Duyệt');
   assert.equal(auditCalls.length, 2);
 
-  // Duyệt nốt phần còn lại của đơn cũ -> chuyển Đã Thanh Toán
+  // Duyệt nốt phần còn lại của đơn cũ -> giữ nguyên trạng thái xử lý đơn, không ghi đè thành Đã Thanh Toán
   phieuGopDb.set('pg2', {
     _id: 'pg2',
     maPhieuGop: 'UG-02',
@@ -226,7 +226,7 @@ async function testDuyetVaTuChoi() {
   });
   assert.equal(donCu['KH Thanh Toán'], 4000000);
   assert.equal(donCu['Còn lại'], 0);
-  assert.equal(donCu['TÌNH TRẠNG'], 'Đã Thanh Toán');
+  assert.equal(donCu['TÌNH TRẠNG'], 'Đã Kích Hoạt');
 
   // Từ chối nguyên đợt
   phieuGopDb.set('pg3', {

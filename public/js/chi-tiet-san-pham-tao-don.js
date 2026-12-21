@@ -1,5 +1,6 @@
 (function () {
   const cacTrangThai = Object.freeze(['Soạn Hồ Sơ', 'Chưa Kích Hoạt', 'Đã Đăng Ký', 'Đang Xử Lý', 'Đã Duyệt', 'Đã Kích Hoạt', 'Hoàn Tất', 'Đã Thanh Toán', 'Từ Chối', 'Hủy']);
+  const cacTrangThaiChon = Object.freeze(cacTrangThai.filter(t => t !== 'Đã Thanh Toán'));
   function soNguyen(giaTri, ten, toiThieu = 0) {
     const chuoi = String(giaTri ?? '').trim();
     if (!/^\d+$/.test(chuoi)) throw new Error(`${ten} phải là số nguyên hợp lệ.`);
@@ -122,7 +123,7 @@
     return { ...dong, ...daKiemTra, thanhToanKhach: dong.thanhToanKhach, thanhToanNcc: dong.thanhToanNcc };
   }
 
-  const giaoDien = { cacTrangThai, taoDong, taoThanhToan, tinhTong, capNhatDong, layGiaDanhMuc, layGiaDongCongTy, layGiaNoNcc, layThongTinDanhMuc, doiGoi };
+  const giaoDien = { cacTrangThai, cacTrangThaiChon, taoDong, taoThanhToan, tinhTong, capNhatDong, layGiaDanhMuc, layGiaDongCongTy, layGiaNoNcc, layThongTinDanhMuc, doiGoi };
   if (typeof module !== 'undefined' && module.exports) module.exports = giaoDien;
   if (typeof window !== 'undefined') window.ChiTietSanPhamTaoDon = giaoDien;
 })();
