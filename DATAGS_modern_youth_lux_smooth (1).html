@@ -4061,6 +4061,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 <link rel="stylesheet" href="public/css/tools-menu.css">
 <link rel="stylesheet" href="public/css/ai-agent-chat.css?v=goku-brand-12">
 <link rel="stylesheet" href="public/css/system-config.css?v=1">
+<link rel="stylesheet" href="public/css/invoice-modal.css?v=inv-std-6">
 <link rel="stylesheet" href="public/css/tong-quan.css?v=tq-3">
 <link rel="stylesheet" href="public/css/loi-nhuan.css?v=ln-1">
 <link rel="stylesheet" href="public/css/lich-admin.css?v=la-1">
@@ -4254,7 +4255,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.1.00</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.1.01</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4309,7 +4310,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.1.00</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.1.01</span></div>
     </div>
   </div>
 
@@ -4957,8 +4958,13 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
               <input type="number" id="prod_thucDongCty" class="form-input" placeholder="0">
             </div>
             <div class="form-group">
-              <label class="form-label" for="prod_vat">VAT (%)</label>
-              <input type="number" id="prod_vat" class="form-input" min="0" max="100" step="0.01" placeholder="Ví dụ: 8">
+              <label class="form-label" for="prod_vat">Thuế suất VAT</label>
+              <select id="prod_vat" class="form-select">
+                <option value="">Tự động theo loại sản phẩm</option>
+                <option value="10">Chịu thuế 10% (8% trước 01/01/2027)</option>
+                <option value="KCT">KCT (Không chịu thuế)</option>
+                <option value="8">8% (đến 31/12/2026)</option>
+              </select>
             </div>
             <div class="form-group">
               <label class="form-label" for="prod_thucCongNoCty">Thực Công Nợ Cty (VNĐ)</label>
@@ -13681,7 +13687,10 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     function dinhDangGiaTriTruongSP(tenTruong, giaTri) {
       if (giaTri === null || giaTri === undefined || giaTri === '') return '--';
       if (/^ngày/i.test(tenTruong)) return formatProductDate(giaTri);
-      if (tenTruong.toUpperCase() === 'VAT') return `${String(giaTri)}%`;
+      if (tenTruong.toUpperCase() === 'VAT') {
+        const vatStr = String(giaTri).trim().toUpperCase();
+        return vatStr === 'KCT' ? 'KCT' : `${String(giaTri)}%`;
+      }
       return typeof giaTri === 'object' ? JSON.stringify(giaTri) : String(giaTri);
     }
 
@@ -16132,6 +16141,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
           <div class="form-grid order-finance-grid" style="margin-top:1rem;"><div class="form-group"><label class="form-label">Thành Tiền</label><input type="number" class="form-input" value="${orderValue}" data-field="Thành Tiền" readonly title="Tự động cập nhật khi thay đổi gói cước"></div><div class="form-group"><label class="form-label">Thực Đóng Công Ty (VNĐ)</label><input type="number" class="form-input" style="color:#f43f5e;font-weight:bold;" value="${orderCompanyCost}" data-field="Thực Đóng Công Ty" readonly title="Tự động cập nhật khi thay đổi gói cước"></div><div class="form-group"><label class="form-label">THỰC CÔNG NỢ CÔNG TY (VNĐ)</label><input type="number" class="form-input" style="color:#f59e0b;font-weight:bold;" value="${orderFinalCost}" data-field="THỰC CÔNG NỢ CTY" readonly title="Tự động cập nhật khi thay đổi gói cước"></div></div>
           <small class="cell-sub">Ba khoản tiền trên chỉ được cập nhật theo gói cước đã chọn, không thể chỉnh sửa trực tiếp.</small>
           <div class="form-grid order-finance-grid" style="margin-top:.5rem;"><div class="form-group"><label class="form-label">Thực Thu</label><input type="number" class="form-input" value="${orderCollected}" data-field="Thực Thu" disabled oninput="updateOrderRemainingAmount()"></div><div class="form-group"><label class="form-label">Thanh Toán</label><input type="number" class="form-input" value="${orderPaid}" data-field="KH Thanh Toán" readonly title="Khóa chỉnh sửa tại chi tiết; UNC đã duyệt sẽ cập nhật tự động"></div><div class="form-group"><label class="form-label">Còn Lại</label><input type="number" class="form-input" value="${orderDebt}" data-field="Còn lại" readonly></div></div>
+          ${(currentOrder['SmartSign InvoiceCreated'] || currentOrder['SmartSign MBMat'] || currentOrder['SmartSign Tổng Tiền Xuất HĐ']) ? `<div class="order-invoice-summary-bar"><span class="inv-sum-chip"><i class="fa-solid fa-file-invoice-dollar"></i> <strong>Hóa đơn:</strong> ${escapeHtml(currentOrder['Trạng Thái Hóa Đơn'] || 'Đã tạo')}</span>${currentOrder['SmartSign KHHDon'] ? `<span class="inv-sum-chip"><strong>Ký hiệu:</strong> ${escapeHtml(currentOrder['SmartSign KHHDon'])}</span>` : ''}${currentOrder['SmartSign MBMat'] ? `<span class="inv-sum-chip"><strong>MBMat:</strong> ${escapeHtml(currentOrder['SmartSign MBMat'])}</span>` : ''}${currentOrder['SmartSign Tổng Tiền Xuất HĐ'] ? `<span class="inv-sum-chip"><strong>Tổng xuất HĐ:</strong> ${Number(currentOrder['SmartSign Tổng Tiền Xuất HĐ']).toLocaleString('vi-VN')} đ</span>` : ''}${Number(currentOrder['SmartSign Chênh Lệch Giá']) ? `<span class="inv-sum-chip inv-sum-diff">Chênh lệch: ${Number(currentOrder['SmartSign Chênh Lệch Giá']) > 0 ? '+' : ''}${Number(currentOrder['SmartSign Chênh Lệch Giá']).toLocaleString('vi-VN')} đ</span>` : ''}${currentOrder['SmartSign MBMat'] ? `<button type="button" class="btn btn-secondary" style="margin-left:auto;padding:.28rem .65rem;font-size:.76rem;" onclick="reopenInvoicePdfPreview(event, '${escapeHtml(String(currentOrder._id))}')"><i class="fa-regular fa-file-pdf"></i> Xem PDF hóa đơn</button>` : ''}</div>` : ''}
           </div>
         </div>
         </div>
@@ -16528,23 +16538,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       document.getElementById('invoicePdfModal').classList.add('active');
       viewer.innerHTML = '<div class="invoice-pdf-loading">Đang tải nội dung PDF...</div>';
       try {
-        await ensurePdfJs();
-        if (!window.pdfjsLib) throw new Error('Trình xem PDF chưa được tải');
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
-        const pdf = await window.pdfjsLib.getDocument({ url: pdfUrl }).promise;
-        viewer.innerHTML = '';
-        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-          const page = await pdf.getPage(pageNumber);
-          const baseViewport = page.getViewport({ scale: 1.25 });
-          const scale = Math.min(1.25, (viewer.clientWidth - 32) / baseViewport.width);
-          const viewport = page.getViewport({ scale: Math.max(0.6, scale) });
-          const canvas = document.createElement('canvas');
-          canvas.className = 'invoice-pdf-page';
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          viewer.appendChild(canvas);
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-        }
+        await renderPdfIntoViewer(viewer, pdfUrl, { zoom: 1 });
       } catch (error) {
         viewer.innerHTML = '<div class="invoice-pdf-loading">Không thể hiển thị trực tiếp. Hãy bấm Tải PDF để mở file.</div>';
         console.error('Lỗi hiển thị PDF:', error);
@@ -16570,24 +16564,28 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       if (modal?.classList) modal.classList.remove('has-attachment-preview');
     }
 
-    async function renderPdfIntoViewer(viewer, pdfUrl) {
+    async function renderPdfIntoViewer(viewer, pdfUrl, options = {}) {
       await ensurePdfJs();
       if (!window.pdfjsLib) throw new Error('Trình xem PDF chưa được tải');
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
       const pdf = await window.pdfjsLib.getDocument({ url: pdfUrl }).promise;
       viewer.innerHTML = '';
-      const targetWidth = Math.max(260, (viewer.clientWidth || 520) - 32);
+      const targetWidth = Math.max(320, (viewer.clientWidth || 560) - 24);
+      const zoom = Math.min(2.5, Math.max(0.6, Number(options.zoom) || 1));
+      const outputScale = Math.min(3, Math.max(window.devicePixelRatio || 1, 2.25));
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
         const page = await pdf.getPage(pageNumber);
-        const baseViewport = page.getViewport({ scale: 1.25 });
-        const scale = Math.min(1.25, targetWidth / baseViewport.width);
-        const viewport = page.getViewport({ scale: Math.max(0.6, scale) });
+        const unscaled = page.getViewport({ scale: 1 });
+        const cssScale = (targetWidth / unscaled.width) * zoom;
+        const renderViewport = page.getViewport({ scale: cssScale * outputScale });
         const canvas = document.createElement('canvas');
         canvas.className = 'invoice-pdf-page';
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = Math.floor(renderViewport.width);
+        canvas.height = Math.floor(renderViewport.height);
+        canvas.style.width = `${Math.floor(unscaled.width * cssScale)}px`;
+        canvas.style.height = `${Math.floor(unscaled.height * cssScale)}px`;
         viewer.appendChild(canvas);
-        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: renderViewport }).promise;
       }
     }
 
@@ -16905,7 +16903,11 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         "NCC": document.getElementById('prod_ncc').value.trim(),
         "Hình Thức": document.getElementById('prod_hinhThuc').value.trim(),
         "GIÁ SAU THUẾ": Number(document.getElementById('prod_giaSauThue').value) || 0,
-        "VAT": document.getElementById('prod_vat').value === '' ? undefined : Number(document.getElementById('prod_vat').value),
+        "VAT": (() => {
+          const vatVal = String(document.getElementById('prod_vat').value || '').trim().toUpperCase();
+          if (!vatVal) return undefined;
+          return vatVal === 'KCT' ? 'KCT' : Number(vatVal);
+        })(),
         "THỰC ĐÓNG CÔNG TY": Number(document.getElementById('prod_thucDongCty').value) || 0,
         "THỰC CÔNG NỢ CTY": Number(document.getElementById('prod_thucCongNoCty').value) || 0,
         "Ngày áp dụng": document.getElementById('prod_ngayApDung').value,
@@ -16916,8 +16918,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         alert('⚠️ Vui lòng nhập Tên sản phẩm và Nhà cung cấp (NCC)!');
         return;
       }
-      if (newProd.VAT !== undefined && (!Number.isFinite(newProd.VAT) || newProd.VAT < 0 || newProd.VAT > 100)) {
-        alert('⚠️ VAT phải là số từ 0 đến 100%.');
+      if (newProd.VAT !== undefined && newProd.VAT !== 'KCT' && (!Number.isFinite(newProd.VAT) || newProd.VAT < 0 || newProd.VAT > 100)) {
+        alert('⚠️ Thuế suất VAT phải là KCT hoặc số từ 0 đến 100%.');
         return;
       }
       if (Boolean(newProd['Ngày áp dụng']) !== Boolean(newProd['Ngày kết thúc'])) {
@@ -17445,109 +17447,11 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
 
     async function xuatHoaDonVina(orderId) {
       closeAllMenus();
-      const order = allOrders.find(o => o._id === orderId);
-      if (!order) return;
-
-      const normalizeText = (value, fallback = '') => {
-        if (value === null || value === undefined) return fallback;
-        const text = String(value).trim();
-        return text || fallback;
-      };
-      const normalizeNumber = (value, fallback = 0) => {
-        if (value === null || value === undefined || value === '') return fallback;
-        const parsed = Number(String(value).replace(/[^0-9.-]/g, ''));
-        return Number.isFinite(parsed) ? parsed : fallback;
-      };
-
-      const mstValue = normalizeText(order['MST'] || '');
-      if (!mstValue) {
-        alert('Đơn hàng hiện đang thiếu MST. Vui lòng điền MST trước khi xuất hóa đơn.');
+      if (!window.InvoiceModal) {
+        alert('Chưa tải được giao diện xuất hóa đơn. Vui lòng tải lại trang (Ctrl+F5).');
         return;
       }
-
-      const confirmMsg = `Bạn có muốn xuất hóa đơn cho đơn hàng [${order['Mã Đơn Hàng']}] của công ty "${order['Tên Công Ty '] || order['Tên Khách Hàng']}" không?`;
-      if (!confirm(confirmMsg)) return;
-      let invoiceAddress = String(order['Địa Chỉ Công Ty'] || order['Địa Chỉ Giao Nhận'] || order['Địa Chỉ Khách Hàng'] || '').trim();
-      if (!invoiceAddress) {
-        invoiceAddress = prompt('Đơn hàng đang thiếu địa chỉ. Vui lòng nhập địa chỉ để xuất hóa đơn:');
-        if (!invoiceAddress?.trim()) return alert('Chưa có địa chỉ nên chưa thể xuất hóa đơn.');
-        invoiceAddress = invoiceAddress.trim();
-        const addressResponse = await fetch(`${API_URL}/update/${orderId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ 'Địa Chỉ Công Ty': invoiceAddress }) });
-        const addressResult = await addressResponse.json();
-        if (!addressResponse.ok || !addressResult.success) return alert(addressResult.message || 'Không thể cập nhật địa chỉ đơn hàng.');
-        order['Địa Chỉ Công Ty'] = invoiceAddress;
-      }
-      const invoiceTotal = normalizeNumber(order['Thành Tiền'] || 0, 0);
-      const invoiceTypeText = normalizeText(order['Loại Sản Phẩm'] || order['LOẠI SẢN PHẨM'] || order['Gói '] || order['NCC'] || '', '');
-      const invoiceData = {
-        maDon: order['Mã Đơn Hàng'],
-        ngayDK: order['Ngày Đăng Ký'],
-        tenKhachHang: order['Tên Khách Hàng'],
-        tenCongTy: order['Tên Công Ty '],
-        mst: mstValue,
-        email: normalizeText(order.Email || ''),
-        sdt: order['SĐT'],
-        diaChi: invoiceAddress,
-        loaiSanPham: invoiceTypeText,
-        thanhTienSauThue: invoiceTotal,
-        tenSanPham: normalizeText(order['Gói '] || order['NCC'] || 'Dịch vụ', 'Dịch vụ'),
-        thanhTien: invoiceTotal
-      };
-      const invoiceType = String(invoiceData.loaiSanPham || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      const invoiceIsCks = invoiceType.includes('CKS') || invoiceType.includes('CHU KY SO');
-      const invoiceIsNoTax = invoiceType.includes('HDDT') || invoiceType.includes('HOA DON DIEN TU') || invoiceType.includes('KHONG CHIU THUE') || invoiceType.includes('KCT');
-      const invoiceAfterTax = normalizeNumber(invoiceData.thanhTienSauThue || 0, 0);
-      const invoiceBeforeTax = invoiceIsCks ? Math.round(invoiceAfterTax / 1.08) : invoiceAfterTax;
-      const invoiceTax = invoiceIsCks ? invoiceAfterTax - invoiceBeforeTax : 0;
-      const invoiceTaxRateLabel = invoiceIsNoTax ? 'KCT' : (invoiceIsCks ? '8' : '0');
-      const draftMbMat = `DRAFT-${Date.now()}`;
-      const invoicePayload = {
-        TTChung: { MSTCNhanh: '', KHMSHDon: 1, KHHDon: 'C26TAA', SHDon: 0, NLap: new Date().toISOString().slice(0, 19), DVTTe: 'VND', TGia: '1', HTTToan: 'TM/CK', MBMat: draftMbMat, MNBo: draftMbMat, MTCuu: null, PTTToan: '', NgayChungTu: new Date().toISOString().slice(0, 19) },
-        NMua: { Ten: normalizeText(invoiceData.tenCongTy || invoiceData.tenKhachHang || 'Công ty', 'Công ty'), MST: normalizeText(invoiceData.mst || '', ''), DChi: normalizeText(invoiceData.diaChi || '', ''), SDThoai: normalizeText(invoiceData.sdt || '', ''), DCTDTu: normalizeText(invoiceData.email || '', ''), HVTNMHang: normalizeText(invoiceData.tenKhachHang || '', 'Khách hàng'), STKNHang: null, TNHang: null, CMND: '' },
-        DSHHDVu: { HHDVu: [{ TChat: 1, THHDVu: normalizeText(invoiceData.tenSanPham || 'Dịch vụ', 'Dịch vụ'), DVTinh: 'Gói', SLuong: '1', DGia: String(invoiceBeforeTax), TLCKhau: 0, STCKhau: '0.0', ThTien: String(invoiceBeforeTax), TSuat: invoiceTaxRateLabel, MHHDVu: 'SP01' }] },
-        TToan: { TgTTTKCThue: invoiceIsCks ? '0' : String(invoiceAfterTax), TgTSKCThue: '0', TgTTTThue0: invoiceIsNoTax ? String(invoiceAfterTax) : '0', TgTSTCThue0: invoiceIsNoTax ? String(invoiceAfterTax) : '0', TgTTTThue5: '0', TgTThue5: '0', TgTSTCThue5: '0', TgTTTThue8: invoiceIsCks ? String(invoiceBeforeTax) : '0', TgTThue8: invoiceIsCks ? String(invoiceTax) : '0', TgTSTCThue8: invoiceIsCks ? String(invoiceAfterTax) : '0', TgTTTThue10: '0', TgTThue10: '0', TgTSTCThue10: '0', TSuat: invoiceTaxRateLabel, TgTCThue: String(invoiceBeforeTax), TgTThue: String(invoiceTax), TTCKTMai: '0', TgTTTBSo: String(invoiceAfterTax), TgTTTBChu: 'Không đồng' }
-      };
-
-      try {
-        const response = await fetch(API_BASE_URL + '/api/invoice/push-smartsign', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ orderId: order._id, invoiceData })
-        });
-
-        const result = await response.json();
-        if (result.success) {
-          order['SmartSign MBMat'] = result.mbMat;
-          order['SmartSign InvoiceCreated'] = true;
-          order['Trạng Thái Hóa Đơn'] = 'Đã tạo trên SmartSign';
-          order['Xuất Hóa Đơn'] = true;
-          invoicePayload.TTChung.MBMat = result.mbMat;
-          invoicePayload.TTChung.MNBo = result.mbMat;
-          const pdfResponse = await fetch(API_BASE_URL + '/api/invoice/pdf-draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order._id, invoicePayload }) });
-          if (!pdfResponse.ok) throw new Error('Xuất hóa đơn thành công nhưng không tạo được PDF mẫu.');
-          const pdfUrl = URL.createObjectURL(await pdfResponse.blob());
-          clearInvoicePdfPreviewCache();
-          order['SmartSign PDF Source'] = 'draft';
-          order['SmartSign PDF TTHDon'] = 0;
-          lastInvoicePreviewOrderId = order._id;
-          lastInvoicePreviewUrl = pdfUrl;
-          lastInvoicePreviewKey = getInvoicePreviewCacheKey(order);
-          showInvoicePdf(pdfUrl, { isInvoice: true, orderId: order._id, order, pdfSource: 'draft', pdfTthDon: 0 });
-          refreshData();
-        } else {
-          if (result.alreadyCreated && result.mbMat) {
-            order['SmartSign MBMat'] = result.mbMat;
-            order['SmartSign InvoiceCreated'] = true;
-            alert(result.message || 'Đơn hàng đã có hóa đơn SmartSign.');
-            await reopenInvoicePdfPreview({ stopPropagation() {} }, order._id);
-            return;
-          }
-          alert('Lỗi: ' + (result.message || 'Không thể xử lý.'));
-        }
-      } catch (error) {
-        console.error('Lỗi kết nối:', error);
-        alert('Không thể kết nối đến Server.');
-      }
+      await window.InvoiceModal.open(orderId);
     }
     function toggleAiChat() {
       document.getElementById('aiChatPopup')?.classList.toggle('active');
@@ -17740,7 +17644,8 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
   <script src="public/js/employee-profile.js?v=profile-self-edit-2"></script>
   <script src="public/js/add-order-full-page.js"></script>
   <script src="public/js/ai-agent-chat.js?v=goku-brand-4"></script>
-  <script src="public/js/system-config.js?v=1"></script>
+  <script src="public/js/system-config.js?v=2"></script>
+  <script src="public/js/invoice-modal.js?v=inv-std-6"></script>
   <script src="public/js/dashboard.js?v=dashboard-v3-1"></script>
   <script src="public/js/tong-quan.js?v=tq-2"></script>
   <script src="public/js/loi-nhuan.js?v=ln-1"></script>

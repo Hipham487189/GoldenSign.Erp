@@ -82,6 +82,15 @@ const { luuTepNang, docTepNang, xoaTepNang, laThamChieuTep } = require('./servic
 const { truTokenChoDon, hoanTokenDon, dongTokenChoDon } = require('./services/tokenKho');
 const { chuanHoaMaGiaoDich, tinhMaBamTepDataUrl, timPhieuUncTrung, kiemTraTrungUncTruocKhiLuu } = require('./services/kiemTraTrungUnc');
 const { tinhPhanBoChuyenNcc, tachMaPhieuGoc, taoDieuKienDaChuyenNcc } = require('./services/chuyenUncNcc');
+const {
+  layNgayGioVietNam,
+  layThueSuatChiuThueTheoNgay,
+  layKyHieuHoaDon,
+  xacDinhNhomThueSanPham,
+  chuanHoaMstHoaDon,
+  docSoTienBangChu,
+  xayDungDuLieuHoaDonSmartSign
+} = require('./services/hoaDonSmartSign');
 
 const TRUONG_TEP_DON_HANG = ['Hợp Đồng / GDK', 'Xác Nhận/ BBBG', 'GPKD', 'CCCD', 'File tong', 'FILE ĐÍNH KÈM'];
 
@@ -480,159 +489,59 @@ async function seedAuthData() {
   }
 }
 
-function normalizeInvoiceData(invoiceData = {}) {
-  const safeString = (value, fallback = '') => {
-    if (value === null || value === undefined) return fallback;
-    const text = String(value).trim();
-    return text || fallback;
-  };
-  const safeNumber = (value, fallback = 0) => {
-    if (value === null || value === undefined || value === '') return fallback;
-    const parsed = Number(String(value).replace(/[^0-9.-]/g, ''));
-    return Number.isFinite(parsed) ? parsed : fallback;
-  };
-
-  const rawAmount = Math.max(0, safeNumber(invoiceData.thanhTienSauThue ?? invoiceData.thanhTien ?? 0, 0));
-  const productType = safeString(invoiceData.loaiSanPham || invoiceData.productType || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const isCks = productType.includes('CKS') || productType.includes('CHU KY SO');
-  const isNoTax = productType.includes('HDDT') || productType.includes('HOA DON DIEN TU') || productType.includes('KHONG CHIU THUE') || productType.includes('KCT');
-  const amountBeforeTax = isCks ? Math.round(rawAmount / 1.08 || 0) : rawAmount;
-  const taxAmount = isCks ? rawAmount - amountBeforeTax : 0;
+function normalizeInvoiceData(invoiceData = {}, cauHinh = {}) {
+  const { summary, payload } = xayDungDuLieuHoaDonSmartSign(invoiceData, cauHinh);
+  const firstItem = summary.items[0] || {};
   return {
-    rawAmount,
-    amountBeforeTax,
-    taxAmount,
-    isCks,
-    isNoTax,
-    productType,
-    normalizedMst: safeString(invoiceData.mst || '').replace(/\D/g, '').padStart(10, '0')
+    rawAmount: summary.tongThanhToan,
+    amountBeforeTax: summary.tongTruocThue,
+    taxAmount: summary.tongTienThue,
+    isCks: firstItem.thueSuat !== 'KCT',
+    isNoTax: firstItem.thueSuat === 'KCT',
+    productType: String(invoiceData.loaiSanPham || invoiceData.productType || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
+    normalizedMst: payload.NMua.MST
   };
 }
 
-function docSoTienBangChu(soTien) {
-  const soNguyen = Math.round(Number(soTien) || 0);
-  if (!Number.isFinite(soNguyen) || soNguyen <= 0) return 'Không đồng';
-  const chuSo = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
-  const hang = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ', 'triệu tỷ'];
-
-  const docBaSo = (baSo, docDayDu) => {
-    const tram = Math.floor(baSo / 100);
-    const chuc = Math.floor((baSo % 100) / 10);
-    const donVi = baSo % 10;
-    const ketQua = [];
-    if (tram > 0 || docDayDu) {
-      ketQua.push(`${chuSo[tram]} trăm`);
-      if (chuc === 0 && donVi > 0) ketQua.push('linh');
-    }
-    if (chuc > 1) {
-      ketQua.push(`${chuSo[chuc]} mươi`);
-      if (donVi === 1) ketQua.push('mốt');
-      else if (donVi === 5) ketQua.push('lăm');
-      else if (donVi > 0) ketQua.push(chuSo[donVi]);
-    } else if (chuc === 1) {
-      ketQua.push('mười');
-      if (donVi === 5) ketQua.push('lăm');
-      else if (donVi > 0) ketQua.push(chuSo[donVi]);
-    } else if (donVi > 0) {
-      ketQua.push(chuSo[donVi]);
-    }
-    return ketQua.join(' ');
-  };
-
-  let conLai = soNguyen;
-  const nhom = [];
-  while (conLai > 0) {
-    nhom.push(conLai % 1000);
-    conLai = Math.floor(conLai / 1000);
-  }
-  const phanChu = [];
-  for (let i = nhom.length - 1; i >= 0; i--) {
-    if (nhom[i] === 0) continue;
-    const docDayDu = i < nhom.length - 1;
-    phanChu.push(`${docBaSo(nhom[i], docDayDu)}${hang[i] ? ' ' + hang[i] : ''}`);
-  }
-  const cau = `${phanChu.join(' ').trim()} đồng`;
-  return cau.charAt(0).toUpperCase() + cau.slice(1);
+function buildSmartSignInvoicePayload(invoiceData, cauHinh = {}) {
+  return xayDungDuLieuHoaDonSmartSign(invoiceData, cauHinh).payload;
 }
 
-function buildSmartSignInvoicePayload(invoiceData) {
-  const { rawAmount, amountBeforeTax, taxAmount, isCks, isNoTax, normalizedMst } = normalizeInvoiceData(invoiceData);
-  const safeString = (value, fallback = '') => {
-    if (value === null || value === undefined) return fallback;
-    const text = String(value).trim();
-    return text || fallback;
-  };
-  const mbMat = safeString(invoiceData.mbMat || '', 'DRAFT-' + Date.now());
-  const nowIsoString = new Date().toISOString().slice(0, 19);
-  const taxRate = isCks ? 8 : (isNoTax ? 'KCT' : 0);
-  const productName = safeString(invoiceData.tenSanPham || 'Dịch vụ', 'Dịch vụ');
-  const companyName = safeString(invoiceData.tenCongTy || invoiceData.tenKhachHang || 'Công ty', 'Công ty');
-  const orderAddress = safeString(invoiceData.diaChi || '', '');
-  const invoiceQty = Math.max(1, Number(String(invoiceData.soLuong || 1).replace(/[^0-9.]/g, '')) || 1);
+function parseSoTienHoaDon(value) {
+  if (value === null || value === undefined || value === '') return 0;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  const parsed = Number(String(value).replace(/[^0-9.-]/g, ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
 
-  return {
-    TTChung: {
-      MSTCNhanh: '',
-      KHMSHDon: 1,
-      KHHDon: 'C26TAA',
-      SHDon: 0,
-      NLap: nowIsoString,
-      DVTTe: 'VND',
-      TGia: '1',
-      HTTToan: invoiceData.hinhThucThanhToan || 'TM/CK',
-      MBMat: mbMat,
-      MNBo: mbMat,
-      MTCuu: null,
-      PTTToan: '',
-      NgayChungTu: nowIsoString
-    },
-    NMua: {
-      Ten: companyName,
-      MST: normalizedMst,
-      DChi: orderAddress,
-      SDThoai: safeString(invoiceData.sdt || '', ''),
-      DCTDTu: safeString(invoiceData.email || '', ''),
-      HVTNMHang: '',
-      STKNHang: null,
-      TNHang: null,
-      CMND: safeString(invoiceData.cccd || '', '')
-    },
-    DSHHDVu: {
-      HHDVu: [{
-        TChat: 1,
-        THHDVu: productName,
-        DVTinh: safeString(invoiceData.donViTinh || 'Gói', 'Gói'),
-        SLuong: String(invoiceQty),
-        DGia: String(amountBeforeTax),
-        TLCKhau: 0,
-        STCKhau: '0.0',
-        ThTien: String(amountBeforeTax),
-        TSuat: taxRate,
-        MHHDVu: safeString(invoiceData.maSanPham || 'SP01', 'SP01')
-      }]
-    },
-    TToan: {
-      TgTTTKCThue: isCks ? '0' : String(rawAmount),
-      TgTSKCThue: '0',
-      TgTTTThue0: isNoTax ? String(rawAmount) : '0',
-      TgTSTCThue0: isNoTax ? String(rawAmount) : '0',
-      TgTTTThue5: '0',
-      TgTThue5: '0',
-      TgTSTCThue5: '0',
-      TgTTTThue8: isCks ? String(amountBeforeTax) : '0',
-      TgTThue8: isCks ? String(taxAmount) : '0',
-      TgTSTCThue8: isCks ? String(rawAmount) : '0',
-      TgTTTThue10: '0',
-      TgTThue10: '0',
-      TgTSTCThue10: '0',
-      TSuat: String(taxRate),
-      TgTCThue: String(amountBeforeTax),
-      TgTThue: String(taxAmount),
-      TTCKTMai: '0',
-      TgTTTBSo: String(rawAmount),
-      TgTTTBChu: docSoTienBangChu(rawAmount)
-    }
-  };
+async function traCuuVatSanPham(order) {
+  const vatMap = new Map();
+  const names = new Set();
+  const ids = new Set();
+  const singleName = String(order?.['Gói '] || order?.['Tên Sản Phẩm'] || '').trim();
+  if (singleName) names.add(singleName);
+  if (order?.sanPhamId && mongoose.Types.ObjectId.isValid(order.sanPhamId)) ids.add(String(order.sanPhamId));
+  if (Array.isArray(order?.chiTietSanPham)) {
+    order.chiTietSanPham.forEach(dong => {
+      const ten = String(dong?.tenGoi || dong?.tenSanPham || dong?.goi || '').trim();
+      if (ten) names.add(ten);
+      if (dong?.sanPhamId && mongoose.Types.ObjectId.isValid(dong.sanPhamId)) ids.add(String(dong.sanPhamId));
+    });
+  }
+  const orClauses = [];
+  if (ids.size) orClauses.push({ _id: { $in: [...ids].map(id => new mongoose.Types.ObjectId(id)) } });
+  if (names.size) orClauses.push({ 'TÊN SẢN PHẨM': { $in: [...names] } });
+  if (!orClauses.length) return vatMap;
+  const products = await SanPham.find({ $or: orClauses })
+    .select({ _id: 1, 'TÊN SẢN PHẨM': 1, 'LOẠI SẢN PHẨM': 1, VAT: 1 })
+    .limit(50)
+    .lean();
+  products.forEach(sp => {
+    vatMap.set(`id:${String(sp._id)}`, sp);
+    const nameKey = String(sp['TÊN SẢN PHẨM'] || '').trim();
+    if (nameKey) vatMap.set(`name:${nameKey}`, sp);
+  });
+  return vatMap;
 }
 
 async function verifySmartSignInvoiceExists(accessToken, mbMat) {
@@ -669,6 +578,116 @@ async function verifySmartSignInvoiceExists(accessToken, mbMat) {
 // =========================================================
 // 3. API TÍCH HỢP SMARTSIGN (XUẤT HÓA ĐƠN)
 // =========================================================
+app.get('/api/invoice/prepare/:orderId', requireAuth, requirePermission('view_orders'), async (req, res) => {
+  try {
+    const orderId = String(req.params.orderId || '').trim();
+    if (!mongoose.isValidObjectId(orderId)) {
+      return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
+    }
+    const accessUser = await getAccessUser(req);
+    if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
+    const order = await DonHang.findOne({
+      $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }]
+    }).lean();
+    if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
+
+    const cauHinhHoaDon = await cauHinhRoutes.layCauHinhHoaDon();
+    const vnNow = layNgayGioVietNam();
+    const thueSuatChiuThue = layThueSuatChiuThueTheoNgay(vnNow.ngayIso, cauHinhHoaDon);
+    const kyHieuHoaDon = layKyHieuHoaDon(vnNow.ngayIso, cauHinhHoaDon);
+    const vatMap = await traCuuVatSanPham(order);
+
+    const thanhTienDon = Math.max(0, parseSoTienHoaDon(order['Thành Tiền']));
+    const thucThuDon = Math.max(0, parseSoTienHoaDon(order['Thực Thu']));
+    const giaGoiY = thucThuDon > 0 ? thucThuDon : thanhTienDon;
+
+    let items = [];
+    if (Array.isArray(order.chiTietSanPham) && order.chiTietSanPham.length > 0) {
+      items = order.chiTietSanPham.map((dong, idx) => {
+        const ten = String(dong?.tenGoi || dong?.tenSanPham || dong?.goi || order['Gói '] || 'Dịch vụ').trim();
+        const loai = String(dong?.loaiSanPham || order['Loại Sản Phẩm'] || order['LOẠI SẢN PHẨM'] || '').trim();
+        const sp = (dong?.sanPhamId && vatMap.get(`id:${String(dong.sanPhamId)}`)) || vatMap.get(`name:${ten}`);
+        const nhom = xacDinhNhomThueSanPham({
+          vat: sp?.VAT ?? dong?.vat,
+          loaiSanPham: loai || sp?.['LOẠI SẢN PHẨM'] || '',
+          tenSanPham: ten
+        });
+        const giaDong = Math.max(0, parseSoTienHoaDon(dong?.phaiThuKhach ?? dong?.thanhTien ?? dong?.giaBan));
+        const soLuong = Math.max(1, parseSoTienHoaDon(dong?.soLuong) || 1);
+        return {
+          tenSanPham: ten,
+          donViTinh: 'Gói',
+          maSanPham: String(sp?.['MÃ SẢN PHẨM'] || `SP${String(idx + 1).padStart(2, '0')}`).trim(),
+          soLuong,
+          giaNhap: giaDong,
+          thueSuat: nhom === 'KCT' ? 'KCT' : thueSuatChiuThue,
+          loaiSanPham: loai || sp?.['LOẠI SẢN PHẨM'] || ''
+        };
+      });
+    } else {
+      const ten = String(order['Gói '] || order['Tên Sản Phẩm'] || order['NCC'] || 'Dịch vụ').trim();
+      const loai = String(order['Loại Sản Phẩm'] || order['LOẠI SẢN PHẨM'] || '').trim();
+      const sp = (order.sanPhamId && vatMap.get(`id:${String(order.sanPhamId)}`)) || vatMap.get(`name:${ten}`);
+      const nhom = xacDinhNhomThueSanPham({
+        vat: sp?.VAT,
+        loaiSanPham: loai || sp?.['LOẠI SẢN PHẨM'] || '',
+        tenSanPham: ten
+      });
+      items = [{
+        tenSanPham: ten,
+        donViTinh: 'Gói',
+        maSanPham: String(sp?.['MÃ SẢN PHẨM'] || 'SP01').trim(),
+        soLuong: 1,
+        giaNhap: giaGoiY,
+        thueSuat: nhom === 'KCT' ? 'KCT' : thueSuatChiuThue,
+        loaiSanPham: loai || sp?.['LOẠI SẢN PHẨM'] || ''
+      }];
+    }
+
+    const daXuatHoaDon = Boolean(
+      order['SmartSign InvoiceCreated'] === true
+      || order['Xuất Hóa Đơn'] === true
+      || Number(order['SmartSign TTHDon']) >= 1
+    );
+
+    res.json({
+      success: true,
+      data: {
+        order: {
+          _id: String(order._id),
+          maDonHang: String(order['Mã Đơn Hàng'] || ''),
+          ngayDangKy: String(order['Ngày Đăng Ký'] || ''),
+          tenKhachHang: String(order['Tên Khách Hàng'] || ''),
+          tenCongTy: String(order['Tên Công Ty '] || ''),
+          mst: String(order['MST'] || ''),
+          diaChi: String(order['Địa Chỉ Công Ty'] || order['Địa Chỉ Giao Nhận'] || order['Địa Chỉ Khách Hàng'] || '').trim(),
+          sdt: String(order['SĐT'] || ''),
+          email: String(order.Email || ''),
+          loaiSanPham: String(order['Loại Sản Phẩm'] || order['LOẠI SẢN PHẨM'] || ''),
+          thanhTienDon,
+          thucThuDon,
+          giaGoiY,
+          daXuatHoaDon,
+          trangThaiHoaDon: String(order['Trạng Thái Hóa Đơn'] || ''),
+          mbMat: String(order['SmartSign MBMat'] || ''),
+          chiTietXuatHdCu: order['SmartSign Chi Tiết Xuất HĐ'] || null
+        },
+        config: {
+          ngayHienTaiIso: vnNow.ngayIso,
+          ngayApDungThue10: cauHinhHoaDon.ngayApDungThue10,
+          kyHieuCauHinh: cauHinhHoaDon.kyHieuHoaDon,
+          kyHieuHoaDon,
+          thueSuatChiuThue
+        },
+        items
+      }
+    });
+  } catch (error) {
+    console.error('Lỗi chuẩn bị dữ liệu xuất hóa đơn:', error.message);
+    res.status(500).json({ success: false, message: 'Không thể tải thông tin chuẩn bị xuất hóa đơn.' });
+  }
+});
+
 app.post('/api/invoice/push-smartsign', requireAuth, requirePermission('manage_orders'), async (req, res) => {
   let smartSignStage = 'đăng nhập';
   try {
@@ -701,11 +720,35 @@ app.post('/api/invoice/push-smartsign', requireAuth, requirePermission('manage_o
         message: `Đơn hàng đã có hóa đơn SmartSign với mã ${existingOrder['SmartSign MBMat'] || 'đã lưu'}. Không tạo lại để tránh trùng.`
       });
     }
-    const invoiceTemplate = buildSmartSignInvoicePayload(invoiceData);
-    const mbMat = String(invoiceTemplate.TTChung.MBMat || '').trim();
-    console.log("Đăng nhập thành công, đang đẩy dữ liệu hóa đơn sang SmartSign...");
 
-    const payload = invoiceTemplate;
+    const cauHinhHoaDon = await cauHinhRoutes.layCauHinhHoaDon();
+    const rawMst = String(invoiceData.mst || existingOrder['MST'] || '').trim();
+    const normalizedMst = chuanHoaMstHoaDon(rawMst);
+    const addressInput = String(invoiceData.diaChi || existingOrder['Địa Chỉ Công Ty'] || existingOrder['Địa Chỉ Giao Nhận'] || existingOrder['Địa Chỉ Khách Hàng'] || '').trim();
+    if (!normalizedMst) {
+      return res.status(400).json({ success: false, message: 'Đơn hàng đang thiếu MST hợp lệ để xuất hóa đơn.' });
+    }
+    if (!addressInput) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập địa chỉ công ty trước khi xuất hóa đơn.' });
+    }
+
+    const rawMbMat = String(invoiceData.mbMat || '').trim();
+    const mbMat = rawMbMat && !/^DRAFT-/i.test(rawMbMat)
+      ? rawMbMat
+      : await createSmartSignMbMat(normalizedMst);
+
+    const { payload, summary } = xayDungDuLieuHoaDonSmartSign({
+      ...invoiceData,
+      mst: normalizedMst,
+      diaChi: addressInput,
+      mbMat
+    }, cauHinhHoaDon);
+
+    if (!payload.DSHHDVu.HHDVu.length || summary.tongThanhToan <= 0) {
+      return res.status(400).json({ success: false, message: 'Tổng tiền xuất hóa đơn phải lớn hơn 0 và có ít nhất 1 dòng hàng hóa/dịch vụ.' });
+    }
+
+    console.log('Đăng nhập thành công, đang đẩy dữ liệu hóa đơn sang SmartSign...');
     smartSignStage = 'tạo hóa đơn';
 
     const pushResponse = await axios.post('https://apiehd.smartsign.com.vn/api/HDon/CreateInvoice', payload, {
@@ -720,29 +763,63 @@ app.post('/api/invoice/push-smartsign', requireAuth, requirePermission('manage_o
       throw new Error('SmartSign trả về phản hồi nhưng hóa đơn chưa xuất hiện trên hệ thống, không cập nhật trạng thái thành công.');
     }
 
-    await DonHang.findByIdAndUpdate(orderId, {
+    const thanhTienDon = Math.max(0, parseSoTienHoaDon(existingOrder['Thành Tiền']));
+    const thucThuDon = Math.max(0, parseSoTienHoaDon(existingOrder['Thực Thu']));
+    const giaGocDoiChieu = thucThuDon > 0 ? thucThuDon : thanhTienDon;
+    const chenhLech = summary.tongThanhToan - giaGocDoiChieu;
+    const lyDoChenhLech = String(invoiceData.lyDoChenhLech || '').trim().slice(0, 400);
+
+    const updateFields = {
       'Xuất Hóa Đơn': true,
       'Trạng Thái Hóa Đơn': 'Đã tạo trên SmartSign',
       'SmartSign InvoiceCreated': true,
       'SmartSign MBMat': mbMat,
-      ...(existingMbMat && existingMbMat !== mbMat ? { 'SmartSign Legacy MBMat': existingMbMat } : {})
-    });
+      'SmartSign KHHDon': summary.kyHieuHoaDon,
+      'SmartSign PDF Payload': payload,
+      'SmartSign Tổng Tiền Xuất HĐ': summary.tongThanhToan,
+      'SmartSign Chênh Lệch Giá': chenhLech,
+      'SmartSign Chi Tiết Xuất HĐ': {
+        kyHieuHoaDon: summary.kyHieuHoaDon,
+        ngayLapIso: summary.ngayLapIso,
+        cheDoGia: summary.cheDoGia,
+        tongTruocThue: summary.tongTruocThue,
+        tongTienThue: summary.tongTienThue,
+        tongThanhToan: summary.tongThanhToan,
+        thanhTienDon,
+        thucThuDon,
+        chenhLech,
+        lyDoChenhLech,
+        nguoiXuat: req.auth?.username || 'Hệ thống',
+        thoiGianXuat: new Date(),
+        items: summary.items
+      },
+      ...(existingMbMat && existingMbMat !== mbMat ? { 'SmartSign Legacy MBMat': existingMbMat } : {}),
+      ...(!String(existingOrder['Địa Chỉ Công Ty'] || '').trim() && addressInput ? { 'Địa Chỉ Công Ty': addressInput } : {})
+    };
+
+    await DonHang.findByIdAndUpdate(orderId, { $set: updateFields });
     try {
+      const taxDesc = summary.taxRatesUsed.map(r => (r === 'KCT' ? 'KCT' : `${r}%`)).join(', ');
+      const diffNote = chenhLech !== 0
+        ? ` | Chênh lệch so với ${thucThuDon > 0 ? 'Thực thu' : 'Giá đơn'}: ${chenhLech > 0 ? '+' : ''}${chenhLech.toLocaleString('vi-VN')}đ${lyDoChenhLech ? ` (${lyDoChenhLech})` : ''}`
+        : '';
       await writeOrderAudit(existingOrder._id, req, 'CREATE_INVOICE', [{
         field: 'Hóa đơn',
         from: String(existingOrder['Trạng Thái Hóa Đơn'] || 'Chưa xuất'),
-        to: `Đã tạo trên SmartSign (${mbMat})`
-      }], 'Tạo hóa đơn SmartSign');
+        to: `Đã tạo trên SmartSign (${summary.kyHieuHoaDon} · ${mbMat}) · ${summary.tongThanhToan.toLocaleString('vi-VN')}đ [${taxDesc}]${diffNote}`
+      }], lyDoChenhLech ? `Tạo hóa đơn SmartSign - ${lyDoChenhLech}` : 'Tạo hóa đơn SmartSign');
     } catch (historyError) {
       console.error('Không ghi được lịch sử tạo hóa đơn:', historyError.message);
     }
 
-    res.json({ 
+    res.json({
       success: true,
       verified: true,
       message: 'Đã xuất hóa đơn sang SmartSign thành công!',
       data: pushResponse.data,
-      mbMat
+      mbMat,
+      invoicePayload: payload,
+      summary
     });
 
   } catch (error) {
@@ -6235,17 +6312,34 @@ app.post('/api/invoice/sync-statuses', requireAuth, requirePermission('view_orde
 
 app.post('/api/invoice/pdf-draft', requireAuth, requirePermission('view_orders'), async (req, res) => {
   try {
-    const invoicePayload = req.body.invoicePayload;
+    const previewOnly = Boolean(req.body.previewOnly);
     const orderId = String(req.body.orderId || '').trim();
-    if (!invoicePayload?.TTChung?.MBMat) return res.status(400).json({ success: false, message: 'Thiếu dữ liệu hóa đơn để tạo PDF.' });
     if (!orderId || !mongoose.Types.ObjectId.isValid(orderId)) return res.status(400).json({ success: false, message: 'Mã đơn hàng không hợp lệ.' });
     const accessUser = await getAccessUser(req);
     if (!accessUser?.isActive) return res.status(403).json({ success: false, message: 'Tài khoản không còn hoạt động.' });
     const order = await DonHang.findOne({ $and: [buildOrderFilter({}, { scopeUser: accessUser }), { _id: orderId }] })
-      .select({ _id: 1, 'SmartSign MBMat': 1, 'SmartSign TTHDon': 1, 'Trạng Thái Hóa Đơn': 1, 'SmartSign PDF Source': 1, 'SmartSign PDF FileRef': 1 })
+      .select({ _id: 1, 'MST': 1, 'Địa Chỉ Công Ty': 1, 'SmartSign MBMat': 1, 'SmartSign TTHDon': 1, 'Trạng Thái Hóa Đơn': 1, 'SmartSign PDF Source': 1, 'SmartSign PDF FileRef': 1 })
       .lean();
     if (!order) return res.status(404).json({ success: false, message: 'Không tìm thấy đơn hàng.' });
-    if (String(order['SmartSign MBMat'] || '') !== String(invoicePayload.TTChung.MBMat)) return res.status(409).json({ success: false, message: 'Mã hóa đơn không khớp với đơn hàng.' });
+
+    let invoicePayload = req.body.invoicePayload;
+    if (!invoicePayload && req.body.invoiceData) {
+      const cauHinhHoaDon = await cauHinhRoutes.layCauHinhHoaDon();
+      const built = xayDungDuLieuHoaDonSmartSign({
+        ...req.body.invoiceData,
+        mst: req.body.invoiceData.mst || order['MST'] || '',
+        diaChi: req.body.invoiceData.diaChi || order['Địa Chỉ Công Ty'] || '',
+        mbMat: previewOnly
+          ? `PREVIEW-${Date.now()}`
+          : (order['SmartSign MBMat'] || req.body.invoiceData.mbMat || `DRAFT-${Date.now()}`)
+      }, cauHinhHoaDon);
+      invoicePayload = built.payload;
+    }
+
+    if (!invoicePayload?.TTChung?.MBMat) return res.status(400).json({ success: false, message: 'Thiếu dữ liệu hóa đơn để tạo PDF.' });
+    if (!previewOnly && String(order['SmartSign MBMat'] || '') !== String(invoicePayload.TTChung.MBMat)) {
+      return res.status(409).json({ success: false, message: 'Mã hóa đơn không khớp với đơn hàng.' });
+    }
     const accessToken = await getSmartSignToken();
 
     const pdfResponse = await axios.post('https://apiehd.smartsign.com.vn/api/HDon/GetPDFDraft', invoicePayload, {
@@ -6254,7 +6348,7 @@ app.post('/api/invoice/pdf-draft', requireAuth, requirePermission('view_orders')
       timeout: 20000
     });
     const pdfBuffer = Buffer.from(pdfResponse.data);
-    if (quyenMa(accessUser.roleId, 'manage_orders')) {
+    if (!previewOnly && quyenMa(accessUser.roleId, 'manage_orders')) {
       const daKyHoacCapMa = tinhMaTrangThaiHoaDon(order) >= 1
         || String(order['SmartSign PDF Source'] || '').toLowerCase() === 'official';
       let pdfFileRef = '';

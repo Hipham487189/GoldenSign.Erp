@@ -89,6 +89,24 @@ function ngayHopLe(nam, thang, ngay) {
   return ngayUTC.getUTCFullYear() === nam && ngayUTC.getUTCMonth() === thang - 1 && ngayUTC.getUTCDate() === ngay;
 }
 
+function docVat(giaTri, tenCot, loi) {
+  if (giaTriTrong(giaTri)) {
+    loi.push(`${tenCot} không được để trống.`);
+    return null;
+  }
+  if (typeof giaTri === 'string') {
+    const textNorm = giaTri.trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toUpperCase();
+    if (textNorm === 'KCT' || textNorm.includes('KHONG CHIU THUE')) {
+      return 'KCT';
+    }
+  }
+  return docSo(giaTri, tenCot, loi, true, true);
+}
+
 function docNgay(giaTri, tenCot, loi) {
   let nam;
   let thang;
@@ -182,10 +200,10 @@ function kiemTraDuLieuNhapSanPham(tieuDe, cacDong) {
     };
 
     const giaSauThue = docSo(lay('giaSauThue'), tieuDeTheoTruong.giaSauThue, loiDong);
-    const vat = docSo(lay('vat'), tieuDeTheoTruong.vat, loiDong, true, true);
+    const vat = docVat(lay('vat'), tieuDeTheoTruong.vat, loiDong);
     const giaTruocThueNhap = chiSoTheoTruong.has('giaTruocThue') ? lay('giaTruocThue') : null;
     const giaTruocThue = giaTriTrong(giaTruocThueNhap)
-      ? (giaSauThue !== null && vat !== null ? Math.round(giaSauThue / (1 + vat / 100)) : null)
+      ? (giaSauThue !== null && vat !== null ? (vat === 'KCT' ? giaSauThue : Math.round(giaSauThue / (1 + vat / 100))) : null)
       : docSo(giaTruocThueNhap, tieuDeTheoTruong.giaTruocThue, loiDong);
     const thucDongCongTy = docSo(lay('thucDongCongTy'), tieuDeTheoTruong.thucDongCongTy, loiDong, false, false, true);
     const thucCongNoCty = docSo(lay('thucCongNoCty'), tieuDeTheoTruong.thucCongNoCty, loiDong, false, false, true);

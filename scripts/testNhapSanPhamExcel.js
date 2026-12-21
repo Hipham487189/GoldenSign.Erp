@@ -140,4 +140,13 @@ const ketQuaThieuCot = kiemTraDuLieuNhapSanPham(['Tên Sản Phẩm'], [['Gói l
 assert.equal(ketQuaThieuCot.sanPham.length, 0);
 assert(ketQuaThieuCot.loi.some(loi => loi.noiDung === 'Thiếu cột bắt buộc.'));
 
+const dongKct = [...dongMau];
+dongKct[2] = 'HĐĐT';
+dongKct[5] = 800000;
+dongKct[6] = 'Không chịu thuế';
+const ketQuaKct = kiemTraDuLieuNhapSanPham(tieuDe, [dongKct]);
+assert.deepEqual(ketQuaKct.loi, []);
+assert.equal(ketQuaKct.sanPham[0].VAT, 'KCT');
+assert.equal(ketQuaKct.sanPham[0]['GIÁ TRƯỚC THUẾ'], 800000);
+
 console.log('Kiểm tra nhập Excel sản phẩm: đạt.');

@@ -11,10 +11,12 @@ const CACHE_TTL_MS = 30 * 1000;
 
 let seeded = false;
 let cacheFlags = null;
+let cacheValues = null;
 let cacheAt = 0;
 
 function xoaCacheCauHinh() {
   cacheFlags = null;
+  cacheValues = null;
   cacheAt = 0;
 }
 
@@ -30,6 +32,8 @@ async function damBaoCauHinhMacDinh() {
           moTa: item.moTa,
           nhom: item.nhom,
           dangBat: item.dangBat,
+          kieuDuLieu: item.kieuDuLieu || 'boolean',
+          giaTri: item.giaTri || '',
           laMacDinh: true,
           thuTu: item.thuTu,
           nguoiCapNhat: 'Hệ thống'
@@ -45,19 +49,24 @@ async function damBaoCauHinhMacDinh() {
 }
 
 async function taiMapCauHinh({ force = false } = {}) {
-  if (!force && cacheFlags && Date.now() - cacheAt < CACHE_TTL_MS) {
+  if (!force && cacheFlags && cacheValues && Date.now() - cacheAt < CACHE_TTL_MS) {
     return cacheFlags;
   }
   await damBaoCauHinhMacDinh();
   const rows = await CauHinhHeThong.find({})
-    .select({ _id: 0, ma: 1, dangBat: 1 })
+    .select({ _id: 0, ma: 1, dangBat: 1, kieuDuLieu: 1, giaTri: 1 })
     .limit(200)
     .lean();
   const map = {};
+  const values = {};
   rows.forEach(item => {
-    if (item?.ma) map[item.ma] = Boolean(item.dangBat);
+    if (item?.ma) {
+      map[item.ma] = Boolean(item.dangBat);
+      values[item.ma] = String(item.giaTri || '').trim();
+    }
   });
   cacheFlags = map;
+  cacheValues = values;
   cacheAt = Date.now();
   return map;
 }
@@ -69,6 +78,38 @@ async function layTrangThaiCauHinh(ma, macDinh = true) {
   } catch (_) {
     return macDinh;
   }
+}
+
+async function layGiaTriCauHinh(ma, macDinh = '') {
+  try {
+    await taiMapCauHinh();
+    return cacheValues && Object.prototype.hasOwnProperty.call(cacheValues, ma) && cacheValues[ma] !== ''
+      ? cacheValues[ma]
+      : macDinh;
+  } catch (_) {
+    return macDinh;
+  }
+}
+
+async function layCauHinhHoaDon() {
+  const [kyHieuHoaDon, ngayApDungThue10] = await Promise.all([
+    layGiaTriCauHinh('ky_hieu_hoa_don_smartsign', 'AUTO'),
+    layGiaTriCauHinh('ngay_ap_dung_thue_10', '2027-01-01')
+  ]);
+  return {
+    kyHieuHoaDon: kyHieuHoaDon || 'AUTO',
+    ngayApDungThue10: /^\d{4}-\d{2}-\d{2}$/.test(ngayApDungThue10) ? ngayApDungThue10 : '2027-01-01'
+  };
+}
+
+function kiemTraGiaTriCauHinh(ma, giaTri) {
+  if (ma === 'ngay_ap_dung_thue_10' && !/^\d{4}-\d{2}-\d{2}$/.test(giaTri)) {
+    return 'Ngày áp dụng thuế suất 10% phải theo định dạng YYYY-MM-DD (VD: 2027-01-01).';
+  }
+  if (ma === 'ky_hieu_hoa_don_smartsign' && !/^(AUTO|[A-Z0-9]{4,10})$/i.test(giaTri)) {
+    return 'Ký hiệu hóa đơn phải là AUTO hoặc mã từ 4-10 ký tự chữ/số (VD: C26TAA, C27TAA).';
+  }
+  return '';
 }
 
 router.get('/cong-khai', async (req, res) => {
@@ -93,7 +134,7 @@ router.get('/', requireAdmin, async (req, res) => {
       filter.$or = [{ ma: rx }, { ten: rx }, { moTa: rx }];
     }
     const items = await CauHinhHeThong.find(filter)
-      .select('ma ten moTa nhom dangBat laMacDinh thuTu nguoiCapNhat updatedAt')
+      .select('ma ten moTa nhom dangBat kieuDuLieu giaTri laMacDinh thuTu nguoiCapNhat updatedAt')
       .sort({ thuTu: 1, createdAt: 1 })
       .limit(200)
       .lean();
@@ -147,8 +188,14 @@ router.post('/', requireAdmin, async (req, res) => {
     const moTa = String(req.body?.moTa || '').trim().slice(0, 400);
     const nhom = NHOM_HOP_LE.has(req.body?.nhom) ? req.body.nhom : 'chung';
     const dangBat = req.body?.dangBat === undefined ? true : Boolean(req.body.dangBat);
+    const kieuDuLieu = req.body?.kieuDuLieu === 'text' ? 'text' : 'boolean';
+    const giaTri = kieuDuLieu === 'text' ? String(req.body?.giaTri ?? '').trim().slice(0, 120) : '';
     if (!MA_REGEX.test(ma)) {
       return res.status(400).json({ success: false, message: 'Mã cấu hình chỉ gồm chữ thường a-z, số 0-9 và dấu gạch dưới _ (2-60 ký tự).' });
+    }
+    const loiGiaTri = kieuDuLieu === 'text' ? kiemTraGiaTriCauHinh(ma, giaTri) : '';
+    if (loiGiaTri) {
+      return res.status(400).json({ success: false, message: loiGiaTri });
     }
     if (!ten) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập tên cấu hình.' });
@@ -164,6 +211,8 @@ router.post('/', requireAdmin, async (req, res) => {
       moTa,
       nhom,
       dangBat,
+      kieuDuLieu,
+      giaTri,
       laMacDinh: false,
       thuTu: 100,
       nguoiCapNhat: username
@@ -198,11 +247,22 @@ router.put('/:ma', requireAdmin, async (req, res) => {
     if (typeof req.body?.dangBat === 'boolean') {
       updateData.dangBat = req.body.dangBat;
     }
+    if (req.body?.kieuDuLieu === 'boolean' || req.body?.kieuDuLieu === 'text') {
+      updateData.kieuDuLieu = req.body.kieuDuLieu;
+    }
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, 'giaTri')) {
+      const giaTri = String(req.body.giaTri ?? '').trim().slice(0, 120);
+      const loiGiaTri = kiemTraGiaTriCauHinh(ma, giaTri);
+      if (loiGiaTri) {
+        return res.status(400).json({ success: false, message: loiGiaTri });
+      }
+      updateData.giaTri = ma === 'ky_hieu_hoa_don_smartsign' ? giaTri.toUpperCase() : giaTri;
+    }
     const updated = await CauHinhHeThong.findOneAndUpdate(
       { ma },
       { $set: updateData },
       { returnDocument: 'after' }
-    ).select('ma ten moTa nhom dangBat laMacDinh thuTu nguoiCapNhat updatedAt').lean();
+    ).select('ma ten moTa nhom dangBat kieuDuLieu giaTri laMacDinh thuTu nguoiCapNhat updatedAt').lean();
     if (!updated) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy cấu hình.' });
     }
@@ -235,6 +295,8 @@ router.delete('/:ma', requireAdmin, async (req, res) => {
 });
 
 router.layTrangThaiCauHinh = layTrangThaiCauHinh;
+router.layGiaTriCauHinh = layGiaTriCauHinh;
+router.layCauHinhHoaDon = layCauHinhHoaDon;
 router.xoaCacheCauHinh = xoaCacheCauHinh;
 
 module.exports = router;

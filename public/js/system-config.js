@@ -100,6 +100,7 @@
                   </label>
                 </div>
                 <p class="sc-card-desc">${esc(item.moTa || 'Chưa có mô tả cho cấu hình này.')}</p>
+                ${item.kieuDuLieu === 'text' ? `<div style="margin-bottom:.65rem;padding:.35rem .6rem;border-radius:8px;background:rgba(14,165,233,.12);color:var(--primary,#0ea5e9);font-size:.82rem;font-weight:700;display:inline-flex;align-items:center;gap:.35rem;"><i class="fa-solid fa-pen-to-square"></i> Giá trị: ${esc(item.giaTri || '--')}</div>` : ''}
                 <div class="sc-card-foot">
                   <span>${item.nguoiCapNhat ? `Cập nhật: ${esc(item.nguoiCapNhat)}` : 'Mặc định hệ thống'}</span>
                   <div class="sc-card-btns">
@@ -161,6 +162,9 @@
             <label>Mô tả chức năng
               <textarea class="form-input" name="moTa" rows="3" maxlength="400" placeholder="Mô tả tác dụng khi bật hoặc tắt cấu hình này...">${esc(item?.moTa || '')}</textarea>
             </label>
+            ${item?.kieuDuLieu === 'text' ? `<label>Giá trị cấu hình
+              <input class="form-input" name="giaTri" maxlength="120" value="${esc(item?.giaTri || '')}" placeholder="Nhập giá trị cấu hình...">
+            </label>` : ''}
             <label class="sc-modal-check">
               <input type="checkbox" name="dangBat" ${item ? (item.dangBat ? 'checked' : '') : 'checked'}> Bật cấu hình ngay
             </label>
@@ -194,7 +198,8 @@
         ten: form.elements.ten.value.trim(),
         nhom: form.elements.nhom.value,
         moTa: form.elements.moTa.value.trim(),
-        dangBat: form.elements.dangBat.checked
+        dangBat: form.elements.dangBat.checked,
+        ...(form.elements.giaTri ? { giaTri: form.elements.giaTri.value.trim() } : {})
       };
       try {
         if (isEdit) {

@@ -74,6 +74,26 @@ const CAU_HINH_MAC_DINH = [
     thuTu: 14
   },
   {
+    ma: 'ky_hieu_hoa_don_smartsign',
+    ten: 'Ký hiệu hóa đơn SmartSign (KHHDon)',
+    moTa: 'Nhập AUTO để tự động theo năm (C26TAA năm 2026, C27TAA từ 2027), hoặc nhập ký hiệu cố định (VD: C27TAA).',
+    nhom: 'don_hang',
+    kieuDuLieu: 'text',
+    giaTri: 'AUTO',
+    dangBat: true,
+    thuTu: 15
+  },
+  {
+    ma: 'ngay_ap_dung_thue_10',
+    ten: 'Ngày áp dụng thuế suất VAT 10%',
+    moTa: 'Ngày bắt đầu chuyển sản phẩm chịu thuế từ 8% lên 10% (định dạng YYYY-MM-DD, mặc định 2027-01-01).',
+    nhom: 'don_hang',
+    kieuDuLieu: 'text',
+    giaTri: '2027-01-01',
+    dangBat: true,
+    thuTu: 16
+  },
+  {
     ma: 'bat_duyet_unc_nhieu_phieu',
     ten: 'Quản lý & duyệt phiếu UNC',
     moTa: 'Cho phép gửi nhiều phiếu UNC trên mỗi đơn và quy trình duyệt UNC.',
@@ -125,6 +145,8 @@ const CauHinhHeThongSchema = new mongoose.Schema({
     default: 'chung'
   },
   dangBat: { type: Boolean, default: true },
+  kieuDuLieu: { type: String, enum: ['boolean', 'text'], default: 'boolean' },
+  giaTri: { type: String, default: '', trim: true },
   laMacDinh: { type: Boolean, default: false },
   thuTu: { type: Number, default: 100 },
   nguoiCapNhat: { type: String, default: '', trim: true }
