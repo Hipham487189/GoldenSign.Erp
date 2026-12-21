@@ -4275,7 +4275,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
             <i class="fa-solid fa-arrow-left"></i> Quay lại Đăng Nhập
           </button>
         </form>
-        <div class="lg-version">Phiên bản <span data-app-version>v1.1.02</span></div>
+        <div class="lg-version">Phiên bản <span data-app-version>v1.1.03</span></div>
       </div>
       <aside class="lg-visual" id="lgVisual">
         <div class="lg-hero">
@@ -4330,7 +4330,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
     <div class="sidebar-footer">
       <button class="chat-float-btn goku-sidebar-trigger" onclick="toggleAiChat()" title="Goku AI"><i class="fa-solid fa-bolt"></i><span class="chat-btn-label">Goku AI</span></button>
       <button class="chat-float-btn" onclick="switchTab('chat')" title="Thảo Luận Nhóm"><i class="fa-solid fa-comments"></i><span class="chat-btn-label">Chat Nhóm</span><span class="chat-sidebar-badge" id="chatSidebarUnreadBadge"></span></button>
-      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.1.02</span></div>
+      <div class="sidebar-version" title="Phiên bản hệ thống"><span class="sidebar-version-label">Phiên bản </span><span data-app-version>v1.1.03</span></div>
     </div>
   </div>
 
@@ -7295,7 +7295,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         document.getElementById('monthLabel').innerText = 'Tổng Hồ Sơ';
         document.getElementById('countLabel').innerText = 'Hồ Sơ Thiếu';
         document.getElementById('hosoHeaderAction')?.remove();
-        if (currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin) {
+        if (coQuyenTaoHoSo()) {
           document.querySelector('.page-heading-copy')?.insertAdjacentHTML('beforeend', '<button type="button" id="hosoHeaderAction" class="btn btn-primary" onclick="moFormTaoHoSo()"><i class="fa-solid fa-plus"></i> Tạo mới Hồ sơ</button>');
         }
         btnAdd.style.display = 'none';
@@ -9339,9 +9339,15 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
       };
     }
 
+    function coQuyenTaoHoSo() {
+      if (currentUser?.isSuperAdmin || currentUser?.role?.name === 'Admin') return true;
+      const actions = currentUser?.role?.accessControl?.resources?.profiles?.actions || [];
+      return actions.includes('create') || actions.includes('full');
+    }
+
     function moFormTaoHoSo(duLieuMacDinh = {}) {
-      if (currentUser?.role?.name !== 'Admin' && !currentUser?.isSuperAdmin) {
-        return showAppToast('Chỉ Admin mới được tạo hồ sơ.', 'Không đủ quyền');
+      if (!coQuyenTaoHoSo()) {
+        return showAppToast('Bạn chưa được cấp quyền Tạo mới ở Bảng Hồ Sơ.', 'Không đủ quyền');
       }
       const homNay = new Date();
       const ngayHomNay = `${String(homNay.getDate()).padStart(2, '0')}/${String(homNay.getMonth() + 1).padStart(2, '0')}/${homNay.getFullYear()}`;
@@ -14475,7 +14481,7 @@ body:not(.light-mode) .customer-relationship-action, body:not(.light-mode) .cust
         if (isOrderLockedOrCompleted(order)) {
           deleteItem?.remove();
         }
-        if (currentUser?.role?.name === 'Admin' || currentUser?.isSuperAdmin) {
+        if (coQuyenTaoHoSo()) {
           const nopHoSoItem = Object.assign(document.createElement('div'), { className: 'action-item success', innerHTML: '<i class="fa-solid fa-file-circle-check"></i> Nộp Hồ Sơ' });
           nopHoSoItem.addEventListener('click', event => {
             event.stopPropagation();

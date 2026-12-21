@@ -15,20 +15,25 @@ const {
   laNguoiGiuBuocHienTai
 } = require('../services/hoso');
 const { requirePermission } = require('../middleware/auth');
+const { quyenTheoChinhSach } = require('../services/permissionRegistry');
 const { luuTepNang, docTepNang } = require('../services/fileStorageService');
 
 const router = express.Router();
 
-async function yeuCauQuyenAdmin(req, res, next) {
-  if (req.auth?.isSuperAdmin) return next();
-  try {
-    const vaiTro = await Role.findById(req.auth?.roleId).select('name').lean();
-    if (vaiTro?.name !== 'Admin') return res.status(403).json({ success: false, message: 'Chỉ Admin mới được lưu hồ sơ vào MongoDB.' });
-    return next();
-  } catch (loi) {
-    console.error('Lỗi kiểm tra quyền cập nhật hồ sơ:', loi);
-    return res.status(500).json({ success: false, message: 'Không thể kiểm tra quyền cập nhật hồ sơ.' });
-  }
+function yeuCauQuyenHoSo(thaoTac = 'create') {
+  return async (req, res, next) => {
+    if (req.auth?.isSuperAdmin) return next();
+    try {
+      const vaiTro = await Role.findById(req.auth?.roleId).lean();
+      if (vaiTro?.name === 'Admin' || quyenTheoChinhSach(vaiTro, 'profiles', thaoTac)) {
+        return next();
+      }
+      return res.status(403).json({ success: false, message: 'Bạn chưa được cấp quyền thực hiện thao tác này trên Bảng Hồ Sơ.' });
+    } catch (loi) {
+      console.error('Lỗi kiểm tra quyền cập nhật hồ sơ:', loi);
+      return res.status(500).json({ success: false, message: 'Không thể kiểm tra quyền cập nhật hồ sơ.' });
+    }
+  };
 }
 
 function chuanHoaDuLieu(duLieu) {
@@ -202,7 +207,7 @@ router.get('/:id', requirePermission('view_customers'), async (req, res) => {
   }
 });
 
-router.put('/:id', yeuCauQuyenAdmin, async (req, res) => {
+router.put('/:id', yeuCauQuyenHoSo('edit'), async (req, res) => {
   try {
     const maHoSo = String(req.params.id || '').trim();
     if (!maHoSo || maHoSo.length > 100) return res.status(400).json({ success: false, message: 'Mã hồ sơ không hợp lệ.' });
@@ -221,7 +226,7 @@ router.put('/:id', yeuCauQuyenAdmin, async (req, res) => {
   }
 });
 
-router.post('/', yeuCauQuyenAdmin, async (req, res) => {
+router.post('/', yeuCauQuyenHoSo('create'), async (req, res) => {
   try {
     const ketQuaChuanHoa = chuanHoaDuLieu(req.body?.data);
     if (ketQuaChuanHoa.loi) return res.status(400).json({ success: false, message: ketQuaChuanHoa.loi });
